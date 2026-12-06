@@ -71,6 +71,10 @@ test('search queries are tidied and checked', () => {
 });
 
 test('kindOf maps Foursquare categories to our kinds', () => {
+  assert.equal(P.kindOf('Spa'), 'beauty');
+  assert.equal(P.kindOf('Nail Salon'), 'beauty');
+  assert.equal(P.kindOf('Massage Studio'), 'beauty');
+  assert.equal(P.kindOf('Beauty Store'), 'beauty');
   assert.equal(P.kindOf('Italian Restaurant'), 'food');
   assert.equal(P.kindOf('Art Museum'), 'sight');
   assert.equal(P.kindOf('Cooking School'), 'workshop');
