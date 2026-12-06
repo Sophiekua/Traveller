@@ -282,3 +282,38 @@ test('people check in a finished day; future days are refused; friends can read 
   await db.join(t.id); await db.saveCheckin(t.id, 1, { went: [], extra: [{ name: 'Museum', kind: 'sight' }] });
   assert.equal((await db.checkins([memberId])).length, 1);
 });
+
+test('group members add their own trip photos; private ones stay theirs', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'bee' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp(ACCT);
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2020-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: [[{ id: 'a' }], [], []], guests: [], saved: false });
+  await db.invite(t.id, [memberId]); await db.signOut();
+  await db.signIn('b@example.com', ACCT.password);
+  const pub = db.photoPath('public', 'jpg'), priv = db.photoPath('private', 'jpg');
+  await assert.rejects(db.addTripPhoto(t.id, 'a', pub), /Only people/, 'must join first');
+  await db.join(t.id);
+  await db.addTripPhoto(t.id, 'a', pub); await db.addTripPhoto(t.id, 'a', priv);
+  await assert.rejects(db.addTripPhoto(t.id, 'bad id!', db.photoPath('public', 'jpg')), /not valid/);
+  assert.equal((await db.tripPhotos([t.id])).length, 2);
+  const moved = pub.replace('/public/', '/everyone/'); await db.moveTripPhoto(pub, moved);
+  await db.signOut(); await db.signIn(ACCT.email, ACCT.password);
+  const seen = await db.tripPhotos([t.id]); assert.deepEqual(seen.map(r => r.path), [moved], 'organiser sees shared, not private');
+  await assert.rejects(db.removeTripPhoto(moved), /your own/);
+  await db.signOut(); await db.signIn('b@example.com', ACCT.password);
+  await db.removeTripPhoto(moved); assert.equal((await db.tripPhotos([t.id])).length, 1);
+});
+
+test('travellers add places to the shared database once; later adds only fill gaps', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp(ACCT);
+  const first = await db.contributePlace({ city_id: 'rome', name: 'Pizzarium', name_key: 'pizzarium', kind: 'food', lat: 41.907, lon: 12.447, cost: '€6', vibes: ['Foodie'], checked: 'claude' });
+  assert.equal(first.added, true);
+  const again = await db.contributePlace({ city_id: 'rome', name: 'Pizzarium', name_key: 'pizzarium', kind: 'sight', lat: 1, lon: 1, cost: '€9', note: 'Slices', vibes: ['Romantic'] });
+  assert.equal(again.added, false);
+  const [p] = await db.listedPlaces('rome');
+  assert.equal(p.kind, 'food'); assert.equal(p.cost, '€6', 'kept'); assert.equal(p.note, 'Slices', 'gap filled'); assert.deepEqual(p.vibes, ['Foodie']); assert.equal(p.checked, 'claude');
+  assert.equal((await db.findPlace('rome', 'pizzarium')).name, 'Pizzarium');
+  assert.equal(await db.findPlace('rome', 'nothing'), null);
+  assert.deepEqual(await db.listedPlaces('paris'), []);
+});

@@ -1,0 +1,57 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const E = require('./enrich.js');
+
+const res = () => { const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
+const req = (body, token = 'eyJhbGciOiJIUzI1NiJ9.test.sig', ip = '1.1.1.' + Math.random()) => ({ method: 'POST', body, headers: { authorization: 'Bearer ' + token, 'x-forwarded-for': ip } });
+const env = (fn) => async () => { const k = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'test-key'; const f = global.fetch;
+  global.fetch = async () => ({ ok: true, json: async () => ({ id: 'user-1' }) });
+  try { await fn(); } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; E.makeClient = E.realClient; } };
+const reply = (text, extra = {}) => ({ stop_reason: 'end_turn', content: [{ type: 'web_search_tool_result', content: [] }, { type: 'text', text }], ...extra });
+
+test('enrich looks a place up with Claude and returns checked details', env(async () => {
+  let sent;
+  E.makeClient = () => ({ beta: { messages: { create: async p => { sent = p; return reply('Here you go: {"found":true,"name":"Pizzarium","kind":"food","lat":41.907,"lon":12.447,"cost":"€6","note":"Roman pizza by the slice","area":"Prati","vibes":["Foodie","Bogus"],"url":"https://www.bonci.it"}'); } } } });
+  const r = res(); await E(req({ c: 'rome', name: 'Pizzarium', url: 'https://www.bonci.it' }), r);
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.place, { name: 'Pizzarium', kind: 'food', lat: 41.907, lon: 12.447, url: 'https://www.bonci.it', cost: '€6', note: 'Roman pizza by the slice', area: 'Prati', vibes: ['Foodie'] });
+  assert.equal(sent.model, 'claude-opus-5-5');
+  assert.ok(sent.tools.some(t => t.type === 'web_search_20260318'));
+  assert.match(JSON.stringify(sent.messages), /Pizzarium/); assert.match(JSON.stringify(sent.messages), /Rome/);
+  assert.equal(r.h['Cache-Control'], 'no-store');
+}));
+
+test('enrich says when Claude could not find the place, or it is far from the city', env(async () => {
+  E.makeClient = () => ({ beta: { messages: { create: async () => reply('{"found":false}') } } });
+  let r = res(); await E(req({ c: 'rome', name: 'Nowhere Cafe' }), r); assert.equal(r.code, 404);
+  E.makeClient = () => ({ beta: { messages: { create: async () => reply('{"found":true,"name":"X y","kind":"food","lat":48.8,"lon":2.3}') } } });
+  r = res(); await E(req({ c: 'rome', name: 'Xy place' }), r); assert.equal(r.code, 404);
+}));
+
+test('enrich continues a paused web search turn', env(async () => {
+  let n = 0;
+  E.makeClient = () => ({ beta: { messages: { create: async () => (++n === 1 ? { stop_reason: 'pause_turn', content: [{ type: 'server_tool_use' }] } : reply('{"found":true,"name":"Pizzarium","kind":"food","lat":41.9,"lon":12.45}')) } } });
+  const r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r);
+  assert.equal(n, 2); assert.equal(r.code, 200);
+}));
+
+test('enrich needs a signed-in traveller, a known city, a name, and the key set', async () => {
+  const k = process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_API_KEY;
+  let r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r); assert.equal(r.code, 503);
+  process.env.ANTHROPIC_API_KEY = 'x'; const f = global.fetch;
+  global.fetch = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  try {
+    r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r); assert.equal(r.code, 401);
+    global.fetch = async () => ({ ok: true, json: async () => ({ id: 'u2' }) });
+    r = res(); await E(req({ c: 'atlantis', name: 'Pizzarium' }), r); assert.equal(r.code, 400);
+    r = res(); await E(req({ c: 'rome', name: 'x' }), r); assert.equal(r.code, 400);
+    r = res(); await E({ method: 'GET', headers: {} }, r); assert.equal(r.code, 405);
+  } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; }
+});
+
+test('enrich limits each traveller to 15 look-ups an hour', env(async () => {
+  global.fetch = async () => ({ ok: true, json: async () => ({ id: 'busy-user' }) });
+  E.makeClient = () => ({ beta: { messages: { create: async () => reply('{"found":false}') } } });
+  let last; for (let i = 0; i < 16; i++) { last = res(); await E(req({ c: 'rome', name: 'Place ' + i }), last); }
+  assert.equal(last.code, 429);
+}));

@@ -50,6 +50,10 @@
       return ok(await sb.from('trip_stays').upsert({ trip_id: tripId, user_id: this.user.id, stop_id: stopId, text, lat: has ? v.lat : null, lon: has ? v.lon : null, label: v.label ? String(v.label).slice(0, 120) : null, updated_at: new Date().toISOString() }).select().single()); },
     async clearStay(tripId, stopId) { return ok(await sb.from('trip_stays').delete().eq('trip_id', tripId).eq('user_id', this.user.id).eq('stop_id', stopId)); },
     async checkins(userIds) { return userIds.length ? ok(await sb.from('trip_checkins').select('trip_id,user_id,day,went,extra').in('user_id', userIds)) || [] : []; },
+    async tripPhotos(tripIds) { return tripIds.length ? ok(await sb.from('trip_photos').select('trip_id,user_id,item_id,path').in('trip_id', tripIds)) || [] : []; },
+    async addTripPhoto(tripId, itemId, path) { return ok(await sb.from('trip_photos').insert({ trip_id: tripId, item_id: itemId, path }).select().single()); },
+    async moveTripPhoto(from, to) { ok(await sb.from('trip_photos').update({ path: to }).eq('path', from)); },
+    async removeTripPhoto(path) { ok(await sb.from('trip_photos').delete().eq('path', path)); },
     async saveCheckin(tripId, day, c) { return ok(await sb.from('trip_checkins').upsert({ trip_id: tripId, user_id: this.user.id, day, went: c.went, extra: c.extra }).select().single()); },
     async setDays(tripId, days, sig) { return ok(await sb.rpc('member_set_days', { t: tripId, d: days, sig })); },
     async leave(tripId) { const u = this.user.id;
@@ -77,6 +81,10 @@
     async communityPlaces(cityId) { return ok(await sb.rpc('community_places', { c: cityId })); },
 
     // Places database: average ratings and public photos for everyone signed in (see place_info).
+    async findPlace(cityId, key) { return ok(await sb.from('places').select('id,name,kind,listed').eq('city_id', cityId).eq('name_key', key).maybeSingle()); },
+    async listedPlaces(cityId) { return ok(await sb.from('places').select('id,name,name_key,kind,lat,lon,url,cost,note,area,vibes,checked').eq('city_id', cityId).eq('listed', true).limit(200)) || []; },
+    async contributePlace(p) { return ok(await sb.rpc('contribute_place', { p })); },
+    async token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : null; },
     async ensurePlace(p) { const row = { city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: this.user.id };
       ok(await sb.from('places').upsert(row, { onConflict: 'city_id,name_key', ignoreDuplicates: true }));
       return ok(await sb.from('places').select('id').eq('city_id', p.city_id).eq('name_key', p.name_key).single()).id; },

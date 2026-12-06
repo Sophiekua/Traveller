@@ -190,6 +190,7 @@ test('packDays keeps only safe stored fields and drops signed photo URLs', () =>
   const days = [[{ id: 'a', name: 'Louvre', kind: 'sight', lat: 1, lon: 2, rating: 4, uid: 'it1', extra: true, photos: [{ path: 'u/public/x.jpg', pub: true, src: 'https://signed' }] }], []];
   assert.deepEqual(L.packDays(days), [[{ id: 'a', name: 'Louvre', kind: 'sight', lat: 1, lon: 2, rating: 4, photos: [{ path: 'u/public/x.jpg', pub: true }] }], []]);
   assert.equal(L.packDays(null), null);
+  assert.deepEqual(L.packDays([[{ id: 'b', photos: [{ path: 'm/public/y.jpg', pub: true, row: true }] }]]), [[{ id: 'b', photos: [] }]], 'group members’ photos are stored on their own');
 });
 
 test('tripPhase says if a trip is upcoming, happening now or past', () => {
@@ -852,14 +853,47 @@ test('setRates takes live exchange rates, ignoring junk and anything far from th
   L.setRates({ EUR: before });
 });
 
-test('dueCheckin asks about the earliest finished day not yet checked in, from 6pm, for up to 14 days after the trip', () => {
+test('dueCheckin only asks while the trip is on: from 6pm on day 1 until the end of the day after the last day', () => {
   const at = (d, h) => new Date(2030, 4, d, h);
   assert.equal(L.dueCheckin('2030-05-01', 3, [], at(1, 17)), -1, 'day 1 not over yet');
   assert.equal(L.dueCheckin('2030-05-01', 3, [], at(1, 18)), 0);
   assert.equal(L.dueCheckin('2030-05-01', 3, [0], at(3, 9)), 1);
-  assert.equal(L.dueCheckin('2030-05-01', 3, [0, 1, 2], at(9, 9)), -1);
-  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(30, 9)), -1, 'too long ago to ask');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [0, 1], at(4, 22)), 2, 'morning after the last day still counts');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [0, 1, 2], at(4, 9)), -1);
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(5, 9)), -1, 'trip over: no check-in needed');
   assert.equal(L.dueCheckin('2030-05-01', 3, [], new Date(2030, 3, 20)), -1, 'not started');
+});
+
+test('tripOn is true from the first day until the end of the day after the last', () => {
+  const at = (m, d, h) => new Date(2030, m, d, h);
+  assert.equal(L.tripOn('2030-05-01', 3, at(3, 30, 23)), false);
+  assert.equal(L.tripOn('2030-05-01', 3, at(4, 1, 0)), true);
+  assert.equal(L.tripOn('2030-05-01', 3, at(4, 4, 23)), true);
+  assert.equal(L.tripOn('2030-05-01', 3, at(4, 5, 0)), false);
+  assert.equal(L.tripOn('bad', 3, at(4, 1, 9)), false);
+});
+
+test('dayTimes fits stops into the day: travel, chosen start times and how long people stay', () => {
+  const r = L.dayTimes([10, 20, 15], [{}, { at: 13 * 60 }, { dur: 30 }], 9 * 60 + 30, 21 * 60);
+  assert.deepEqual(r.slots.map(x => [x.start, x.end]), [[9 * 60 + 45, 11 * 60 + 15], [13 * 60, 14 * 60 + 30], [14 * 60 + 45, 15 * 60 + 15]]);
+  assert.equal(r.over, false);
+  assert.equal(r.slots[1].set, true);
+  const tight = L.dayTimes([30, 40], [{}, { at: 10 * 60 }], 9 * 60, 21 * 60);
+  assert.equal(tight.slots[1].tight, true, 'can’t get there by then');
+  const over = L.dayTimes([0, 0], [{ dur: 240 }, { dur: 240 }], 12 * 60, 18 * 60, 30);
+  assert.equal(over.over, true, 'runs past the end of the day');
+  assert.equal(over.end, 20 * 60 + 30);
+  assert.deepEqual(L.dayTimes([], [], 540, 1260).slots, []);
+});
+
+test('cleanTimes keeps valid day ranges and stop timings only', () => {
+  const t = L.cleanTimes({ d: { 0: [480, 1320], 1: [900, 600], 2: ['x', 1], 99: [480, 600] }, i: { a: { at: 600, dur: 60 }, b: { at: 5000, dur: 9999 }, 'c d': { dur: 45 }, e: {} } }, 3);
+  assert.deepEqual(t.d, { 0: [480, 1320] });
+  assert.deepEqual(t.i.a, { at: 600, dur: 60 });
+  assert.deepEqual(t.i.b, { dur: 720 });
+  assert.equal(t.i['c d'], undefined);
+  assert.equal(t.i.e, undefined);
+  assert.deepEqual(L.cleanTimes(null, 2), { d: {}, i: {} });
 });
 
 test('cleanCheckin keeps only that day’s stops and a few named extras', () => {
@@ -876,4 +910,19 @@ test('confirmedStats counts only places people said they went to, plus where the
   assert.equal(s.food, 1); assert.equal(s.acts, 1); assert.equal(s.checked, 2);
   assert.deepEqual(s.items.map(x => x.name), ['B', 'Gelato']);
   assert.equal(L.confirmedStats(days, []).checked, 0);
+});
+
+test('cleanPlace checks a shared place: name, type, map point near the city, https link, plain price, known vibes', () => {
+  const rome = { lat: 41.9, lon: 12.5 };
+  const p = L.cleanPlace({ name: '  Pizzarium  ', kind: 'food', lat: 41.907, lon: 12.447, url: 'https://pizzarium.example/menu', cost: '€6', note: ' Pizza by the slice ', area: 'Prati', vibes: ['Foodie', 'Hidden gems', 'Made up'] }, rome);
+  assert.deepEqual(p, { name: 'Pizzarium', kind: 'food', lat: 41.907, lon: 12.447, url: 'https://pizzarium.example/menu', cost: '€6', note: 'Pizza by the slice', area: 'Prati', vibes: ['Foodie', 'Hidden gems'] });
+  assert.throws(() => L.cleanPlace({ name: '', kind: 'food', lat: 41.9, lon: 12.5 }, rome), /name/);
+  assert.throws(() => L.cleanPlace({ name: 'Xy', kind: 'food', lat: 48.8, lon: 2.3 }, rome), /map/, 'too far from the city');
+  assert.throws(() => L.cleanPlace({ name: 'Xy', kind: 'food' }, rome), /map/);
+  const q = L.cleanPlace({ name: 'Xy', kind: 'bogus', lat: 41.9, lon: 12.5, url: 'javascript:alert(1)', cost: '<b>', vibes: 'Foodie' }, rome);
+  assert.equal(q.kind, 'activity'); assert.equal(q.url, undefined); assert.equal(q.cost, undefined); assert.deepEqual(q.vibes, []);
+});
+
+test('scorePlace uses the vibes travellers tagged a place with', () => {
+  assert.equal(L.scorePlace({ name: 'Quiet bar', kind: 'food', vibes: ['Romantic'] }, { trip: ['Romantic'] }).score, 2);
 });

@@ -1,6 +1,6 @@
 {
   "buildCommand": "node deploy/build.js",
-  "installCommand": "",
+  "installCommand": "npm install --omit=dev --no-audit --no-fund",
   "outputDirectory": "public",
   "framework": null,
   "headers": [
