@@ -175,12 +175,23 @@
   }
   const lengthText = n => n === 0 ? 'Day trip' : `${n} night${n === 1 ? '' : 's'}`;
 
+  // Globe: one pin per country at the middle of its cities; zoom so all its cities fit (wider countries zoom less).
+  function countries(cities) {
+    const by = new Map();
+    cities.forEach(c => { if (!by.has(c.country)) by.set(c.country, []); by.get(c.country).push(c); });
+    return [...by].map(([name, cs]) => {
+      const lat = cs.reduce((a, c) => a + c.lat, 0) / cs.length, lon = cs.reduce((a, c) => a + c.lon, 0) / cs.length;
+      const span = Math.max(...cs.map(c => km({ lat, lon }, c)));
+      return { name, lat, lon, cities: cs.map(c => c.id), zoom: cs.length < 2 ? 6 : Math.max(1.8, Math.min(8, 2200 / (span + 150))) };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   const PASTELS = ['#ffc2cc', '#ffe08a', '#b5f0d3', '#d9d3ff', '#c9ebff', '#ffd6a8'];
   const colorFor = u => PASTELS[[...String(u)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
   const extOf = f => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[f.type] || 'img';
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

@@ -37,3 +37,14 @@ test('mix interleaves sources, drops duplicates, caps at 12', () => {
   assert.equal(m.length, 12);
   assert.deepEqual(m.slice(0, 5).map(x => x.name), ['A0', 'A1', 'A2', 'A3', 'B0'], 'duplicate a0 skipped');
 });
+
+test('fromGeoapify prefers well-known places and skips statues and memorials', () => {
+  const f = (name, categories, raw) => ({ properties: { name, lat: 40.4, lon: -3.7, categories, datasource: { raw } } });
+  const out = P.fromGeoapify({ features: [
+    f('Victor Hugo', ['tourism.sights.memorial', 'memorial'], { osm_type: 'n', osm_id: 1 }),
+    f('Small square', ['tourism.attraction'], { osm_type: 'n', osm_id: 2 }),
+    f('Museo del Prado', ['entertainment.museum'], { osm_type: 'w', osm_id: 3, wikipedia: 'es:Museo del Prado', wikidata: 'Q160112' }),
+    f('Retiro', ['leisure.park'], { osm_type: 'w', osm_id: 4, wikidata: 'Q1' }),
+  ] });
+  assert.deepEqual(out.map(x => x.name), ['Museo del Prado', 'Retiro', 'Small square']);
+});

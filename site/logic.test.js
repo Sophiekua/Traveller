@@ -258,3 +258,13 @@ test('communityPicks shows places two travellers added, or your own', () => {
   assert.deepEqual(out[1][5], ['Your link', 'https://my.blog/x'], 'your own link always shows for you');
   assert.equal(out[2][5], undefined, 'other people’s links only show for trusted sites');
 });
+
+test('countries groups cities with a centre and a zoom level', () => {
+  const cs = L.countries([{ id: 'tokyo', country: 'Japan', lat: 35.68, lon: 139.76 }, { id: 'osaka', country: 'Japan', lat: 34.69, lon: 135.5 }, { id: 'paris', country: 'France', lat: 48.86, lon: 2.35 }]);
+  assert.deepEqual(cs.map(c => c.name), ['France', 'Japan']);
+  const jp = cs[1];
+  assert.deepEqual(jp.cities, ['tokyo', 'osaka']);
+  assert.ok(Math.abs(jp.lat - 35.185) < .01 && Math.abs(jp.lon - 137.63) < .01);
+  assert.ok(jp.zoom >= 1.8 && jp.zoom <= 8);
+  assert.equal(cs[0].zoom, 6, 'one-city country gets a fixed close zoom');
+});

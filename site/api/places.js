@@ -17,15 +17,17 @@ function fromFoursquare(json, kind) {
 const OSM = { n: 'node', w: 'way', r: 'relation', node: 'node', way: 'way', relation: 'relation' };
 const LABEL = [['entertainment.museum', 'Museum', 'sight'], ['leisure.park', 'Park', 'nature'], ['natural', 'Nature spot', 'nature'], ['beach', 'Beach', 'nature'],
   ['tourism.sights', 'Landmark', 'sight'], ['tourism.attraction', 'Attraction', 'sight'], ['entertainment', 'Things to do', 'activity']];
+// Statues and plaques crowd city centres, so skip memorials and put places with a Wikipedia page first.
 function fromGeoapify(json) {
   return ((json && json.features) || []).map(f => {
     const p = (f && f.properties) || {}, name = cut(p.name, 60), lat = num(p.lat), lon = num(p.lon), cats = p.categories || [];
-    if (!name || lat === null || lon === null) return null;
+    if (!name || lat === null || lon === null || cats.some(x => /(^|\.)memorial(\.|$)/.test(x))) return null;
     const hit = LABEL.find(([c]) => cats.some(x => x === c || x.startsWith(c + '.'))) || [null, 'Attraction', 'sight'];
     const raw = (p.datasource && p.datasource.raw) || {}, type = OSM[raw.osm_type], id = Number(raw.osm_id);
     const url = type && Number.isInteger(id) && id > 0 ? `https://www.openstreetmap.org/${type}/${id}` : undefined;
-    return { name, kind: hit[2], lat, lon, note: hit[1] + ', on OpenStreetMap', ...(url ? { source: 'OpenStreetMap', url } : {}) };
-  }).filter(Boolean);
+    const score = (raw.wikipedia ? 2 : 0) + (raw.wikidata ? 1 : 0);
+    return { score, item: { name, kind: hit[2], lat, lon, note: hit[1] + ', on OpenStreetMap', ...(url ? { source: 'OpenStreetMap', url } : {}) } };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).map(x => x.item);
 }
 
 // Two picks from one list, one from the other, so food and sights both show; no repeats; 12 at most.
@@ -47,9 +49,9 @@ async function handler(req, res) {
   const [lat, lon] = c, fk = process.env.FOURSQUARE_KEY, gk = process.env.GEOAPIFY_KEY;
   const [food, sights] = await Promise.all([
     fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=restaurant&sort=POPULARITY&limit=8&fields=fsq_place_id,name,latitude,longitude,categories`,
-      { Authorization: 'Bearer ' + fk, 'X-Places-Api-Version': '2025-06-17', Accept: 'application/json' }).then(j => fromFoursquare(j, 'food'), () => []) : [],
-    gk ? getJSON(`${GEO}?categories=tourism.sights,tourism.attraction,entertainment.museum,leisure.park&filter=circle:${lon},${lat},8000&bias=proximity:${lon},${lat}&limit=20&lang=en&apiKey=${encodeURIComponent(gk)}`)
-      .then(fromGeoapify, () => []) : [],
+      { Authorization: 'Bearer ' + fk, 'X-Places-Api-Version': '2025-06-17', Accept: 'application/json' }).then(j => fromFoursquare(j, 'food'), e => (console.error('Foursquare:', e.message), [])) : [],
+    gk ? getJSON(`${GEO}?categories=tourism.sights,tourism.attraction,entertainment.museum,leisure.park&filter=circle:${lon},${lat},8000&bias=proximity:${lon},${lat}&limit=80&lang=en&apiKey=${encodeURIComponent(gk)}`)
+      .then(fromGeoapify, e => (console.error('Geoapify:', e.message), [])) : [],
   ]);
   const picks = mix(sights, food);
   res.setHeader('Cache-Control', picks.length ? 'public, s-maxage=2592000, stale-while-revalidate=86400' : 'no-store');
