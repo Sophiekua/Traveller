@@ -153,12 +153,21 @@
     return today < s ? 'upcoming' : today > e ? 'past' : 'ongoing';
   }
 
+  // Multi-stop and day trips: a trip is a list of stops [{id, nights}]. Each stop gets one day per night, the last stop one more.
+  const planStops = stops => stops.flatMap((s, i) => Array(Math.max(1, s.nights) + (i === stops.length - 1 && s.nights > 0 ? 1 : 0)).fill(s.id));
+  const stopOf = o => { const m = /^([a-z]{2,20})-\d+$/.exec(o.id); return m ? m[1] : null; };
+  function buildStops(picks, stops) {
+    const plan = planStops(stops), ids = stops.map(s => s.id);
+    return stops.flatMap(s => buildItinerary(picks.filter(p => (ids.includes(stopOf(p)) ? stopOf(p) : ids[0]) === s.id), plan.filter(x => x === s.id).length));
+  }
+  const lengthText = n => n === 0 ? 'Day trip' : `${n} night${n === 1 ? '' : 's'}`;
+
   const PASTELS = ['#ffc2cc', '#ffe08a', '#b5f0d3', '#d9d3ff', '#c9ebff', '#ffd6a8'];
   const colorFor = u => PASTELS[[...String(u)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
   const extOf = f => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[f.type] || 'img';
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

@@ -209,3 +209,31 @@ test('safeName makes storage-safe file names', () => {
   assert.equal(L.extOf({ type: 'image/jpeg' }), 'jpg');
   assert.equal(L.extOf({ type: 'image/webp' }), 'webp');
 });
+
+test('planStops gives each stop its nights as days, plus a last day', () => {
+  assert.deepEqual(L.planStops([{ id: 'lisbon', nights: 3 }, { id: 'porto', nights: 2 }]), ['lisbon', 'lisbon', 'lisbon', 'porto', 'porto', 'porto']);
+  assert.deepEqual(L.planStops([{ id: 'paris', nights: 0 }]), ['paris'], 'a day trip is one day');
+  assert.deepEqual(L.planStops([{ id: 'a', nights: 0 }, { id: 'b', nights: 1 }]), ['a', 'b', 'b'], 'a stop with no nights still gets a day');
+});
+
+test('buildStops builds each stop from its own picks, in order', () => {
+  const p = (id, lat) => ({ id, lat, lon: 0 });
+  const stops = [{ id: 'lisbon', nights: 1 }, { id: 'porto', nights: 1 }];
+  const days = L.buildStops([p('porto-0', 41), p('lisbon-0', 38), p('lisbon-1', 38.01), p('porto-1', 41.01)], stops);
+  assert.equal(days.length, 3);
+  assert.ok(days[0].concat(days[1]).every(x => x.id.startsWith('porto')) === false);
+  assert.ok(days[0].every(x => x.id.startsWith('lisbon')));
+  assert.ok(days.slice(1).flat().every(x => x.id.startsWith('porto')));
+  assert.equal(days.flat().length, 4);
+});
+
+test('stopOf reads the city from an option id', () => {
+  assert.equal(L.stopOf({ id: 'newyork-12' }), 'newyork');
+  assert.equal(L.stopOf({ id: 'u1234-3' }), null);
+});
+
+test('lengthText says day trip or nights', () => {
+  assert.equal(L.lengthText(0), 'Day trip');
+  assert.equal(L.lengthText(1), '1 night');
+  assert.equal(L.lengthText(5), '5 nights');
+});

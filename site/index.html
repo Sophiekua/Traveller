@@ -102,6 +102,7 @@ input[type=text],input[type=search],input[type=date],input[type=url],input[type=
 textarea{min-height:96px;resize:vertical}
 .cities{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.stops{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px}.stops li{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .chip{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;transition:transform .15s,background .15s}
 .chip[aria-pressed=true],.chip[aria-checked=true]{background:var(--sky);border-color:var(--act);color:var(--ink)}
 .chip[aria-pressed=true]::before,.chip[aria-checked=true]::before{content:"✓ "}
@@ -125,6 +126,7 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .opt.voted{border-color:var(--act)}
 .opt .k{align-self:flex-start}
 .opt p{font-size:14px;color:var(--soft)}
+.srcl{font-size:13px;color:var(--act);font-weight:700;align-self:flex-start}
 .opt footer{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px}
 .vote{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 14px;border-radius:999px;border:1px solid var(--act);background:none;font-weight:800;cursor:pointer;color:var(--act)}
 .vote[aria-pressed=true]{background:var(--act);color:var(--on-act)}
@@ -386,6 +388,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
     <div class="globe-wrap">
       <div class="fig" id="fig"><canvas id="globe" role="img" aria-label="Interactive globe. Drag to spin, or use arrow keys when focused. Use the search or city buttons to choose a place." tabindex="0"></canvas><span class="tip" aria-hidden="true">Drag to spin · tap a pin</span></div>
       <div class="panel">
+        <p class="lbl" id="kLbl">Type of trip</p>
+        <div class="chips" id="tripKind" role="radiogroup" aria-labelledby="kLbl"></div>
+        <p class="hint" id="kindHint" style="margin:6px 0 16px"></p>
         <label for="q">Search a country or city</label>
         <input id="q" type="search" autocomplete="off" placeholder="Try Japan or Lisbon" aria-controls="cityList">
         <p class="hint" id="qErr" role="status" style="min-height:1.4em;margin-top:4px"></p>
@@ -406,8 +411,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
       <div>
         <fieldset><legend>When and how long</legend>
           <label for="start">Start date</label><input id="start" type="date" required>
-          <p class="lbl" style="margin-top:14px" id="nLbl">Length</p>
-          <div class="stepper" role="group" aria-labelledby="nLbl"><button type="button" data-step-n="-1" aria-label="One fewer night">−</button><output id="nights" aria-live="polite"></output><button type="button" data-step-n="1" aria-label="One more night">+</button></div></fieldset>
+          <div id="lenBox"><p class="lbl" style="margin-top:14px" id="nLbl">Length</p>
+          <div class="stepper" role="group" aria-labelledby="nLbl"><button type="button" data-step-n="-1" aria-label="One fewer night">−</button><output id="nights" aria-live="polite"></output><button type="button" data-step-n="1" aria-label="One more night">+</button></div>
+          <button class="link" type="button" id="toMulti" style="margin-top:10px">+ Add another city or country</button></div>
+          <div id="stopsBox" hidden><p class="lbl" style="margin-top:14px" id="sLbl">Stops, in order</p>
+          <ol class="stops" id="stopList" aria-labelledby="sLbl"></ol>
+          <label for="sq" style="margin-top:10px">Add a stop</label><input id="sq" type="search" autocomplete="off" placeholder="City or country" aria-describedby="sqMsg">
+          <p class="hint" id="sqMsg" role="status"></p><div class="cities" id="sqRes"></div></div></fieldset>
         <fieldset><legend>Who’s going</legend>
           <div class="stepper" role="group" aria-label="Number of travellers"><button type="button" data-step-p="-1" aria-label="One fewer traveller">−</button><output id="people" aria-live="polite"></output><button type="button" data-step-p="1" aria-label="One more traveller">+</button></div>
           <div id="friendBox" class="panel" style="margin-top:14px" hidden>
@@ -443,7 +453,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
     <div class="grid" style="margin-top:0">
       <div>
         <div class="tabs" role="tablist" aria-label="Where options come from"><button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="true">Recommended</button><button role="tab" id="t-up" aria-controls="p-up" aria-selected="false" tabindex="-1">Add your own list</button></div>
-        <div role="tabpanel" id="p-rec" aria-labelledby="t-rec"><div class="chips" id="kinds" aria-label="Filter options" style="margin-bottom:14px"></div><div class="opts" id="optList"></div></div>
+        <div role="tabpanel" id="p-rec" aria-labelledby="t-rec"><p class="meta" id="aiNote" role="status" aria-live="polite"></p><div class="chips" id="stopChips" aria-label="Filter by stop" style="margin-bottom:10px" hidden></div><div class="chips" id="kinds" aria-label="Filter options" style="margin-bottom:14px"></div><div class="opts" id="optList"></div></div>
         <div role="tabpanel" id="p-up" aria-labelledby="t-up" hidden>
           <div class="drop" id="drop"><p><b>Drop a file here</b> or</p><label class="btn" for="file" style="margin:8px auto 0;display:inline-flex">Choose a file</label><input id="file" type="file" class="sr" accept=".txt,.csv,.tsv,.xlsx,.xls,.docx,.pdf">
             <p class="hint" style="margin-top:8px">Lists, spreadsheets, documents. In this prototype only .txt and .csv files are read.</p></div>
@@ -497,6 +507,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="land.js"></script>
+<script src="places.js"></script>
 <script src="config.js" onerror="this.remove()"></script>
 <script src="logic.js"></script>
 <script>
@@ -504,7 +515,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 const SELF = '~me'; // internal key for the signed-in user (never a valid username)
 let LIVE = false;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], E = TL.esc;
-const CITIES = [['tokyo','Tokyo','Japan',35.68,139.76],['kyoto','Kyoto','Japan',35.01,135.77],['seoul','Seoul','South Korea',37.57,126.98],['hanoi','Hanoi','Vietnam',21.03,105.85],['bangkok','Bangkok','Thailand',13.76,100.5],['bali','Bali','Indonesia',-8.65,115.22],['sydney','Sydney','Australia',-33.87,151.21],['lisbon','Lisbon','Portugal',38.72,-9.14],['paris','Paris','France',48.86,2.35],['rome','Rome','Italy',41.9,12.5],['barcelona','Barcelona','Spain',41.39,2.17],['reykjavik','Reykjavik','Iceland',64.15,-21.94],['marrakech','Marrakech','Morocco',31.63,-8],['capetown','Cape Town','South Africa',-33.92,18.42],['newyork','New York','USA',40.71,-74.01],['mexico','Mexico City','Mexico',19.43,-99.13],['buenosaires','Buenos Aires','Argentina',-34.6,-58.38],['vancouver','Vancouver','Canada',49.28,-123.12],['london','London','United Kingdom',51.51,-0.13],['dubai','Dubai','United Arab Emirates',25.2,55.27],['crete','Crete','Greece',35.34,25.13],['istanbul','Istanbul','Turkey',41.01,28.98],['amsterdam','Amsterdam','Netherlands',52.37,4.9],['berlin','Berlin','Germany',52.52,13.4],['prague','Prague','Czechia',50.08,14.44],['vienna','Vienna','Austria',48.21,16.37],['budapest','Budapest','Hungary',47.5,19.04],['athens','Athens','Greece',37.98,23.73],['copenhagen','Copenhagen','Denmark',55.68,12.57],['edinburgh','Edinburgh','United Kingdom',55.95,-3.19],['porto','Porto','Portugal',41.15,-8.61],['seville','Seville','Spain',37.39,-5.98],['florence','Florence','Italy',43.77,11.26],['dubrovnik','Dubrovnik','Croatia',42.65,18.09],['singapore','Singapore','Singapore',1.35,103.82],['hongkong','Hong Kong','China',22.32,114.17],['taipei','Taipei','Taiwan',25.03,121.57],['osaka','Osaka','Japan',34.69,135.5],['chiangmai','Chiang Mai','Thailand',18.79,98.99],['cairo','Cairo','Egypt',30.04,31.24],['riodejaneiro','Rio de Janeiro','Brazil',-22.91,-43.17],['lima','Lima','Peru',-12.05,-77.04],['cusco','Cusco','Peru',-13.53,-71.97],['sanfrancisco','San Francisco','USA',37.77,-122.42],['losangeles','Los Angeles','USA',34.05,-118.24],['queenstown','Queenstown','New Zealand',-45.03,168.66]].map(([id,name,country,lat,lon])=>({id,name,country,lat,lon}));
+const CITIES = [['tokyo','Tokyo','Japan',35.68,139.76],['kyoto','Kyoto','Japan',35.01,135.77],['seoul','Seoul','South Korea',37.57,126.98],['hanoi','Hanoi','Vietnam',21.03,105.85],['bangkok','Bangkok','Thailand',13.76,100.5],['bali','Bali','Indonesia',-8.65,115.22],['sydney','Sydney','Australia',-33.87,151.21],['lisbon','Lisbon','Portugal',38.72,-9.14],['paris','Paris','France',48.86,2.35],['rome','Rome','Italy',41.9,12.5],['barcelona','Barcelona','Spain',41.39,2.17],['reykjavik','Reykjavik','Iceland',64.15,-21.94],['marrakech','Marrakech','Morocco',31.63,-8],['capetown','Cape Town','South Africa',-33.92,18.42],['newyork','New York','USA',40.71,-74.01],['mexico','Mexico City','Mexico',19.43,-99.13],['buenosaires','Buenos Aires','Argentina',-34.6,-58.38],['vancouver','Vancouver','Canada',49.28,-123.12],['london','London','United Kingdom',51.51,-0.13],['dubai','Dubai','United Arab Emirates',25.2,55.27],['crete','Crete','Greece',35.34,25.13],['istanbul','Istanbul','Turkey',41.01,28.98],['amsterdam','Amsterdam','Netherlands',52.37,4.9],['berlin','Berlin','Germany',52.52,13.4],['prague','Prague','Czechia',50.08,14.44],['vienna','Vienna','Austria',48.21,16.37],['budapest','Budapest','Hungary',47.5,19.04],['athens','Athens','Greece',37.98,23.73],['copenhagen','Copenhagen','Denmark',55.68,12.57],['edinburgh','Edinburgh','United Kingdom',55.95,-3.19],['porto','Porto','Portugal',41.15,-8.61],['seville','Seville','Spain',37.39,-5.98],['florence','Florence','Italy',43.77,11.26],['dubrovnik','Dubrovnik','Croatia',42.65,18.09],['singapore','Singapore','Singapore',1.35,103.82],['hongkong','Hong Kong','China',22.32,114.17],['taipei','Taipei','Taiwan',25.03,121.57],['osaka','Osaka','Japan',34.69,135.5],['chiangmai','Chiang Mai','Thailand',18.79,98.99],['cairo','Cairo','Egypt',30.04,31.24],['riodejaneiro','Rio de Janeiro','Brazil',-22.91,-43.17],['lima','Lima','Peru',-12.05,-77.04],['cusco','Cusco','Peru',-13.53,-71.97],['sanfrancisco','San Francisco','USA',37.77,-122.42],['losangeles','Los Angeles','USA',34.05,-118.24],['queenstown','Queenstown','New Zealand',-45.03,168.66]].concat(window.MORE_CITIES || []).map(([id,name,country,lat,lon])=>({id,name,country,lat,lon}));
 const C = id => CITIES.find(c => c.id === id) || CITIES[0];
 const TOP3 = ['bali','london','dubai']; // Tripadvisor Travelers' Choice 2026, Top Destinations
 const PL = {
@@ -515,7 +526,29 @@ const PL = {
  bali:[['Tegallalang rice terraces','nature',-8.4335,115.279,'Iconic green terraces near Ubud'],['Uluwatu Temple','sight',-8.8291,115.0849,'Clifftop temple, sunset kecak dance'],['Sacred Monkey Forest Sanctuary','nature',-8.5188,115.2586,'Temples and monkeys in Ubud'],['Tanah Lot','sight',-8.6212,115.0868,'Sea temple on a rock'],['Ubud Art Market','activity',-8.5069,115.2625,'Crafts, sarongs and souvenirs'],['Mount Batur sunrise trek','activity',-8.242,115.375,'Pre-dawn hike up a volcano'],['Tirta Empul','sight',-8.4152,115.3155,'Holy spring water temple'],['Jimbaran Bay seafood dinner','food',-8.7743,115.1641,'Grilled fish on the beach'],['Campuhan Ridge Walk','nature',-8.5032,115.253,'Easy ridge walk in Ubud']],
  paris:[['Louvre','sight',48.8606,2.3376,'Huge art museum, book ahead'],['Eiffel Tower','sight',48.8584,2.2945,'Classic views, go at sunset'],['Montmartre','activity',48.8867,2.3431,'Hilltop village and artists'],['Musée d’Orsay','sight',48.86,2.3266,'Impressionists in an old station'],['Le Marais','activity',48.859,2.362,'Boutiques and falafel'],['Jardin du Luxembourg','nature',48.8462,2.3372,'Palace gardens and pond boats'],['Marché des Enfants Rouges','food',48.8629,2.3615,'Paris’s oldest covered market'],['Canal Saint-Martin','nature',48.871,2.365,'Iron bridges and picnics']]};
 const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Central food market','food','Local snacks and produce'],['City museum','sight','The story of the city'],['Riverside park','nature','Green space for a slow afternoon'],['Street food night market','food','Best after dark'],['Sunset viewpoint','nature','Golden hour over the rooftops'],['Cooking class','activity','Learn a local dish'],['Main cathedral','sight','Landmark at the old square'],['Neighbourhood café crawl','food','Coffee in three districts']];
-const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=8}));
+Object.entries(window.PLACES || {}).forEach(([id, p]) => { PL[id] = p.items.map(([n,k,la,lo,b,s]) => [n,k,la,lo,b,p.src[s]]); });
+// Claude version: ask Claude for picks once per city, when the trip starts, and keep them in this browser.
+let SAMPLE = null; if (window.claude && claude.use) claude.use('sample').then(s => { SAMPLE = s; }, () => {});
+const AI_KEY = id => 'traveller-picks-' + id, AIPL = new Set();
+try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); if (Array.isArray(v) && v.length && !PL[k.slice(16)]) { PL[k.slice(16)] = v; AIPL.add(k.slice(16)); } }); } catch (x) {}
+async function aiPicks(c) {
+  if (PL[c.id] || !SAMPLE) return false;
+  const items = cleanPicks(await SAMPLE.json(picksPrompt(c)), c);
+  if (items.length < 6) return false;
+  PL[c.id] = items; AIPL.add(c.id); try { localStorage.setItem(AI_KEY(c.id), JSON.stringify(items)); } catch (x) {}
+  return true;
+}
+function loadPicks(t, c) {
+  t.ai = t.ai || {};
+  if (PL[c.id] || !SAMPLE || t.ai[c.id]) return;
+  t.ai[c.id] = 'loading';
+  aiPicks(c).then(ok => { t.ai[c.id] = ok ? 'done' : 'failed';
+    if (ok && !stopOpts(t, c.id).some(o => (t.votes[o.id] || []).length) && t.stops.some(s => s.id === c.id)) {
+      t.options = t.options.filter(o => TL.stopOf(o) !== c.id).concat(placesFor(c)); if (LIVE && t.dbId) queueSave(t); }
+  }, e => { t.ai[c.id] = e && e.code === 'not_granted' ? 'off' : 'failed'; })
+  .finally(() => { if (trip === t && location.hash === '#options') renderOptions(); });
+}
+const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb,source],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=8,...(source ? {source} : {})}));
 const USERS = [['mia_travels','Mia','#ffc2cc'],['raj.k','Raj','#ffe08a'],['lena.w','Lena','#b5f0d3'],['tomo_t','Tomo','#d9d3ff'],['ade.o','Ade','#c9ebff'],['priya','Priya','#ffd6a8']].map(([h,n,c])=>({h,n,c}));
 const VIBES = ['Relaxed','Adventure','Foodie','Culture','Nightlife','Nature','Romantic','Family'], PREFS = ['Museums','Markets','Hidden gems','Shopping','Photo spots','Beaches','Live music','Hikes'], DIET = ['Vegetarian','Vegan','Halal','Kosher','Gluten-free','Nut allergy','Dairy-free'];
 const MODES = [['walk','Walking'],['cycle','Cycling'],['transit','Public transport'],['car','Car or taxi']];
@@ -530,10 +563,20 @@ const parseDate = s => { const [y,m,d] = s.split('-').map(Number); return new Da
 const user = h => USERS.find(u => u.h === h) || (h ? {h, n:'Traveller', c:'#e3e8f2'} : undefined);
 const av = (txt,col,label) => `<span class="av" style="background:${col}" ${label?`aria-label="${E(label)}" role="img"`:'aria-hidden="true"'}>${E(txt.slice(0,2).toUpperCase())}</span>`;
 
-let trip = null, kindFilter = 'all';
+let trip = null, kindFilter = 'all', stopFilter = 'all', tripKind = 'stay';
+const TRIP_KINDS = [['stay','Holiday','Stay a few nights in one place.'],['day','Day trip','One day out, no overnight stay.'],['multi','Multi-city','Pick your first stop, then add more cities or countries.']];
+const syncNights = t => { t.nights = t.stops.reduce((a, s) => a + s.nights, 0); };
+const stopOpts = (t, c) => t.options.filter(o => TL.stopOf(o) === c);
+function renderKinds() {
+  $('#tripKind').innerHTML = TRIP_KINDS.map(([k,l]) => `<button type="button" class="chip" role="radio" aria-checked="${tripKind===k}" tabindex="${tripKind===k?0:-1}" data-tk="${k}">${l}</button>`).join('');
+  $('#kindHint').textContent = TRIP_KINDS.find(x => x[0] === tripKind)[2]; }
+$('#tripKind').addEventListener('click', e => { const b = e.target.closest('[data-tk]'); if (b) { tripKind = b.dataset.tk; renderKinds(); $(`[data-tk="${tripKind}"]`).focus(); } });
+$('#tripKind').addEventListener('keydown', e => { const d = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if (!d) return; e.preventDefault();
+  const i = TRIP_KINDS.findIndex(x => x[0] === tripKind); tripKind = TRIP_KINDS[(i+d+3)%3][0]; renderKinds(); $(`[data-tk="${tripKind}"]`).focus(); });
 function newTrip(city) {
   const fr = planWith ? [{h:planWith, st:LIVE ? 'pending' : 'in'}] : []; planWith = null;
-  return {people:fr.length + 1, friends:fr, city, start:isoLocal(addDays(today,60)), nights:5, vibes:new Set(ME.vibes), prefs:new Set(ME.prefs), diet:new Set(ME.diet), mode:ME.mode, maxKm:ME.maxKm, options:placesFor(city), votes:{}, days:null, hist:[]};
+  const nights = tripKind === 'day' ? 0 : tripKind === 'multi' ? 3 : 5;
+  return {people:fr.length + 1, friends:fr, city, stops:[{id:city.id, nights}], multi:tripKind === 'multi', start:isoLocal(addDays(today,60)), nights, vibes:new Set(ME.vibes), prefs:new Set(ME.prefs), diet:new Set(ME.diet), mode:ME.mode, maxKm:ME.maxKm, options:placesFor(city), votes:{}, days:null, hist:[]};
 }
 function seedTokyo() {
   const t = newTrip(C('tokyo')); t.start = isoLocal(addDays(today,98)); t.people = 4;
@@ -691,7 +734,7 @@ function loop() {
 let tween_done = null;
 function flyTo(c, done) { spin = false; let dl = ((-c.lon - rot.lon) % 360 + 540) % 360 - 180;
   tween = {t0:performance.now(), a:{...rot}, b:{lon:rot.lon+dl, lat:-c.lat}}; tween_done = done; if (calm.matches) { tween.t0 = -1e9; } }
-function startGlobe() { cancelAnimationFrame(raf); sel = null; spin = true; renderCityList(''); loop(); }
+function startGlobe() { cancelAnimationFrame(raf); sel = null; spin = true; renderKinds(); renderCityList(''); loop(); }
 function stopGlobe() { cancelAnimationFrame(raf); }
 const hit = (x,y) => CITIES.find(c => c._q && c._q.z > .05 && Math.hypot(c._q.x-x, c._q.y-6-y) < 16);
 cv.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, moved:0}; cv.setPointerCapture(e.pointerId); });
@@ -703,9 +746,9 @@ cv.addEventListener('pointerup', e => { const b = cv.getBoundingClientRect(), wa
 cv.addEventListener('keydown', e => { const m = {ArrowLeft:[8,0],ArrowRight:[-8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key]; if (!m) return; e.preventDefault(); spin = false; rot.lon += m[0]; rot.lat = Math.max(-80,Math.min(80,rot.lat+m[1])); });
 function pick(c) { sel = c; flyTo(c, () => {
   $('#cTitle').textContent = `${c.name}, ${c.country}?`;
-  $('#cText').textContent = `We’ll start a trip to ${c.name}. You can add more stops in the full app.`;
+  $('#cText').textContent = tripKind === 'day' ? `We’ll plan a day trip to ${c.name}.` : tripKind === 'multi' ? `${c.name} will be your first stop. You can add more cities and countries next.` : `We’ll start a trip to ${c.name}. You can add more stops on the next step.`;
   $('#confirm').showModal(); $('#cYes').focus(); }); }
-$('#cYes').onclick = () => { $('#confirm').close(); trip = newTrip(sel); go('new-details'); };
+$('#cYes').onclick = () => { $('#confirm').close(); trip = newTrip(sel); stopFilter = 'all'; loadPicks(trip, sel); go('new-details'); };
 $('#cNo').onclick = () => { $('#confirm').close(); sel = null; spin = true; $('#q').focus(); };
 function renderCityList(q) { q = q.trim().toLowerCase();
   const list = q ? CITIES.filter(c => c.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q)).slice(0, 8) : [];
@@ -722,9 +765,11 @@ $('#cityList').addEventListener('click', e => { const b = e.target.closest('[dat
 /* ---------- details ---------- */
 function chipSet(el, all, set) { el.innerHTML = all.map(v => `<button type="button" class="chip" aria-pressed="${set.has(v)}" data-v="${E(v)}">${E(v)}</button>`).join(''); }
 function renderDetails() { steps(); const t = trip;
-  $('#detSub').textContent = `${t.city.name}, ${t.city.country}. We filled this in from your saved travel style.`;
+  const multi = t.multi || t.stops.length > 1;
+  $('#detSub').textContent = `${multi ? t.stops.map(s => C(s.id).name).join(' → ') : `${t.city.name}, ${t.city.country}`}${t.nights === 0 ? ', day trip' : ''}. We filled this in from your saved travel style.`;
+  $('#lenBox').hidden = multi; $('#stopsBox').hidden = !multi; renderStops();
   $('#start').value = t.start; $('#start').min = isoLocal(today);
-  $('#nights').textContent = `${t.nights} nights`; $('#people').textContent = t.people === 1 ? 'Just me' : `${t.people} people`;
+  $('#nights').textContent = TL.lengthText(t.nights); $('#people').textContent = t.people === 1 ? 'Just me' : `${t.people} people`;
   $$('[data-set]').forEach(el => chipSet(el, {vibes:VIBES,prefs:PREFS,diet:DIET}[el.dataset.set], t[el.dataset.set]));
   $('#modes').innerHTML = MODES.map(([k,l]) => `<button type="button" class="chip" role="radio" aria-checked="${t.mode===k}" data-mode="${k}">${l}</button>`).join('');
   $('#range').value = t.maxKm; rangeText(); renderFriends(); }
@@ -733,12 +778,35 @@ function rangeText() { const k = trip.maxKm; $('#rangeOut').textContent = `${k} 
 $('#detForm').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !trip) return;
   if (b.dataset.v !== undefined) { const set = trip[b.closest('[data-set]').dataset.set]; set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.setAttribute('aria-pressed', set.has(b.dataset.v)); }
   if (b.dataset.mode) { trip.mode = b.dataset.mode; $$('#modes .chip').forEach(c => c.setAttribute('aria-checked', c === b)); rangeText(); }
-  if (b.dataset.stepN) { trip.nights = Math.max(1, Math.min(21, trip.nights + +b.dataset.stepN)); $('#nights').textContent = `${trip.nights} night${trip.nights>1?'s':''}`; }
+  if (b.dataset.stepN) { trip.stops[0].nights = Math.max(0, Math.min(21, trip.stops[0].nights + +b.dataset.stepN)); syncNights(trip); $('#nights').textContent = TL.lengthText(trip.nights);
+    $('#detSub').textContent = `${trip.city.name}, ${trip.city.country}${trip.nights === 0 ? ', day trip' : ''}. We filled this in from your saved travel style.`; }
+  if (b.id === 'toMulti') { trip.multi = true; if (!trip.stops[0].nights) trip.stops[0].nights = 2; syncNights(trip); renderDetails(); $('#sq').focus(); }
+  if (b.dataset.stopN) { const [i, d] = b.dataset.stopN.split(',').map(Number); trip.stops[i].nights = Math.max(0, Math.min(21, trip.stops[i].nights + d)); syncNights(trip); renderStops(); $(`[data-stop-n="${i},${d}"]`).focus(); }
+  if (b.dataset.stopMv) { const [i, d] = b.dataset.stopMv.split(',').map(Number), s = trip.stops; [s[i], s[i+d]] = [s[i+d], s[i]]; setFirst(); renderDetails(); toast(`${C(s[i+d].id).name} moved ${d < 0 ? 'up' : 'down'}`); }
+  if (b.dataset.stopRm) { const id = trip.stops.splice(+b.dataset.stopRm, 1)[0].id; trip.options = trip.options.filter(o => TL.stopOf(o) !== id);
+    Object.keys(trip.votes).forEach(k => k.startsWith(id + '-') && delete trip.votes[k]); setFirst(); syncNights(trip); renderDetails(); toast(`${C(id).name} removed`); $('#sq').focus(); }
+  if (b.dataset.addStop) { const c = C(b.dataset.addStop); trip.stops.push({id:c.id, nights:2}); trip.options = trip.options.concat(placesFor(c)); syncNights(trip); loadPicks(trip, c);
+    $('#sq').value = ''; renderDetails(); toast(`${c.name} added`); $('#sq').focus(); }
   if (b.dataset.stepP) { trip.people = Math.max(1, Math.min(12, trip.people + +b.dataset.stepP)); $('#people').textContent = trip.people === 1 ? 'Just me' : `${trip.people} people`; renderFriends(); }
 });
 $('#modes').addEventListener('keydown', e => { const i = MODES.findIndex(m=>m[0]===trip.mode), d = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]; if (!d) return; e.preventDefault();
   trip.mode = MODES[(i+d+4)%4][0]; renderDetails(); $(`[data-mode="${trip.mode}"]`).focus(); });
 $('#range').addEventListener('input', e => { trip.maxKm = +e.target.value; rangeText(); });
+const MAX_STOPS = 6;
+function setFirst() { trip.city = C(trip.stops[0].id); }
+function renderStops() { const t = trip, n = t.stops.length;
+  $('#stopList').innerHTML = t.stops.map((s, i) => { const c = C(s.id), nm = E(c.name);
+    return `<li><span><b>${i+1}. ${nm}</b> <span class="hint">${E(c.country)}</span></span>
+    <span class="stepper" role="group" aria-label="Nights in ${nm}"><button type="button" data-stop-n="${i},-1" aria-label="One fewer night in ${nm}">−</button><output aria-live="polite">${s.nights ? TL.lengthText(s.nights) : 'Day visit'}</output><button type="button" data-stop-n="${i},1" aria-label="One more night in ${nm}">+</button></span>
+    <span>${i ? `<button class="link" type="button" data-stop-mv="${i},-1" aria-label="Move ${nm} earlier">↑</button>` : ''}${i < n-1 ? `<button class="link" type="button" data-stop-mv="${i},1" aria-label="Move ${nm} later">↓</button>` : ''}${n > 1 ? ` <button class="link" type="button" data-stop-rm="${i}">Remove</button>` : ''}</span></li>`; }).join('');
+  const countries = new Set(t.stops.map(s => C(s.id).country)).size;
+  $('#sqMsg').textContent = `${n} stop${n>1?'s':''} in ${countries} countr${countries>1?'ies':'y'}, ${TL.lengthText(t.nights)} in total.` + (n >= MAX_STOPS ? ` That’s the most stops for one trip.` : '');
+  $('#sq').disabled = n >= MAX_STOPS; renderStopSearch(); }
+function renderStopSearch() { const q = $('#sq').value.trim().toLowerCase(), have = new Set(trip.stops.map(s => s.id));
+  const list = q ? CITIES.filter(c => !have.has(c.id) && (c.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q))).slice(0, 6) : [];
+  $('#sqRes').innerHTML = list.map(c => `<button class="chip" type="button" data-add-stop="${c.id}">+ ${E(c.name)} <span class="hint">${E(c.country)}</span></button>`).join('') || (q ? '<p class="hint">No matches. Try a country name.</p>' : ''); }
+$('#sq').addEventListener('input', renderStopSearch);
+$('#sq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('#sqRes [data-add-stop]'); b && b.click(); } });
 $('#start').addEventListener('change', e => { trip.start = e.target.value; });
 function renderFriends() { const t = trip, box = $('#friendBox'); box.hidden = t.people < 2; if (box.hidden) return;
   const room = t.people - 1 - t.friends.length;
@@ -770,28 +838,36 @@ $('#detForm').addEventListener('submit', async e => { e.preventDefault();
 
 /* ---------- options and voting ---------- */
 const members = () => [SELF, ...trip.friends.filter(f => f.st === 'in').map(f => f.h)];
-const quota = () => Math.min(trip.options.length, (trip.nights + 1) * 2);
+const quota = () => Math.min(trip.options.length, TL.planStops(trip.stops).length * 2);
 function renderOptions() { steps(); const t = trip;
-  $('#h-opt').textContent = `Things to do in ${t.city.name}`;
+  $('#h-opt').textContent = t.stops.length > 1 ? `Things to do on your trip` : `Things to do in ${t.city.name}`;
   $('#optAv').innerHTML = av(ME.name,'#ffe4cc','You') + t.friends.map(f => { const u = user(f.h); return u ? av(u.n,u.c,u.n) : av(f.name,'#e3e8f2',f.name+' (no account)'); }).join('');
   $('#kinds').innerHTML = [['all','All'],...Object.entries(KINDS)].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${l}</button>`).join('');
-  const list = t.options.filter(o => !o.extra && (kindFilter === 'all' || o.kind === kindFilter));
+  const ai = t.ai || {}, ids = t.stops.map(s => s.id), busy = ids.filter(id => ai[id] === 'loading').map(id => C(id).name);
+  $('#aiNote').textContent = busy.length ? `Claude is finding places in ${busy.join(' and ')} from the Michelin Guide, Lonely Planet and travel writers…`
+    : ids.some(id => AIPL.has(id)) ? 'Suggested by Claude from the sources shown. Check opening times before you go.'
+    : ids.some(id => ai[id] === 'failed') ? 'Claude couldn’t find picks just now, so some of these are general ideas. Add your own list any time.' : '';
+  if (stopFilter !== 'all' && !ids.includes(stopFilter)) stopFilter = 'all';
+  $('#stopChips').hidden = ids.length < 2;
+  $('#stopChips').innerHTML = ids.length < 2 ? '' : [['all','All stops'],...ids.map(id => [id, C(id).name])].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${stopFilter===k}" data-stopf="${k}">${E(l)}</button>`).join('');
+  const list = t.options.filter(o => !o.extra && (stopFilter === 'all' || TL.stopOf(o) === stopFilter) && (kindFilter === 'all' || o.kind === kindFilter));
   $('#optList').innerHTML = list.length ? list.map(optCard).join('') : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
   renderPicks(); }
 function optCard(o) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o);
   const match = (trip.vibes.has('Foodie') && o.kind === 'food') || (trip.vibes.has('Nature') && o.kind === 'nature') || (trip.vibes.has('Culture') && o.kind === 'sight');
-  return `<article class="opt ${mine?'voted':''}"><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span><h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>
+  return `<article class="opt ${mine?'voted':''}"><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span><h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>${o.source && /^https:\/\//.test(o.source[1]) ? `<a class="srcl" href="${E(o.source[1])}" target="_blank" rel="noopener noreferrer">Source: ${E(o.source[0])}</a>` : ''}
    <p>${o.src==='list'?'<span class="pill">From your list</span> location to confirm':`${km.toFixed(1)} km from centre`}${match?' · <b>matches your vibe</b>':''}</p>
    <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
    <button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button></footer></article>`; }
 function renderPicks() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), ranked = TL.tally(ids, t.votes).filter(r => r.count > 0), n = quota(), m = members().length;
-  $('#pickMeta').textContent = `${ranked.length} places have votes. The top ${n} fit ${t.nights} nights.`;
+  $('#pickMeta').textContent = `${ranked.length} places have votes. The top ${n} fit ${t.nights ? TL.lengthText(t.nights) : 'your day trip'}.`;
   $('#pickList').innerHTML = ranked.slice(0, n + 3).map((r,i) => { const o = t.options.find(x => x.id === r.id);
     return `<li class="${i>=n?'cut':''}"><span>${i+1}. ${E(o.name)}</span><span class="meta">${r.count}/${m}</span><span class="m"><i style="width:${r.count/m*100}%"></i></span></li>`; }).join('') || '<li class="meta">No votes yet. Tap ♥ on the places you like.</li>';
   const waiting = t.friends.filter(f => f.st === 'pending').map(f => user(f.h).n);
   $('#voters').innerHTML = `<p class="meta">${m} of ${m + waiting.length} have voted${waiting.length ? `. Waiting on ${E(waiting.join(', '))}.` : '.'}</p>` + (waiting.length ? `<button class="link" type="button" id="nudge">Nudge ${E(waiting[0])}</button>` : '');
   $('#submitVotes').disabled = ranked.length < 2; }
-$('#options').addEventListener('click', e => { const b = e.target.closest('[data-vote],[data-kind],#nudge'); if (!b) return;
+$('#options').addEventListener('click', e => { const b = e.target.closest('[data-vote],[data-kind],[data-stopf],#nudge'); if (!b) return;
+  if (b.dataset.stopf) { stopFilter = b.dataset.stopf; renderOptions(); return; }
   if (b.id === 'nudge') { toast('Reminder sent'); return; }
   if (b.dataset.kind) { kindFilter = b.dataset.kind; renderOptions(); return; }
   const v = trip.votes[b.dataset.vote] = trip.votes[b.dataset.vote] || [], i = v.indexOf(SELF); i < 0 ? v.push(SELF) : v.splice(i,1); if (LIVE) liveVote(b.dataset.vote, i < 0);
@@ -821,15 +897,16 @@ $('#submitVotes').onclick = async () => { if (LIVE && !trip.isOwner) { toast('On
 /* ---------- itinerary ---------- */
 function build() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id);
   const top = TL.tally(ids, t.votes).filter(r => r.count > 0).slice(0, quota()).map(r => t.options.find(o => o.id === r.id));
-  t.hist = []; t.days = TL.buildItinerary(top.length ? top : t.options.slice(0, quota()), t.nights + 1); }
+  t.hist = []; t.days = TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops); }
 function setDays(d) { if (LIVE && !trip.isOwner) { toast('Only the person who created the trip can change the itinerary'); return; } trip.hist.push(trip.days); trip.days = d; renderDays(); if (LIVE) queueSave(trip); }
 function renderDays() { steps(); itBanner(); const started = parseDate(trip.start) <= today && (!LIVE || trip.isOwner); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
-  $('#h-it').textContent = `${t.city.name}, ${t.nights} nights`;
+  const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
+  $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
   $('#undo').disabled = !t.hist.length;
   const spare = t.options.filter(o => !o.extra && !used.has(o.id));
   $('#days').innerHTML = t.days.map((d,di) => { const lg = TL.legs(d, t.maxKm, t.mode); let mins = 9*60 + 30;
-    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1} <span>${dayStr(addDays(start,di))}</span></h3><ol>` +
+    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span></h3><ol>` +
      d.map((x,i) => { if (i) mins = Math.ceil((mins + 90 + lg[i-1].mins)/15)*15; const time = `${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`;
       return (i ? `<li class="leg ${lg[i-1].over?'over':''}">${lg[i-1].km.toFixed(1)} km · ${lg[i-1].mins} min${lg[i-1].over?' · over your limit':''}</li>` : '') +
       `<li class="item" draggable="true" data-id="${E(x.id)}"><span class="dot" style="background:${KCOL[x.kind]}" aria-hidden="true"></span><time>${time}</time>
@@ -853,7 +930,7 @@ $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); i
   const items = [...d.querySelectorAll('.item')].filter(x => x.dataset.id !== dragId); let idx = items.findIndex(x => e.clientY < x.getBoundingClientRect().top + x.offsetHeight/2); if (idx < 0) idx = items.length;
   setDays(TL.moveItem(trip.days, dragId, +d.dataset.day, idx)); toast(`Moved to day ${+d.dataset.day+1}`); });
 $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (LIVE) queueSave(trip); toast('Undone'); };
-$('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(TL.buildItinerary(all, trip.nights + 1)); toast('Re-planned by distance'); };
+$('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(TL.buildStops(all, trip.stops)); toast('Re-planned by distance'); };
 $('#itMode').onchange = e => { trip.mode = e.target.value; renderDays(); };
 $('#share').onclick = () => { const guests = trip.friends.filter(f => f.st === 'guest').map(f => f.name), app = trip.friends.filter(f => f.st !== 'guest').map(f => user(f.h).n);
   $('#eGuests').textContent = (app.length ? `${app.join(', ')} ${app.length>1?'see':'sees'} this in the app. ` : '') + (guests.length ? `${guests.join(', ')} ${guests.length>1?'don’t':'doesn’t'} have an account, so copy this and send it to them.` : 'Copy this to send it anywhere, even to friends without an account.');
@@ -1065,14 +1142,14 @@ let TRIPS = [];
 const ID2H = {};
 const keyOf = id => id === DB.user.id ? SELF : ID2H[id] || 'id:' + id;
 const idOf = h => h === SELF ? DB.user.id : (USERS.find(u => u.h === h) || {}).id;
-const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra}));
+const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {})}));
 function tripRow(t) {
-  return {city_id:t.city.id, start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
+  return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
     prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet]}, options:packOpts(t.options), days:TL.packDays(t.days),
     guests:t.friends.filter(f => f.st === 'guest').map(f => f.name), saved:!!t.saved};
 }
 function rowToTrip(r, mem) {
-  const t = {dbId:r.id, ownerId:r.owner, isOwner:r.owner === DB.user.id, city:C(r.city_id), start:r.start_date, nights:r.nights, people:r.people,
+  const t = {dbId:r.id, ownerId:r.owner, isOwner:r.owner === DB.user.id, city:C(r.city_id), stops:Array.isArray(r.stops) && r.stops.length ? r.stops.filter(s => s && CITIES.some(c => c.id === s.id)) : [{id:r.city_id, nights:r.nights}], start:r.start_date, nights:r.nights, people:r.people,
     vibes:new Set(r.prefs.vibes || []), prefs:new Set(r.prefs.prefs || []), diet:new Set(r.prefs.diet || []), mode:r.mode, maxKm:r.max_km,
     options:r.options && r.options.length ? r.options : placesFor(C(r.city_id)), votes:{}, days:r.days, hist:[], saved:r.saved, myStatus:null};
   t.phase = TL.tripPhase(t.start, t.nights, today);
@@ -1124,7 +1201,7 @@ function liveHomeCards() {
   if (now) { const s0 = parseDate(now.start), day = Math.round((today - s0) / 864e5) + 1, tot = now.nights + 1, d = (now.days || [])[day - 1] || [];
     $('#nowBox').innerHTML = `<div class="ring" style="--p:${Math.round(day/tot*100)}"><b>Day<br>${day}/${tot}</b></div><div><h3>${E(now.city.name)}, ${E(now.city.country)}</h3><p class="meta">${d.length ? 'Today: ' + E(d.map(x => x.name).join(', ')) : 'Nothing planned today.'}</p></div><button class="btn" type="button" data-trip="${now.dbId}">Today’s plan</button>`; }
   $('#upcoming').innerHTML = up.map(t => { const n = Math.round((parseDate(t.start) - today) / 864e5), group = t.friends.length + 1;
-    return postcard(t.city, `<span class="pill ${t.days ? '' : 'hot'}">${t.days ? 'Itinerary ready' : 'Voting open'}</span> <span class="meta">${group > 1 ? group + ' going' : 'Solo'} · ${t.nights} nights</span>`, n === 1 ? 'Tomorrow' : `${n} days`, `data-trip="${t.dbId}"`); }).join('')
+    return postcard(t.city, `<span class="pill ${t.days ? '' : 'hot'}">${t.days ? 'Itinerary ready' : 'Voting open'}</span> <span class="meta">${group > 1 ? group + ' going' : 'Solo'} · ${TL.lengthText(t.nights)}</span>`, n === 1 ? 'Tomorrow' : `${n} days`, `data-trip="${t.dbId}"`); }).join('')
     || `<p class="meta">No upcoming trips. <button class="link" type="button" data-new style="padding:0;min-height:0">Plan one now</button></p>`;
   $('#recentSec').hidden = !past.length;
   $('#recent').innerHTML = past.map(t => { const r = (t.days || []).flat().filter(x => x.rating), avg = r.length ? (r.reduce((a,x) => a + x.rating, 0) / r.length).toFixed(1) : '';
