@@ -544,3 +544,68 @@ test('shopping is its own kind', () => {
   assert.deepEqual(L.parseFile('a.txt', 'Shopping:\nLe Bon Marché'), [{ name: 'Le Bon Marché', kind: 'shopping' }]);
   assert.equal(L.cleanCard({ name: 'X', kind: 'shopping' }).kind, 'shopping');
 });
+
+const FLIGHT_MAIL = `Your booking is confirmed
+Flight BA 548
+London Heathrow (LHR) to Rome Fiumicino (FCO)
+Departs: Fri 12 Mar 2027, 07:25
+Arrives: Fri 12 Mar 2027, 11:00
+
+Return
+Flight BA 551
+Rome Fiumicino (FCO) to London Heathrow (LHR)
+Departs: Wed 17 Mar 2027 18:40
+Arrives: Wed 17 Mar 2027 20:25`;
+
+test('parseFlights reads a booking email', () => {
+  assert.deepEqual(L.parseFlights(FLIGHT_MAIL), [
+    { from: 'LHR', to: 'FCO', flight: 'BA 548', depDate: '2027-03-12', depTime: '07:25', arrDate: '2027-03-12', arrTime: '11:00' },
+    { from: 'FCO', to: 'LHR', flight: 'BA 551', depDate: '2027-03-17', depTime: '18:40', arrDate: '2027-03-17', arrTime: '20:25' },
+  ]);
+});
+
+test('parseFlights reads calendar files and short forms', () => {
+  const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Flight U2 8521 LGW to FCO\r\nDTSTART;TZID=Europe/London:20270312T062500\r\nDTEND;TZID=Europe/Rome:20270312T100500\r\nEND:VEVENT\r\nEND:VCALENDAR';
+  assert.deepEqual(L.parseFlights(ics), [{ from: 'LGW', to: 'FCO', flight: 'U2 8521', depDate: '2027-03-12', depTime: '06:25', arrDate: '2027-03-12', arrTime: '10:05' }]);
+  assert.deepEqual(L.parseFlights('JL44 LHR → HND 12/03/2027 19:00 – 15:05'), [{ from: 'LHR', to: 'HND', flight: 'JL 44', depDate: '2027-03-12', depTime: '19:00', arrDate: '2027-03-13', arrTime: '15:05' }]);
+  assert.deepEqual(L.parseFlights('nothing to see'), []);
+});
+
+test('pickFlights finds the flight into and out of the trip', () => {
+  const segs = L.parseFlights(FLIGHT_MAIL), A = { rome: [['CIA', 'Ciampino', 41.79, 12.59], ['FCO', 'Fiumicino', 41.8, 12.25]] };
+  assert.deepEqual(L.pickFlights(segs, ['rome'], A), {
+    arr: { code: 'FCO', date: '2027-03-12', time: '11:00', flight: 'BA 548' },
+    dep: { code: 'FCO', date: '2027-03-17', time: '18:40', flight: 'BA 551' } });
+  assert.deepEqual(L.pickFlights([], ['rome'], A), {});
+});
+
+test('cleanFlights keeps only valid flight details', () => {
+  assert.deepEqual(L.cleanFlights({ arr: { code: 'fco', date: '2027-03-12', time: '11:00', flight: 'BA548', x: 1 }, dep: { code: '<b>', date: 'soon', time: '25:00' } }),
+    { arr: { code: 'FCO', date: '2027-03-12', time: '11:00', flight: 'BA548' } });
+  assert.equal(L.cleanFlights(null), null);
+  assert.equal(L.cleanFlights({ arr: {}, dep: {} }), null);
+});
+
+test('airportOf finds an airport by code', () => {
+  const A = { rome: [['FCO', 'Fiumicino', 41.8, 12.25]] };
+  assert.deepEqual(L.airportOf('FCO', A), { code: 'FCO', name: 'Fiumicino', lat: 41.8, lon: 12.25, city: 'rome' });
+  assert.equal(L.airportOf('XXX', A), null);
+});
+
+test('dayCaps shortens the arrival and departure days', () => {
+  assert.deepEqual(L.dayCaps(4, null), [1, 1, 1, 1]);
+  const c = L.dayCaps(4, { arr: { time: '14:00' }, dep: { time: '18:00' } });
+  assert.equal(c[1], 1); assert.equal(c[2], 1);
+  assert.ok(c[0] > 0.3 && c[0] < 0.6, 'arrive 14:00 leaves about half a day: ' + c[0]);
+  assert.ok(c[3] > 0.2 && c[3] < 0.5, 'fly 18:00 leaves the morning: ' + c[3]);
+  assert.equal(L.dayCaps(2, { arr: { time: '22:30' } })[0], 0);
+  assert.equal(L.dayCaps(2, { dep: { time: '08:00' } })[1], 0);
+});
+
+test('buildItinerary puts fewer places on short days', () => {
+  const picks = Array.from({ length: 8 }, (_, i) => ({ id: 'p' + i, lat: 41.9 + i * 0.001, lon: 12.5 }));
+  const days = L.buildItinerary(picks, 4, [0.5, 1, 1, 0]);
+  assert.deepEqual(days.map(d => d.length), [2, 3, 3, 0]);
+  assert.equal(days.flat().length, 8);
+  assert.deepEqual(L.buildItinerary(picks, 4).map(d => d.length), [2, 2, 2, 2]);
+});
