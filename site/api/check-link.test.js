@@ -18,8 +18,9 @@ test('safeLookup refuses hosts that point inside a network', async () => {
 });
 
 test('pageInfo reads the site name and title', () => {
-  assert.deepEqual(K.pageInfo('<head><meta property="og:site_name" content="Musée du Louvre"><title>Home &amp; tickets</title></head>'), { site: 'Musée du Louvre', title: 'Home & tickets' });
-  assert.deepEqual(K.pageInfo('<meta content="Roscioli" property="og:site_name">'), { site: 'Roscioli', title: '' });
+  assert.deepEqual(K.pageInfo('<head><meta property="og:site_name" content="Musée du Louvre"><title>Home &amp; tickets</title></head>'), { site: 'Musée du Louvre', title: 'Home & tickets', name: 'Home & tickets' });
+  assert.equal(K.pageInfo('<title>Home | Natural History Museum</title>').name, 'Natural History Museum');
+  assert.deepEqual(K.pageInfo('<meta content="Roscioli" property="og:site_name">'), { site: 'Roscioli', title: '', name: 'Roscioli' });
   assert.deepEqual(K.pageInfo(''), { site: '', title: '' });
 });
 
@@ -28,7 +29,7 @@ const page = (status, headers, body = '') => ({ status, headers, body });
 test('check follows up to 3 safe redirects and judges the final page', async () => {
   const pages = { 'https://louvre.fr/': page(301, { location: 'https://www.louvre.fr/en' }), 'https://www.louvre.fr/en': page(200, { 'content-type': 'text/html' }, '<title>Louvre Museum Official Website</title>') };
   const r = await K.check('https://louvre.fr/', 'Louvre Museum', { fetchPage: async u => pages[u] });
-  assert.deepEqual(r, { ok: true, url: 'https://www.louvre.fr/en', host: 'www.louvre.fr', official: true, listing: false, title: 'Louvre Museum Official Website', safe: null });
+  assert.deepEqual(r, { ok: true, url: 'https://www.louvre.fr/en', host: 'www.louvre.fr', official: true, listing: false, title: 'Louvre Museum Official Website', safe: null, name: 'Louvre Museum Official Website' });
 });
 
 test('check marks a page official when its title names the place', async () => {

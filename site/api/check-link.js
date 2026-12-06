@@ -55,11 +55,14 @@ function pageInfo(html) {
   const meta = /<meta\b(?=[^>]*\bproperty=["']og:site_name["'])[^>]*\bcontent=["']([^"']*)["']/i.exec(html);
   const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html);
   const out = { site: clip(meta && meta[1]), title: clip(title && title[1]) }, ld = placeData(html);
-  const og = /<meta\b(?=[^>]*\bproperty=["']og:title["'])[^>]*\bcontent=["']([^"']*)["']/i.exec(html), name = clip((ld && ld.name) || (og && og[1])).slice(0, 80);
+  const og = /<meta\b(?=[^>]*\bproperty=["']og:title["'])[^>]*\bcontent=["']([^"']*)["']/i.exec(html);
+  const name = clip((ld && ld.name) || tidyTitle(og && og[1]) || tidyTitle(out.title) || out.site).slice(0, 80);
   if (name) out.name = name;
   if (ld) Object.assign(out, ld, { name });
   return out;
 }
+// "Home | Natural History Museum" -> "Natural History Museum"; "Da Enzo | Rome" -> "Da Enzo".
+function tidyTitle(t) { const parts = clip(t).split(/\s+[|–—·-]\s+/).filter(x => x && !/^(home|home ?page|welcome|official (web)?site)$/i.test(x)); return parts[0] || ''; }
 // Structured data (schema.org JSON-LD) that many venue and event sites publish: name, type, price, address and map point.
 const text = v => typeof v === 'string' || typeof v === 'number' ? clip(String(v)) : '';
 function placeData(html) {
