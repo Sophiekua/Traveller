@@ -374,7 +374,7 @@
   // [taxi start, taxi per km, transit single ticket, bike-share ride] per tier, in GBP.
   const FARES = { 1: [0.8, 0.35, 0.4, 0.5], 2: [2.5, 0.9, 1.2, 1], 3: [4, 1.8, 2.5, 2], 4: [6, 3, 3.5, 3] };
   function legCost(dist, mode, tier) {
-    const f = FARES[tier] || FARES[2];
+    const f = Array.isArray(tier) ? tier : FARES[tier] || FARES[2];
     if (!(dist > 0) || mode === 'walk') return 0;
     if (mode === 'car') return f[0] + f[1] * dist;
     if (mode === 'transit') return f[2];
@@ -432,12 +432,20 @@
   }
   const shortName = n => { const t = String(n).replace(/\s*\([^)]*\)\s*$/, '').trim(); return t || String(n); };
 
+  // Local fares from Claude (Claude version only, when no API has them): [taxi start, per km, transit ticket, bike ride] in GBP.
+  const cleanFares = f => { if (!f || typeof f !== 'object') return null;
+    const v = [f.taxiStart, f.taxiPerKm, f.transit, f.bike], max = [15, 6, 10, 10];
+    return v.every((x, i) => typeof x === 'number' && x >= 0 && x <= max[i]) ? v.map(x => Math.round(x * 100) / 100) : null; };
+  // Swap estimated legs for routed ones where a route for that leg's mode came back.
+  const realLegs = (est, byMode) => est.map((l, i) => { const r = byMode[l.mode] && byMode[l.mode].legs && byMode[l.mode].legs[i];
+    return r ? { ...l, km: r.km, mins: r.mins, real: true } : { ...l, real: false }; });
+
   const PASTELS = ['#ffc2cc', '#ffe08a', '#b5f0d3', '#d9d3ff', '#c9ebff', '#ffd6a8'];
   const colorFor = u => PASTELS[[...String(u)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
   const extOf = f => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[f.type] || 'img';
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

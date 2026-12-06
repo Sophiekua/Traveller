@@ -70,6 +70,9 @@ section.blk{margin-bottom:32px}
 .post>.meta,.post>span:last-child{padding:0 4px}
 .post .pic{height:96px;border-radius:12px;margin-bottom:4px;display:grid;place-items:end start;padding:10px 12px;font:700 20px 'Plus Jakarta Sans',sans-serif;color:#1e2b2f;overflow:hidden;position:relative}
 .post .pic>b{position:relative;z-index:1}
+.pwrap{position:relative;display:flex}.pwrap>.post{flex:1}
+.pdel{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,#fff 85%,transparent);color:var(--ink);cursor:pointer;opacity:.75}
+.pdel:hover,.pdel:focus-visible{opacity:1;color:#b3261e;border-color:#b3261e}
 .ico{position:absolute;right:8px;bottom:4px;width:64px;height:64px;transition:transform .25s}
 .post .stamp{left:10px;right:auto;background:color-mix(in srgb,#fff 75%,transparent)}
 .stamp{position:absolute;top:10px;right:10px;background:#fff;color:var(--ink);border-radius:6px;padding:2px 8px;font:600 13px 'Plus Jakarta Sans',sans-serif}
@@ -530,7 +533,7 @@ const cityOf = o => { const s = TL.stopOf(o); return s && CITIES.some(c => c.id 
 const NEWTAB = '<span class="sr"> (opens in a new tab)</span>';
 // Map and website links for a place. Website links are https only; others were checked when they were added.
 const placeLinks = o => `<span class="plinks"><a href="${E(TL.mapsUrl(o.name, cityOf(o).name))}" target="_blank" rel="noopener noreferrer">Map<span class="sr"> of ${E(o.name)}</span>${NEWTAB}</a>` +
-  (o.source && /^https:\/\//.test(o.source[1]) ? `<a href="${E(o.source[1])}" target="_blank" rel="noopener noreferrer nofollow">${/^(Official site|Your link|Shared link|Website|Looks official)/.test(o.source[0]) ? '' : 'Source: '}${E(o.source[0])}<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + '</span>';
+  (o.web && /^https:\/\//.test(o.web) ? `<a href="${E(o.web)}" target="_blank" rel="noopener noreferrer nofollow">Website<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + (o.source && /^https:\/\//.test(o.source[1]) ? `<a href="${E(o.source[1])}" target="_blank" rel="noopener noreferrer nofollow">${/^(Official site|Your link|Shared link|Website|Looks official)/.test(o.source[0]) ? '' : 'Source: '}${E(o.source[0])}<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + '</span>';
 const TOP3 = ['bali','london','dubai']; // Tripadvisor Travelers' Choice 2026, Top Destinations
 const PL = {
  tokyo:[['Senso-ji Temple','sight',35.7148,139.7967,'Tokyo’s oldest temple and its lantern-lit gate'],['Tsukiji Outer Market','food',35.6655,139.7707,'Tamagoyaki, fresh sushi and street snacks'],['Shibuya Crossing','activity',35.6595,139.7005,'The famous scramble, best from above'],['Meiji Jingu','sight',35.6764,139.6993,'Quiet forest shrine next to Harajuku'],['teamLab Planets','activity',35.6491,139.7898,'Walk-through digital art, bare feet'],['Shinjuku Gyoen','nature',35.6852,139.7101,'Big garden, great for a picnic'],['Golden Gai','food',35.694,139.7046,'Tiny bars packed into six alleys'],['Ueno Park','nature',35.7148,139.7731,'Museums, ponds and street food'],['Tokyo Skytree','sight',35.7101,139.8107,'Highest view over the city'],['Yanaka Ginza','food',35.7276,139.7653,'Old-town shopping street with snacks'],['Odaiba Seaside Park','nature',35.63,139.775,'Beach walk with bay views'],['Ichiran Ramen Shibuya','food',35.661,139.701,'Solo ramen booths, open late']],
@@ -675,8 +678,9 @@ const IC = {
  dubai:'<path d="M24 4v6M22 10h4v8h-4zM20 18h8l1 10h-10zM18 28h12l2 14H16zM8 42h32"/><circle cx="38" cy="10" r="4" fill="#f2994a" stroke="none"/>',
  _:'<path d="M6 30l34-14-10 22-6-8-10 4z" fill="#d4efe9"/><path d="M24 30l16-14"/>'};
 const cityIcon = id => `<svg class="ico" viewBox="0 0 48 48" fill="none" stroke="#1e2b2f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[id]||IC._}</svg>`;
-function postcard(c, sub, stamp, data) {
-  return `<button class="post" type="button" ${data}><span class="pic" style="background:linear-gradient(140deg,${SKIES[c.id]||'#e2f2ef'}cc,${SKIES[c.id]||'#e2f2ef'}33 75%)"><b>${E(c.name)}</b>${cityIcon(c.id)}<span class="stamp">${E(stamp)}</span></span><span class="meta">${E(c.country)}</span><span>${sub}</span></button>`;
+function postcard(c, sub, stamp, data, delId) {
+  const card = `<button class="post" type="button" ${data}><span class="pic" style="background:linear-gradient(140deg,${SKIES[c.id]||'#e2f2ef'}cc,${SKIES[c.id]||'#e2f2ef'}33 75%)"><b>${E(c.name)}</b>${cityIcon(c.id)}<span class="stamp">${E(stamp)}</span></span><span class="meta">${E(c.country)}</span><span>${sub}</span></button>`;
+  return delId == null ? card : `<div class="pwrap">${card}<button class="pdel" type="button" data-del="${E(String(delId))}" aria-label="Delete ${E(c.name)} trip"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;
 }
 function renderHome() { $("#h-home").textContent = `Hi ${ME.name}, where to next?`;
   if (LIVE) liveHomeCards(); else { const toTokyo = Math.round((addDays(today,98)-today)/864e5);
@@ -1105,6 +1109,36 @@ function build() { const t = trip, ids = t.options.filter(o => !o.extra).map(o =
   const top = TL.tally(ids, t.votes).filter(r => r.count > 0).slice(0, quota()).map(r => t.options.find(o => o.id === r.id));
   t.hist = []; t.days = routeDays(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops)); }
 function setDays(d) { if (LIVE && !trip.isOwner) { toast('Only the person who created the trip can change the itinerary'); return; } trip.hist.push(trip.days); trip.days = d; renderDays(); if (LIVE) queueSave(trip); }
+/* ---------- best source for each job: APIs first, Claude last ---------- */
+// Travel times: /api/route (Mapbox for walk, cycle, car; Geoapify for public transport). Estimates only while loading or if both fail.
+const ROUTES = {}, DETAILS = {}, FARES_CITY = {};
+let redrawSoon = 0;
+function redrawDays() { clearTimeout(redrawSoon); redrawSoon = setTimeout(() => { if (!trip || !trip.days || location.hash !== '#itinerary') return;
+  const a = document.activeElement, leg = a && a.dataset && a.dataset.leg, sum = a && a.closest && a.closest('.item') && a.tagName === 'SUMMARY' ? a.closest('.item').dataset.id : null;
+  renderDays(); const back = leg ? $(`select.lm[data-leg="${CSS.escape(leg)}"]`) : sum ? $(`.item[data-id="${CSS.escape(sum)}"] summary`) : null; back && back.focus(); }, 120); }
+function routesFor(cid, seq, modes) { const out = {}; if (!apiSite() || seq.length < 2 || seq.length > 12) return out;
+  const pts = seq.map(p => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join('|');
+  modes.forEach(m => { const k = `${cid}|${m}|${pts}`;
+    if (ROUTES[k] && ROUTES[k].legs) out[m] = ROUTES[k];
+    else if (!ROUTES[k]) { ROUTES[k] = 'loading';
+      fetch(`/api/route?c=${encodeURIComponent(cid)}&m=${m}&p=${encodeURIComponent(pts)}`).then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { ROUTES[k] = j && Array.isArray(j.legs) && j.legs.length === seq.length - 1 ? j : 'failed'; if (ROUTES[k] !== 'failed') redrawDays(); }); } });
+  return out; }
+// Fares: no API publishes them, so the live site uses price levels by country. The Claude version asks Claude once per city.
+function faresFor(cid) { if (FARES_CITY[cid]) return FARES_CITY[cid];
+  try { const f = TL.cleanFares(JSON.parse(localStorage.getItem('traveller-fares-' + cid))); if (f) return FARES_CITY[cid] = f; } catch (x) {}
+  if (!apiSite() && SAMPLE && !FARES_CITY[cid + ':asked']) { FARES_CITY[cid + ':asked'] = 1; const c = C(cid);
+    SAMPLE.json(`What do these cost in ${c.name}, ${c.country} now, converted to British pounds? Use official tariffs where you know them. Reply with JSON only: {"taxiStart":0,"taxiPerKm":0,"transit":0,"bike":0} where transit is one single public transport ticket and bike is one bike-share ride under 30 minutes.`)
+      .then(j => { const f = TL.cleanFares(j); if (!f) return; FARES_CITY[cid] = f; try { localStorage.setItem('traveller-fares-' + cid, JSON.stringify({taxiStart:f[0], taxiPerKm:f[1], transit:f[2], bike:f[3]})); } catch (x) {} redrawDays(); }, () => {}); }
+  return TL.priceTier(C(cid).country); }
+// Details (website, opening hours) from Geoapify / OpenStreetMap, for places with real coordinates and no website yet.
+const realSpot = o => o.exact || (o.source && /Foursquare|OpenStreetMap/.test(o.source[0]));
+function detailsFor(o, cid) { if (!apiSite() || !realSpot(o)) return null; const k = `${cid}|${o.name}|${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
+  if (DETAILS[k] === undefined) { DETAILS[k] = null;
+    fetch(`/api/details?c=${encodeURIComponent(cid)}&lat=${o.lat.toFixed(4)}&lon=${o.lon.toFixed(4)}&n=${encodeURIComponent(o.name)}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+      .then(j => { DETAILS[k] = j || {}; if (j && (j.website || j.hours)) { if (j.website && !(o.source && /^(Official site|Website|Your link)/.test(o.source[0]))) o.web = j.website; redrawDays(); } }); }
+  return DETAILS[k]; }
+const hoursBit = (o, cid) => { const d = detailsFor(o, cid); return d && d.hours ? `<span class="meta" style="grid-column:2/4">Hours: ${E(d.hours)}</span>` : ''; };
 const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car','Taxi']];
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
@@ -1116,19 +1150,23 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
   $('#undo').disabled = !t.hist.length;
   const spare = t.options.filter(o => !o.extra && !used.has(o.id));
   renderStayBox();
-  $('#days').innerHTML = t.days.map((d,di) => { const cid = plan[di] || t.stops[0].id, base = baseFor(t, cid), tier = TL.priceTier(C(cid).country); let mins = 9*60 + 30, tMins = 0, tCost = 0;
-    const lg = d.map((x, i) => { const from = i ? d[i-1] : base; if (!from) return null; const key = `${i ? from.id : 'base'}>${x.id}`, mode = (t.legModes || {})[key] || t.mode;
-      const l = TL.leg(from, x, mode, tier); tMins += l.mins; tCost += l.cost; return {...l, key, mode, over: l.km > t.maxKm, from: i ? from.name : base.name}; });
+  let anyReal = false;
+  $('#days').innerHTML = t.days.map((d,di) => { const cid = plan[di] || t.stops[0].id, base = baseFor(t, cid), fares = faresFor(cid); let mins = 9*60 + 30, tMins = 0, tCost = 0;
+    const est = d.map((x, i) => { const from = i ? d[i-1] : base; if (!from) return null; const key = `${i ? from.id : 'base'}>${x.id}`, mode = (t.legModes || {})[key] || t.mode;
+      return {...TL.leg(from, x, mode, fares), key, mode, from: i ? from.name : base.name}; });
+    const seq = base ? [base, ...d] : d, real = TL.realLegs(est.filter(Boolean), routesFor(cid, seq, [...new Set(est.filter(Boolean).map(l => l.mode))]));
+    let ri = 0; const lg = est.map(l => { if (!l) return null; const r = real[ri++], cost = TL.legCost(r.km, r.mode, fares); tMins += r.mins; tCost += cost; anyReal = anyReal || r.real;
+      return {...l, km: r.km, mins: r.mins, cost, real: r.real, over: r.km > t.maxKm}; });
     return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span></h3>` +
      (d.length > 1 || base ? `<p class="meta" style="margin:-4px 0 8px">Travel: ${tMins} min · ${TL.costText(tCost)}${tCost ? ' (estimate)' : ''}</p>` : '') + '<ol>' +
      (base && d.length ? `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Start: ${E(base.name)}</span></li>` : '') +
      d.map((x,i) => { const l = lg[i]; if (l) mins = Math.ceil((mins + (i ? 90 : 0) + l.mins)/15)*15; const time = `${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`;
-      return (l ? `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.mins} min · ${TL.costText(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}</span></li>` : '') +
+      return (l ? `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${TL.costText(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}</span></li>` : '') +
       `<li class="item" draggable="true" data-id="${E(x.id)}"><span class="dot" style="background:${KCOL[x.kind]}" aria-hidden="true"></span><time>${time}</time>
        <details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
        ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}<button type="button" data-rmv>Remove</button></div></details>
-       <b style="grid-column:2/4">${E(x.name)}</b><span style="grid-column:2/4">${placeLinks(x)}</span>${started ? rateBits(x) : ''}</li>`; }).join('') +
+       <b style="grid-column:2/4">${E(x.name)}</b><span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${started ? rateBits(x) : ''}</li>`; }).join('') +
      `</ol>${d.length?'':'<p class="meta">Free day. Drag something here or add a stop.</p>'}` +
      (spare.length ? `<details class="menu" style="margin-top:8px"><summary class="link">+ Add a stop</summary><div>${spare.map(o => `<button type="button" data-addto="${di}" data-oid="${E(o.id)}">${E(o.name)}</button>`).join('')}</div></details>` : '') + '</section>'; }).join(''); }
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
@@ -1265,10 +1303,12 @@ function renderSavedList() { const row = (x, i) => `<div class="srow"><span clas
   $('#svNote').textContent = RULE;
   $('#svList').innerHTML = (saved.join('') || '<p class="meta">No saved itineraries yet.</p>') + (unsaved.length ? `<h3 style="margin:16px 0 4px;font-size:16px">Not saved</h3>${unsaved.join('')}` : ''); }
 /* ---------- deleting an itinerary: always asks first ---------- */
-let delId = null, delFrom = null;
-function askDelete(id, from) { const e = ITS.find(x => String(x.id) === String(id)) || (trip && String(trip.dbId) === String(id) ? {id, c:trip.city.id, when:tripStats(trip).when, trip} : null); if (!e) return;
+let delId = null, delFrom = null, delHome = false;
+function askDelete(id, from) { const same = x => x && String(x.dbId) === String(id), tt = same(trip) ? trip : TRIPS.find(same);
+  const e = ITS.find(x => String(x.id) === String(id)) || (tt ? {id, c:tt.city.id, when:tripStats(tt).when, trip:tt} : null); if (!e) return;
+  delHome = !!(from && from.closest && from.closest('#upcoming'));
   delId = e.id; delFrom = from; const t = e.trip, others = t ? t.friends.filter(f => f.st !== 'guest').length : 0, pics = t ? (t.days || []).flat().reduce((a, i) => a + (i.photos || []).length, 0) : 0;
-  $('#dTitle').textContent = `Delete your ${C(e.c).name} itinerary?`;
+  $('#dTitle').textContent = `Delete your ${C(e.c).name} ${e.trip && !e.trip.days ? 'trip' : 'itinerary'}?`;
   $('#dText').textContent = `${e.when}. This can’t be undone.` + (pics ? ` Its ${pics} photo${pics === 1 ? '' : 's'} and ratings will be deleted too.` : '') + (others ? ` ${others} friend${others === 1 ? '' : 's'} on this trip will lose it.` : '');
   $('#delDlg').showModal(); $('#dNo').focus(); }
 $('#dNo').onclick = () => { $('#delDlg').close(); };
@@ -1278,7 +1318,8 @@ $('#dYes').onclick = async () => { const id = delId, b = $('#dYes'); if (id == n
     if (LIVE) { const paths = t ? (t.days || []).flat().flatMap(i => (i.photos || []).map(p => p.path).filter(Boolean)) : []; if (paths.length) await DB.remove(paths); await DB.deleteTrips([id]); }
     TRIPS = TRIPS.filter(x => String(x.dbId) !== String(id)); if (!LIVE) ITS = ITS.filter(x => String(x.id) !== String(id)); else rebuildDerived();
     if (trip && String(trip.dbId) === String(id)) trip = null; delFrom = null; $('#delDlg').close();
-    toast('Itinerary deleted'); viewing = SELF; location.hash = 'profile'; show(); renderSavedList && renderSavedList(); setTimeout(() => { const h = $('#h-sv'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); } }, 60); }
+    if (delHome) { toast('Trip deleted'); renderHome(); setTimeout(() => { const n = $('#upcoming .pdel') || $('#h-up'); if (n) { if (!n.matches('button')) n.setAttribute('tabindex', '-1'); n.focus(); } }, 60); }
+    else { toast('Itinerary deleted'); viewing = SELF; location.hash = 'profile'; show(); renderSavedList && renderSavedList(); setTimeout(() => { const h = $('#h-sv'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); } }, 60); } }
   catch (x) { toast('Couldn’t delete it. Try again.'); }
   finally { b.disabled = false; delId = null; } };
 document.addEventListener('click', e => { const b = e.target.closest('[data-del],[data-del-pv],#itDel'); if (!b) return;
@@ -1439,7 +1480,7 @@ function liveHomeCards() {
   if (now) { const s0 = parseDate(now.start), day = Math.round((today - s0) / 864e5) + 1, tot = now.nights + 1, d = (now.days || [])[day - 1] || [];
     $('#nowBox').innerHTML = `<div class="ring" style="--p:${Math.round(day/tot*100)}"><b>Day<br>${day}/${tot}</b></div><div><h3>${E(now.city.name)}, ${E(now.city.country)}</h3><p class="meta">${d.length ? 'Today: ' + E(d.map(x => x.name).join(', ')) : 'Nothing planned today.'}</p></div><button class="btn" type="button" data-trip="${now.dbId}">Today’s plan</button>`; }
   $('#upcoming').innerHTML = up.map(t => { const n = Math.round((parseDate(t.start) - today) / 864e5), group = t.friends.length + 1;
-    return postcard(t.city, `<span class="pill ${t.days ? '' : 'hot'}">${t.days ? 'Itinerary ready' : 'Voting open'}</span> <span class="meta">${group > 1 ? group + ' going' : 'Solo'} · ${TL.lengthText(t.nights)}</span>`, n === 1 ? 'Tomorrow' : `${n} days`, `data-trip="${t.dbId}"`); }).join('')
+    return postcard(t.city, `<span class="pill ${t.days ? '' : 'hot'}">${t.days ? 'Itinerary ready' : 'Voting open'}</span> <span class="meta">${group > 1 ? group + ' going' : 'Solo'} · ${TL.lengthText(t.nights)}</span>`, n === 1 ? 'Tomorrow' : `${n} days`, `data-trip="${t.dbId}"`, !LIVE || t.isOwner ? t.dbId : null); }).join('')
     || `<p class="meta">No upcoming trips. <button class="link" type="button" data-new style="padding:0;min-height:0">Plan one now</button></p>`;
   $('#recentSec').hidden = !past.length;
   $('#recent').innerHTML = past.map(t => { const r = (t.days || []).flat().filter(x => x.rating), avg = r.length ? (r.reduce((a,x) => a + x.rating, 0) / r.length).toFixed(1) : '';
