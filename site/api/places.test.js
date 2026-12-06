@@ -77,6 +77,9 @@ test('kindOf maps Foursquare categories to our kinds', () => {
   assert.equal(P.kindOf('Pottery Studio'), 'workshop');
   assert.equal(P.kindOf('Park'), 'nature');
   assert.equal(P.kindOf('Escape Room'), 'activity');
+  assert.equal(P.kindOf('Public Art'), 'sight');
+  assert.equal(P.kindOf('Exhibit'), 'sight');
+  assert.equal(P.kindOf('Pub'), 'food');
 });
 
 test('handler searches Foursquare by name near the city when q is given', async () => {

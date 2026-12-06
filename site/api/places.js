@@ -40,9 +40,9 @@ function mix(a, b) {
 }
 
 const cleanQuery = q => { const s = String(q || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase(); return /^[\p{L}\p{N} '&.,-]{2,60}$/u.test(s) ? s : null; };
-const kindOf = cat => /restaurant|caf|bar\b|food|bakery|pub|bistro|diner|eatery|market/i.test(cat) ? 'food'
+const kindOf = cat => /restaurant|caf|bar\b|food|bakery|\bpub\b|bistro|diner|eatery|market/i.test(cat) ? 'food'
   : /school|class|workshop|studio|course|lesson|craft/i.test(cat) ? 'workshop'
-  : /museum|monument|landmark|church|temple|shrine|castle|palace|gallery|historic|memorial|cathedral|mosque/i.test(cat) ? 'sight'
+  : /museum|exhibit|public art|monument|landmark|church|temple|shrine|castle|palace|gallery|historic|memorial|cathedral|mosque/i.test(cat) ? 'sight'
   : /park|garden|beach|trail|lake|mountain|forest|nature|reserve/i.test(cat) ? 'nature' : 'activity';
 
 async function getJSON(url, headers) {
