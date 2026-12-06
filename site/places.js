@@ -32,7 +32,8 @@
   const km = (a, b) => { const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
   const cut = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 
-  const picksPrompt = c => `Suggest 12 things to do in ${c.name}, ${c.country} for a holiday itinerary. Include at least 3 places to eat, ` +
+  const BUDGET_WORDS = { 1: 'The travellers are on a tight budget: favour free and low-cost places, street food and casual restaurants. ', 2: 'The travellers are on a modest budget: favour good-value places and mid-priced restaurants. ', 3: 'The travellers have a mid-range budget. ', 4: 'The travellers have a generous budget, so special restaurants and premium experiences are welcome. ' };
+  const picksPrompt = (c, level) => `Suggest 12 things to do in ${c.name}, ${c.country} for a holiday itinerary. ${BUDGET_WORDS[level] || ''}Include at least 3 places to eat, ` +
     `preferring Michelin Guide Bib Gourmand or recommended restaurants, plus sights, nature, activities and 1 or 2 hands-on workshops or classes (cooking, crafts, tastings) and 1 or 2 places to shop (local markets, design or craft shops, shopping streets) recommended by Lonely Planet, ` +
     `Rough Guides, Time Out, Condé Nast Traveler or well-known travel writers. Only include real places that are open and that you are confident about. ` +
     `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity|workshop|shopping","lat":0,"lon":0,"note":"under 80 characters",` +

@@ -609,3 +609,38 @@ test('buildItinerary puts fewer places on short days', () => {
   assert.equal(days.flat().length, 8);
   assert.deepEqual(L.buildItinerary(picks, 4).map(d => d.length), [2, 2, 2, 2]);
 });
+
+test('itemCost uses the price people gave, else a rough figure for the kind of place and country', () => {
+  assert.equal(L.itemCost({ kind: 'food', cost: '£25 per person' }, 3), 25);
+  assert.equal(L.itemCost({ kind: 'sight', cost: 'Free' }, 3), 0);
+  assert.equal(L.itemCost({ kind: 'food', cost: '€20' }, 3), L.itemCost({ kind: 'food' }, 3), 'other currencies fall back to the estimate');
+  assert.ok(L.itemCost({ kind: 'food' }, 1) < L.itemCost({ kind: 'food' }, 4));
+  assert.equal(L.itemCost({ kind: 'nature' }, 1), 0);
+  assert.ok(L.itemCost({ kind: 'workshop' }, 3) > L.itemCost({ kind: 'sight' }, 3));
+});
+
+test('cleanBudget keeps a whole amount and who it covers', () => {
+  assert.deepEqual(L.cleanBudget({ amount: '850.6', per: 'person' }), { amount: 851, per: 'person' });
+  assert.deepEqual(L.cleanBudget({ amount: 2000, per: 'group' }), { amount: 2000, per: 'group' });
+  assert.deepEqual(L.cleanBudget({ amount: 300, per: 'x' }), { amount: 300, per: 'person' });
+  assert.equal(L.cleanBudget({ amount: 0 }), null);
+  assert.equal(L.cleanBudget({ amount: -5 }), null);
+  assert.equal(L.cleanBudget({ amount: 'lots' }), null);
+  assert.equal(L.cleanBudget(null), null);
+});
+
+test('spendCheck compares the plan with the budget, per person', () => {
+  const b = { amount: 300, per: 'person' };
+  assert.deepEqual(L.spendCheck(250, b, 1), { budget: 300, spend: 250, left: 50, over: false, way: false });
+  assert.deepEqual(L.spendCheck(320, b, 1), { budget: 300, spend: 320, left: -20, over: true, way: false });
+  assert.deepEqual(L.spendCheck(400, b, 1), { budget: 300, spend: 400, left: -100, over: true, way: true });
+  assert.equal(L.spendCheck(200, { amount: 600, per: 'group' }, 3).budget, 200, 'a group budget is split between travellers');
+  assert.equal(L.spendCheck(100, null, 1), null);
+});
+
+test('dailyBudgetLevel turns a budget into a price level for picks', () => {
+  assert.equal(L.dailyBudgetLevel({ amount: 100, per: 'person' }, 1, 5, 3), 1, '£20 a day in a pricey country is shoestring');
+  assert.equal(L.dailyBudgetLevel({ amount: 800, per: 'person' }, 1, 5, 3), 3);
+  assert.equal(L.dailyBudgetLevel({ amount: 2000, per: 'person' }, 1, 5, 3), 4);
+  assert.equal(L.dailyBudgetLevel(null, 1, 5, 3), null);
+});

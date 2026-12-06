@@ -523,6 +523,35 @@
     if (mode === 'cycle') return f[3];
     return 0;
   }
+  // Rough spend per person (GBP) by kind of place and country price level 1 to 4, for budget checks only.
+  // Meals not in the plan are counted per day. People's own prices in £ always win.
+  const SPEND = { food: [5, 12, 25, 40], sight: [3, 8, 15, 22], activity: [8, 20, 35, 50], workshop: [15, 35, 60, 85], nature: [0, 2, 4, 6], shopping: [0, 0, 0, 0] };
+  const MEALS = [6, 15, 30, 45];
+  const tierIx = t => Math.max(1, Math.min(4, Math.round(Number(t) || 2))) - 1;
+  function itemCost(o, tier) {
+    const c = String((o && o.cost) || '').trim();
+    if (/^free\b/i.test(c)) return 0;
+    const m = /£\s?(\d[\d,]*(?:\.\d+)?)/.exec(c); if (m) return Math.round(parseFloat(m[1].replace(/,/g, '')));
+    return (SPEND[o && o.kind] || SPEND.activity)[tierIx(tier)];
+  }
+  const mealsPerDay = tier => MEALS[tierIx(tier)];
+  function cleanBudget(b) {
+    if (!b || typeof b !== 'object') return null; const n = Math.round(Number(b.amount));
+    if (!isFinite(n) || n <= 0 || n > 1e6) return null;
+    return { amount: n, per: b.per === 'group' ? 'group' : 'person' };
+  }
+  // Spend and budget per person. "way" over means more than 20% over.
+  function spendCheck(spend, b, people) {
+    const c = cleanBudget(b); if (!c) return null;
+    const budget = Math.round(c.per === 'group' ? c.amount / Math.max(1, people || 1) : c.amount), s = Math.round(spend);
+    return { budget, spend: s, left: budget - s, over: s > budget, way: s > budget * 1.2 };
+  }
+  // 1 (shoestring) to 4 (splurge): what a day's budget buys against a normal day in that country (meals, two paid stops, getting around).
+  function dailyBudgetLevel(b, people, days, tier) {
+    const c = cleanBudget(b); if (!c) return null; const i = tierIx(tier);
+    const perDay = (c.per === 'group' ? c.amount / Math.max(1, people || 1) : c.amount) / Math.max(1, days || 1), normal = MEALS[i] + SPEND.food[i] + SPEND.activity[i] + FARES[i + 1][2] * 4;
+    const r = perDay / normal; return r < 0.6 ? 1 : r < 1.2 ? 2 : r < 2.2 ? 3 : 4;
+  }
   const costText = n => !(n > 0) ? 'Free' : n < 1 ? 'under £1' : '~£' + Math.round(n);
   const leg = (a, b, mode, tier) => { const d = km(a, b); return { km: d, mins: travelMins(d, mode), cost: legCost(d, mode, tier) }; };
 
@@ -588,6 +617,6 @@
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

@@ -162,3 +162,30 @@ test('members say whether they are going to each stop, and can change or clear i
   await db.setGoing(t.id, 'rome-1', null);
   assert.deepEqual((await db.attendance(t.id)).map(a => a.item_id), ['rome-2']);
 });
+
+test('group trips: picks done, member places and notices', async () => {
+  const st = memStore(), owner = makeLocalDB(st); await owner.signUp(ACCT);
+  const t = await owner.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: null, guests: [], saved: false });
+  await owner.addMemberOptions(t.id, [{ id: 'rome-123', name: 'Pottery', kind: 'workshop', lat: 41.9, lon: 12.5, blurb: '' }]);
+  assert.deepEqual((await owner.memberOptions(t.id)).map(o => o.name), ['Pottery']);
+  await owner.notify(t.id, [owner.user.id, 'someone-else'], 'built');
+  assert.deepEqual(await owner.notices(), [], 'you never notify yourself');
+});
+
+test('a member marks picks done and the owner is told; the owner tells everyone when the itinerary is made', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp(ACCT); const ownerId = db.user.id;
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: null, guests: [], saved: false });
+  await db.invite(t.id, [memberId]); await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); await db.join(t.id);
+  await db.markPicked(t.id, true); await db.notify(t.id, [ownerId], 'picked');
+  await db.addMemberOptions(t.id, [{ id: 'rome-1', name: 'Gelato', kind: 'food', lat: 41.9, lon: 12.5, blurb: '' }]);
+  await db.signOut(); await db.signIn(ACCT.email, ACCT.password);
+  assert.ok((await db.members([t.id]))[0].picked_at, 'owner sees the member is done');
+  const n = await db.notices(); assert.equal(n.length, 1); assert.equal(n[0].kind, 'picked'); assert.equal(n[0].actor, memberId);
+  assert.deepEqual((await db.memberOptions(t.id)).map(o => o.added_by), [memberId]);
+  await db.readNotices([n[0].id]); assert.deepEqual(await db.notices(), []);
+  await db.notify(t.id, [memberId], 'built'); await db.signOut(); await db.signIn('b@example.com', ACCT.password);
+  assert.equal((await db.notices())[0].kind, 'built');
+});
