@@ -15,17 +15,19 @@ function fromFoursquare(json, kind) {
 }
 
 const OSM = { n: 'node', w: 'way', r: 'relation', node: 'node', way: 'way', relation: 'relation' };
-const LABEL = [['entertainment.museum', 'Museum', 'sight'], ['leisure.park', 'Park', 'nature'], ['natural', 'Nature spot', 'nature'], ['beach', 'Beach', 'nature'],
+const LABEL = [['entertainment.museum', 'Museum', 'sight'], ['heritage', 'Heritage site', 'sight'], ['entertainment.zoo', 'Zoo', 'activity'], ['entertainment.aquarium', 'Aquarium', 'activity'], ['leisure.park', 'Park', 'nature'], ['natural', 'Nature spot', 'nature'], ['beach', 'Beach', 'nature'],
   ['tourism.sights', 'Landmark', 'sight'], ['tourism.attraction', 'Attraction', 'sight'], ['entertainment', 'Things to do', 'activity']];
-// Statues and plaques crowd city centres, so skip memorials and put places with a Wikipedia page first.
+// Statues, artworks and plaques crowd city centres, so skip them and put heritage, museums and places with a Wikipedia page first.
+const SKIP = /(^|\.)(memorial|artwork|clock|fountain|information|bench)(\.|$)/;
+const BONUS = [['heritage', 3], ['entertainment.museum', 2], ['tourism.sights', 1], ['entertainment.zoo', 1], ['entertainment.aquarium', 1], ['leisure.park', 1]];
 function fromGeoapify(json) {
   return ((json && json.features) || []).map(f => {
     const p = (f && f.properties) || {}, name = cut(p.name, 60), lat = num(p.lat), lon = num(p.lon), cats = p.categories || [];
-    if (!name || lat === null || lon === null || cats.some(x => /(^|\.)memorial(\.|$)/.test(x))) return null;
+    if (!name || lat === null || lon === null || cats.some(x => SKIP.test(x)) || /^[A-Z]{1,5}[_ -]?\d+$/.test(name)) return null;
     const hit = LABEL.find(([c]) => cats.some(x => x === c || x.startsWith(c + '.'))) || [null, 'Attraction', 'sight'];
     const raw = (p.datasource && p.datasource.raw) || {}, type = OSM[raw.osm_type], id = Number(raw.osm_id);
     const url = type && Number.isInteger(id) && id > 0 ? `https://www.openstreetmap.org/${type}/${id}` : undefined;
-    const score = (raw.wikipedia ? 2 : 0) + (raw.wikidata ? 1 : 0);
+    const score = (raw.wikipedia ? 2 : 0) + (raw.wikidata ? 1 : 0) + BONUS.reduce((a, [c, n]) => a + (cats.some(x => x === c || x.startsWith(c + '.')) ? n : 0), 0);
     return { score, item: { name, kind: hit[2], lat, lon, note: hit[1] + ', on OpenStreetMap', ...(url ? { source: 'OpenStreetMap', url } : {}) } };
   }).filter(Boolean).sort((a, b) => b.score - a.score).map(x => x.item);
 }
@@ -50,7 +52,7 @@ async function handler(req, res) {
   const [food, sights] = await Promise.all([
     fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=restaurant&sort=POPULARITY&limit=8&fields=fsq_place_id,name,latitude,longitude,categories`,
       { Authorization: 'Bearer ' + fk, 'X-Places-Api-Version': '2025-06-17', Accept: 'application/json' }).then(j => fromFoursquare(j, 'food'), e => (console.error('Foursquare:', e.message), [])) : [],
-    gk ? getJSON(`${GEO}?categories=tourism.sights,tourism.attraction,entertainment.museum,leisure.park&filter=circle:${lon},${lat},8000&bias=proximity:${lon},${lat}&limit=80&lang=en&apiKey=${encodeURIComponent(gk)}`)
+    gk ? getJSON(`${GEO}?categories=tourism.sights,tourism.attraction,entertainment.museum,entertainment.zoo,entertainment.aquarium,heritage,leisure.park&filter=circle:${lon},${lat},8000&bias=proximity:${lon},${lat}&limit=200&lang=en&apiKey=${encodeURIComponent(gk)}`)
       .then(fromGeoapify, e => (console.error('Geoapify:', e.message), [])) : [],
   ]);
   const picks = mix(sights, food);

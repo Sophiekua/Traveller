@@ -48,3 +48,16 @@ test('fromGeoapify prefers well-known places and skips statues and memorials', (
   ] });
   assert.deepEqual(out.map(x => x.name), ['Museo del Prado', 'Retiro', 'Small square']);
 });
+
+test('fromGeoapify skips artworks, clocks and code names, and ranks museums and heritage first', () => {
+  const f = (name, categories, raw = {}) => ({ properties: { name, lat: 48.86, lon: 2.35, categories, datasource: { raw } } });
+  const out = P.fromGeoapify({ features: [
+    f('Horizontal', ['tourism.attraction.artwork']),
+    f('PA_02', ['tourism.attraction']),
+    f('Big clock', ['tourism.attraction.clock']),
+    f('Square', ['tourism.attraction']),
+    f('Notre-Dame', ['tourism.sights.place_of_worship.cathedral', 'heritage.unesco']),
+    f('Centre Pompidou', ['entertainment.museum']),
+  ] });
+  assert.deepEqual(out.map(x => x.name), ['Notre-Dame', 'Centre Pompidou', 'Square']);
+});
