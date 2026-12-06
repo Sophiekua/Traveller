@@ -67,7 +67,8 @@
   }
 
   // Order picks as a nearest-neighbour route, then cut the route into balanced days.
-  function buildItinerary(picks, nDays) {
+  // caps: optional share of a full day per day (0 to 1), so arrival and departure days get fewer places.
+  function buildItinerary(picks, nDays, caps) {
     const left = picks.slice(), route = [];
     let cur = left.shift();
     while (cur) {
@@ -77,9 +78,86 @@
       cur = best < 0 ? null : left.splice(best, 1)[0];
     }
     const days = Array.from({ length: nDays }, () => []);
+    const w = Array.isArray(caps) && caps.length === nDays ? caps.map(c => Math.max(0, Math.min(1, Number(c) || 0))) : null, total = w ? w.reduce((a, b) => a + b, 0) : 0;
+    if (w && total > 0) {
+      const share = w.map(c => route.length * c / total), count = share.map(Math.floor);
+      share.map((x, i) => [x - count[i], i]).sort((a, b) => b[0] - a[0]).slice(0, route.length - count.reduce((a, b) => a + b, 0)).forEach(([, i]) => count[i]++);
+      let k = 0; count.forEach((n, i) => { days[i] = route.slice(k, k + n); k += n; });
+      return days;
+    }
     const per = Math.max(1, Math.ceil(route.length / nDays));
     route.forEach((p, i) => days[Math.min(nDays - 1, Math.floor(i / per))].push(p));
     return days;
+  }
+
+  /* ---------- flights ---------- */
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const pad = n => String(n).padStart(2, '0');
+  const isoDay = (y, m, d) => { const dt = new Date(Date.UTC(+y, +m - 1, +d)); return dt.getUTCMonth() === +m - 1 && dt.getUTCDate() === +d && +y >= 2000 && +y <= 2100 ? `${y}-${pad(m)}-${pad(d)}` : null; };
+  const nextDay = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+  // Booking emails, calendar (.ics) files or short notes ("JL44 LHR → HND 12/03/2027 19:00 – 15:05") to flight legs.
+  // Times are as written (local time at each airport, as airlines print them). People check them before saving.
+  function parseFlights(text) {
+    let t = String(text || '').slice(0, 50000).replace(/\r/g, '');
+    t = t.replace(/^DT(START|END)[^:\n]*:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})\d*Z?$/gm, (_, k, y, m, d, h, mi) => ` ${y}-${m}-${d} ${h}:${mi} `);
+    const ev = [], add = (re, fn) => { let m; re.lastIndex = 0; while ((m = re.exec(t))) { const v = fn(m); if (v) ev.push({ at: m.index, ...v }); } };
+    add(/\(([A-Z]{3})\)[^()\n]{0,80}?(?:\n[^()\n]{0,40})?\(([A-Z]{3})\)/g, m => ({ pair: [m[1], m[2]] }));
+    add(/\b([A-Z]{3})\s*(?:→|->|–|—|-|to)\s*([A-Z]{3})\b/g, m => ({ pair: [m[1], m[2]] }));
+    add(/\b(\d{4})-(\d{2})-(\d{2})\b/g, m => ({ date: isoDay(m[1], m[2], m[3]) }));
+    add(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, m => ({ date: isoDay(m[3], m[2], m[1]) }));
+    add(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(\d{4})\b/gi, m => ({ date: isoDay(m[3], MONTHS.indexOf(m[2].toLowerCase()) + 1, m[1]) }));
+    add(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/gi, m => ({ date: isoDay(m[3], MONTHS.indexOf(m[1].toLowerCase()) + 1, m[2]) }));
+    add(/\b([01]?\d|2[0-3])[:h]([0-5]\d)\s*(am|pm)?\b/gi, m => { let h = +m[1]; const ap = (m[3] || '').toLowerCase(); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; return { time: `${pad(h)}:${m[2]}` }; });
+    add(/\b([A-Z][A-Z0-9]|[A-Z0-9][A-Z])\s?(\d{1,4})\b(?!\s*(?:[:\/]|kg|min))/g, m => /^\d+$/.test(m[1]) ? null : ({ flight: `${m[1]} ${m[2]}` }));
+    ev.sort((a, b) => a.at - b.at);
+    const pairs = ev.filter(e => e.pair && e.pair[0] !== e.pair[1]).filter((e, i, all) => !all.some((o, j) => j < i && Math.abs(o.at - e.at) < 3));
+    return pairs.slice(0, 12).map((p, i) => {
+      const prev = i ? pairs[i - 1].at : -1, next = i + 1 < pairs.length ? pairs[i + 1].at : Infinity, after = ev.filter(e => e.at > p.at && e.at < next);
+      const dates = after.filter(e => e.date).map(e => e.date), times = after.filter(e => e.time).map(e => e.time);
+      const fl = (ev.filter(e => e.flight && e.at > prev && e.at < p.at).pop() || after.find(e => e.flight) || {}).flight;
+      const seg = { from: p.pair[0], to: p.pair[1] };
+      if (fl) seg.flight = fl;
+      if (dates[0]) seg.depDate = dates[0];
+      if (times[0]) seg.depTime = times[0];
+      if (dates[0]) seg.arrDate = dates[1] || (times[1] && times[1] < times[0] ? nextDay(dates[0]) : dates[0]);
+      if (times[1]) seg.arrTime = times[1];
+      return seg;
+    });
+  }
+  const codesOf = (ids, airports) => new Set(ids.flatMap(id => (airports[id] || []).map(a => a[0])));
+  // The flight into the trip (lands at one of its cities) and the flight out (leaves from one).
+  function pickFlights(segs, cityIds, airports) {
+    const ours = codesOf(cityIds, airports), out = {};
+    const a = segs.find(s => ours.has(s.to)), d = segs.slice().reverse().find(s => ours.has(s.from) && s !== a);
+    if (a) out.arr = { code: a.to, date: a.arrDate || '', time: a.arrTime || '', flight: a.flight || '' };
+    if (d) out.dep = { code: d.from, date: d.depDate || '', time: d.depTime || '', flight: d.flight || '' };
+    ['arr', 'dep'].forEach(k => { if (out[k]) Object.keys(out[k]).forEach(f => { if (!out[k][f]) delete out[k][f]; }); });
+    return out;
+  }
+  function cleanFlights(f) {
+    if (!f || typeof f !== 'object') return null; const out = {};
+    ['arr', 'dep'].forEach(k => { const x = f[k]; if (!x || typeof x !== 'object') return; const o = {}, code = String(x.code || '').trim().toUpperCase();
+      if (/^[A-Z]{3}$/.test(code)) o.code = code;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(x.date) && isoDay(...x.date.split('-'))) o.date = x.date;
+      if (/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)) o.time = x.time;
+      const fl = String(x.flight || '').trim().toUpperCase(); if (/^[A-Z0-9]{2}\s?\d{1,4}$/.test(fl)) o.flight = fl;
+      if (Object.keys(o).length) out[k] = o; });
+    return Object.keys(out).length ? out : null;
+  }
+  function airportOf(code, airports) {
+    for (const [city, list] of Object.entries(airports || {})) { const a = list.find(x => x[0] === code); if (a) return { code, name: a[1], lat: a[2], lon: a[3], city }; }
+    return null;
+  }
+  // Share of a normal sightseeing day (9:30 to 21:00) left after landing (an hour to get out, ~45 min into town) or before flying (at the airport 2½ hours before, ~45 min there).
+  const DAY_START = 570, DAY_END = 1260, mm = t => { const m = /^(\d{2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const arrivalStart = t => mm(t) === null ? null : mm(t) + 105, departureEnd = t => mm(t) === null ? null : mm(t) - 195;
+  function dayCaps(nDays, f) {
+    const caps = Array(nDays).fill(1), cap = (a, b) => Math.round(Math.max(0, Math.min(1, (b - a) / (DAY_END - DAY_START))) * 100) / 100;
+    if (!f) return caps;
+    const s = f.arr && arrivalStart(f.arr.time), e = f.dep && departureEnd(f.dep.time);
+    if (s !== null && s !== undefined) caps[0] = cap(Math.max(DAY_START, s), DAY_END);
+    if (e !== null && e !== undefined) caps[nDays - 1] = Math.min(caps[nDays - 1], cap(nDays === 1 && s ? Math.max(DAY_START, s) : DAY_START, Math.min(DAY_END, e)));
+    return caps;
   }
 
   function legs(day, maxKm, mode) {
@@ -171,9 +249,10 @@
   // Multi-stop and day trips: a trip is a list of stops [{id, nights}]. Each stop gets one day per night, the last stop one more.
   const planStops = stops => stops.flatMap((s, i) => Array(Math.max(1, s.nights) + (i === stops.length - 1 && s.nights > 0 ? 1 : 0)).fill(s.id));
   const stopOf = o => { const m = /^([a-z]{2,20})-\d+$/.exec(o.id); return m ? m[1] : null; };
-  function buildStops(picks, stops) {
+  function buildStops(picks, stops, caps) {
     const plan = planStops(stops), ids = stops.map(s => s.id);
-    return stops.flatMap(s => buildItinerary(picks.filter(p => (ids.includes(stopOf(p)) ? stopOf(p) : ids[0]) === s.id), plan.filter(x => x === s.id).length));
+    return stops.flatMap(s => { const at = plan.map((x, i) => x === s.id ? i : -1).filter(i => i >= 0);
+      return buildItinerary(picks.filter(p => (ids.includes(stopOf(p)) ? stopOf(p) : ids[0]) === s.id), at.length, caps ? at.map(i => caps[i]) : undefined); });
   }
   const lengthText = n => n === 0 ? 'Day trip' : `${n} night${n === 1 ? '' : 's'}`;
 
@@ -509,6 +588,6 @@
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

@@ -91,7 +91,7 @@
       async updateTrip(id, patch) { const t = s.trips.find(x => x.id === id && x.owner === me().id) || fail('Trip not found'); Object.assign(t, copy(patch), { updated_at: new Date().toISOString() }); save(); return copy(t); },
       async deleteTrips(ids) {
         const mine = s.trips.filter(t => ids.includes(t.id) && t.owner === me().id).map(t => t.id);
-        s.trips = s.trips.filter(t => !mine.includes(t.id)); s.members = s.members.filter(m => !mine.includes(m.trip_id)); s.votes = s.votes.filter(v => !mine.includes(v.trip_id)); save();
+        s.trips = s.trips.filter(t => !mine.includes(t.id)); s.members = s.members.filter(m => !mine.includes(m.trip_id)); s.votes = s.votes.filter(v => !mine.includes(v.trip_id)); s.attendance = (s.attendance || []).filter(a => !mine.includes(a.trip_id)); save();
       },
       async invite(tripId, userIds) { userIds.forEach(user_id => { if (!s.members.some(m => m.trip_id === tripId && m.user_id === user_id)) s.members.push({ trip_id: tripId, user_id, status: 'invited' }); }); save(); },
       async uninvite(tripId, userId) { s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === userId)); save(); },
@@ -101,6 +101,12 @@
       async unsharePlace(id) { s.shared = s.shared.filter(x => !(x.id === id && x.added_by === me().id)); save(); },
       // Only you add places in this version, so every place is your own.
       async communityPlaces(cityId) { return s.shared.filter(x => x.city_id === cityId && x.added_by === me().id).map(({ name, kind, lat, lon, url }) => ({ name, kind, lat, lon, url: url || null, adders: 1, mine: true })); },
+      async attendance(tripId) { return (s.attendance || []).filter(a => a.trip_id === tripId).map(({ item_id, user_id, going }) => ({ item_id, user_id, going })); },
+      async setGoing(tripId, itemId, going) {
+        const uid = me().id; s.attendance = (s.attendance || []).filter(a => !(a.trip_id === tripId && a.item_id === itemId && a.user_id === uid));
+        if (going === true || going === false) s.attendance.push({ trip_id: tripId, item_id: String(itemId).slice(0, 60), user_id: uid, going });
+        save();
+      },
       async votes(tripId) { return s.votes.filter(v => v.trip_id === tripId).map(({ option_id, user_id }) => ({ option_id, user_id })); },
       async vote(tripId, optionId, on) {
         const uid = me().id;

@@ -37,6 +37,12 @@
     async invite(tripId, userIds) { return userIds.length ? ok(await sb.from('trip_members').upsert(userIds.map(user_id => ({ trip_id: tripId, user_id })), { ignoreDuplicates: true })) : null; },
     async uninvite(tripId, userId) { return ok(await sb.from('trip_members').delete().eq('trip_id', tripId).eq('user_id', userId)); },
     async join(tripId) { return ok(await sb.from('trip_members').update({ status: 'joined' }).eq('trip_id', tripId).eq('user_id', this.user.id)); },
+    async attendance(tripId) { return ok(await sb.from('attendance').select('item_id,user_id,going').eq('trip_id', tripId)); },
+    async setGoing(tripId, itemId, going) {
+      return going === true || going === false
+        ? ok(await sb.from('attendance').upsert({ trip_id: tripId, item_id: itemId, user_id: this.user.id, going }, { onConflict: 'trip_id,item_id,user_id' }))
+        : ok(await sb.from('attendance').delete().eq('trip_id', tripId).eq('item_id', itemId).eq('user_id', this.user.id));
+    },
     async votes(tripId) { return ok(await sb.from('votes').select('option_id,user_id').eq('trip_id', tripId)); },
     async vote(tripId, optionId, on) {
       return on ? ok(await sb.from('votes').insert({ trip_id: tripId, option_id: optionId, user_id: this.user.id }))

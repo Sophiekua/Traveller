@@ -153,3 +153,12 @@ test('setUsername checks the format and that nobody else has it', async () => {
   assert.equal((await db.myProfile()).username, 'sk.travels');
   await db.setUsername('sk.travels');
 });
+
+test('members say whether they are going to each stop, and can change or clear it', async () => {
+  const db = makeLocalDB(memStore()); await db.signUp(ACCT);
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 1, prefs: {}, mode: 'walk', max_km: 5, options: [], days: null, guests: [], saved: false });
+  await db.setGoing(t.id, 'rome-1', true); await db.setGoing(t.id, 'rome-2', false);
+  assert.deepEqual(await db.attendance(t.id), [{ item_id: 'rome-1', user_id: db.user.id, going: true }, { item_id: 'rome-2', user_id: db.user.id, going: false }]);
+  await db.setGoing(t.id, 'rome-1', null);
+  assert.deepEqual((await db.attendance(t.id)).map(a => a.item_id), ['rome-2']);
+});
