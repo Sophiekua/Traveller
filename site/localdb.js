@@ -1,0 +1,115 @@
+/* Traveller demo data layer: same interface as db.js, kept in this browser only (for the Claude version, which can't reach Supabase).
+   Sample people can be found and accept friend requests straight away. */
+(function (root) {
+  const KEY = 'traveller-demo-v1';
+  const SAMPLE = [['mia_travels', 'Mia', 'Manchester, United Kingdom', ['Foodie', 'Culture', 'Markets']], ['raj.k', 'Raj', 'Leeds, United Kingdom', ['Adventure', 'Hikes']],
+    ['lena.w', 'Lena', 'Berlin, Germany', ['Nature']], ['tomo_t', 'Tomo', 'Osaka, Japan', ['Nightlife', 'Live music']], ['ade.o', 'Ade', 'Lagos, Nigeria', ['Museums', 'Relaxed']],
+    ['priya', 'Priya', 'Bristol, United Kingdom', ['Beaches']]]
+    .map(([username, display_name, location, vibes], i) => ({ id: 'sample-' + i, username, display_name, location, avatar_path: null, style: { vibes } }));
+  const empty = () => ({ accounts: [], profiles: [], friendships: [], trips: [], members: [], votes: [], shared: [], sessionId: null, seq: 0 });
+  const fail = message => { throw Object.assign(new Error(message), { message }); };
+  const copy = x => JSON.parse(JSON.stringify(x));
+
+  function makeLocalDB(storage, opts = {}) {
+    let s;
+    try { s = JSON.parse(storage.getItem(KEY)) || empty(); } catch (e) { s = empty(); }
+    s.shared = s.shared || [];
+    const save = () => { try { storage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* blocked storage: keep in memory */ } };
+    const listeners = [], files = {};
+    const emit = ev => listeners.forEach(cb => cb(ev));
+    const nextId = p => `${p}-${Date.now().toString(36)}-${++s.seq}`;
+    const me = () => DB.user || fail('Not signed in');
+    const everyone = () => [...s.profiles, ...SAMPLE];
+    const canSee = t => t.owner === me().id || s.members.some(m => m.trip_id === t.id && m.user_id === me().id);
+    const objectURL = opts.objectURL || (f => (root.URL && root.URL.createObjectURL ? root.URL.createObjectURL(f) : ''));
+
+    const DB = {
+      user: null,
+      async session() { const p = s.profiles.find(x => x.id === s.sessionId); this.user = p ? { id: p.id } : null; return this.user; },
+      onAuth(cb) { listeners.push(cb); },
+      async usernameFree(u) { return /^[a-z0-9._]{3,20}$/.test(u) && !everyone().some(p => p.username === u); },
+      async signUp({ email, password, username, display }) {
+        if (s.accounts.some(a => a.email === email.toLowerCase())) fail('User already registered');
+        if (!(await this.usernameFree(username))) fail('Username taken');
+        const id = nextId('me');
+        s.accounts.push({ id, email: email.toLowerCase(), password });
+        s.profiles.push({ id, username, display_name: display || username, location: null, avatar_path: null, style: {} });
+        s.sessionId = id; save(); this.user = { id };
+        emit('SIGNED_IN');
+        return { session: { user: { id } } };
+      },
+      async signIn(email, password) {
+        const a = s.accounts.find(x => x.email === String(email).toLowerCase() && x.password === password);
+        if (!a) fail('Invalid login credentials');
+        s.sessionId = a.id; save(); this.user = { id: a.id }; emit('SIGNED_IN');
+      },
+      async signOut() { s.sessionId = null; save(); this.user = null; emit('SIGNED_OUT'); },
+      async resetPassword() { /* no email in the demo */ },
+      async setPassword(password) { const a = s.accounts.find(x => x.id === me().id); a.password = password; save(); },
+
+      async myProfile() { return copy(s.profiles.find(p => p.id === me().id)); },
+      async updateProfile(patch) { const p = s.profiles.find(x => x.id === me().id); Object.assign(p, copy(patch)); save(); return copy(p); },
+      async profiles(ids) { return copy(everyone().filter(p => ids.includes(p.id))); },
+
+      async connections() {
+        const uid = me().id;
+        return s.friendships.filter(f => f.requester === uid || f.addressee === uid).map(f => {
+          const other = everyone().find(p => p.id === (f.requester === uid ? f.addressee : f.requester));
+          return { friendship_id: f.id, user_id: other.id, username: other.username, display_name: other.display_name, status: f.status, incoming: f.addressee === uid };
+        });
+      },
+      async searchUsers(q) {
+        q = String(q).toLowerCase();
+        if (q.length < 3) return [];
+        return everyone().filter(p => p.id !== me().id && p.username.startsWith(q)).slice(0, 10).map(({ id, username, display_name }) => ({ id, username, display_name }));
+      },
+      async request(addressee) {
+        const uid = me().id;
+        if (s.friendships.some(f => [f.requester, f.addressee].includes(uid) && [f.requester, f.addressee].includes(addressee))) fail('Already connected');
+        // sample people accept straight away so the demo can be tried alone
+        s.friendships.push({ id: nextId('fr'), requester: uid, addressee, status: addressee.startsWith('sample-') ? 'accepted' : 'pending' }); save();
+      },
+      async accept(id) { const f = s.friendships.find(x => x.id === id && x.addressee === me().id); if (f) { f.status = 'accepted'; save(); } },
+      async unfriend(id) { s.friendships = s.friendships.filter(f => !(f.id === id && [f.requester, f.addressee].includes(me().id))); save(); },
+
+      async trips() { return copy(s.trips.filter(canSee).sort((a, b) => b.start_date.localeCompare(a.start_date))); },
+      async members(tripIds) { return copy(s.members.filter(m => tripIds.includes(m.trip_id))); },
+      async insertTrip(row) { const now = new Date().toISOString(), t = { ...copy(row), id: nextId('trip'), owner: me().id, created_at: now, updated_at: now }; s.trips.push(t); save(); return copy(t); },
+      async updateTrip(id, patch) { const t = s.trips.find(x => x.id === id && x.owner === me().id) || fail('Trip not found'); Object.assign(t, copy(patch), { updated_at: new Date().toISOString() }); save(); return copy(t); },
+      async deleteTrips(ids) {
+        const mine = s.trips.filter(t => ids.includes(t.id) && t.owner === me().id).map(t => t.id);
+        s.trips = s.trips.filter(t => !mine.includes(t.id)); s.members = s.members.filter(m => !mine.includes(m.trip_id)); s.votes = s.votes.filter(v => !mine.includes(v.trip_id)); save();
+      },
+      async invite(tripId, userIds) { userIds.forEach(user_id => { if (!s.members.some(m => m.trip_id === tripId && m.user_id === user_id)) s.members.push({ trip_id: tripId, user_id, status: 'invited' }); }); save(); },
+      async uninvite(tripId, userId) { s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === userId)); save(); },
+      async join(tripId) { const m = s.members.find(x => x.trip_id === tripId && x.user_id === me().id); if (m) { m.status = 'joined'; save(); } },
+      async sharePlaces(rows) { rows.forEach(r => { if (!s.shared.some(x => x.added_by === me().id && x.city_id === r.city_id && x.name_key === r.name_key)) s.shared.push({ ...copy(r), id: nextId('place'), added_by: me().id }); }); save(); },
+      async mySharedPlaces(cityId) { return copy(s.shared.filter(x => x.added_by === me().id && x.city_id === cityId)); },
+      async unsharePlace(id) { s.shared = s.shared.filter(x => !(x.id === id && x.added_by === me().id)); save(); },
+      // Only you add places in this version, so every place is your own.
+      async communityPlaces(cityId) { return s.shared.filter(x => x.city_id === cityId && x.added_by === me().id).map(({ name, kind, lat, lon, url }) => ({ name, kind, lat, lon, url: url || null, adders: 1, mine: true })); },
+      async votes(tripId) { return s.votes.filter(v => v.trip_id === tripId).map(({ option_id, user_id }) => ({ option_id, user_id })); },
+      async vote(tripId, optionId, on) {
+        const uid = me().id;
+        s.votes = s.votes.filter(v => !(v.trip_id === tripId && v.option_id === optionId && v.user_id === uid));
+        if (on) s.votes.push({ trip_id: tripId, option_id: optionId, user_id: uid });
+        save();
+      },
+
+      // Photos stay in this tab's memory only; they are gone after a reload.
+      photoPath(folder, ext) { return `${me().id}/${folder}/${nextId('ph')}.${ext}`; },
+      async upload(path, file) { files[path] = objectURL(file); },
+      async move(from, to) { if (files[from]) { files[to] = files[from]; delete files[from]; } },
+      async remove(paths) { paths.forEach(p => delete files[p]); },
+      async sign(paths) { return Object.fromEntries(paths.filter(p => files[p]).map(p => [p, files[p]])); },
+    };
+    return DB;
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = { makeLocalDB };
+  else {
+    let store;
+    try { store = root.localStorage; store.getItem(KEY); } catch (e) { store = { getItem: () => null, setItem() {} }; }
+    root.DB = makeLocalDB(store);
+  }
+})(this);

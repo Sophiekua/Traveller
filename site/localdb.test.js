@@ -1,0 +1,132 @@
+// Tests for the in-browser data layer used by the Claude demo (same interface as db.js).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { makeLocalDB } = require('./localdb.js');
+
+const memStore = () => { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } }; };
+const ACCT = { email: 'me@example.com', password: 'secret123', username: 'new.me', display: 'New Me' };
+
+test('starts signed out with no data', async () => {
+  const db = makeLocalDB(memStore());
+  assert.equal(await db.session(), null);
+});
+
+test('sign up creates a profile and signs in straight away', async () => {
+  const db = makeLocalDB(memStore()), events = [];
+  db.onAuth(e => events.push(e));
+  const r = await db.signUp(ACCT);
+  assert.ok(r.session);
+  assert.deepEqual(events, ['SIGNED_IN']);
+  const p = await db.myProfile();
+  assert.equal(p.username, 'new.me');
+  assert.equal(p.display_name, 'New Me');
+  assert.deepEqual(await db.trips(), []);
+  assert.deepEqual(await db.connections(), []);
+});
+
+test('usernames must be valid and free, sample people included', async () => {
+  const db = makeLocalDB(memStore());
+  assert.equal(await db.usernameFree('mia_travels'), false);
+  assert.equal(await db.usernameFree('No Caps!'), false);
+  assert.equal(await db.usernameFree('new.me'), true);
+});
+
+test('account survives a reload and needs the right password', async () => {
+  const store = memStore();
+  await makeLocalDB(store).signUp(ACCT);
+  const again = makeLocalDB(store);
+  assert.ok(await again.session());
+  await again.signOut();
+  await assert.rejects(again.signIn(ACCT.email, 'wrong-pass'));
+  await again.signIn(ACCT.email, ACCT.password);
+  assert.equal((await again.myProfile()).username, 'new.me');
+});
+
+test('friend search finds sample people; a request is accepted and they show as friends', async () => {
+  const db = makeLocalDB(memStore());
+  await db.signUp(ACCT);
+  const found = await db.searchUsers('mia');
+  assert.equal(found[0].username, 'mia_travels');
+  assert.deepEqual(await db.searchUsers('mi'), []); // at least 3 characters
+  await db.request(found[0].id);
+  const cons = await db.connections();
+  assert.equal(cons.length, 1);
+  assert.equal(cons[0].status, 'accepted');
+  const [prof] = await db.profiles([found[0].id]);
+  assert.equal(prof.username, 'mia_travels');
+  await db.unfriend(cons[0].friendship_id);
+  assert.deepEqual(await db.connections(), []);
+});
+
+test('trips: insert, update, invite, vote and delete', async () => {
+  const db = makeLocalDB(memStore());
+  await db.signUp(ACCT);
+  const row = await db.insertTrip({ city_id: 'bali', start_date: '2027-01-10', nights: 3, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: null, guests: [], saved: false });
+  assert.ok(row.id);
+  assert.equal(row.owner, db.user.id);
+  await db.updateTrip(row.id, { saved: true });
+  assert.equal((await db.trips())[0].saved, true);
+  const mia = (await db.searchUsers('mia'))[0];
+  await db.invite(row.id, [mia.id]);
+  await db.invite(row.id, [mia.id]); // duplicates ignored
+  assert.equal((await db.members([row.id])).length, 1);
+  await db.vote(row.id, 'bali-0', true);
+  assert.deepEqual(await db.votes(row.id), [{ option_id: 'bali-0', user_id: db.user.id }]);
+  await db.vote(row.id, 'bali-0', false);
+  assert.deepEqual(await db.votes(row.id), []);
+  await db.deleteTrips([row.id]);
+  assert.deepEqual(await db.trips(), []);
+  assert.deepEqual(await db.members([row.id]), []);
+});
+
+test('trips are ordered newest start date first', async () => {
+  const db = makeLocalDB(memStore());
+  await db.signUp(ACCT);
+  const base = { nights: 2, people: 1, prefs: {}, mode: 'walk', max_km: 5, options: [], days: null, guests: [], saved: false };
+  await db.insertTrip({ ...base, city_id: 'rome', start_date: '2026-01-01' });
+  await db.insertTrip({ ...base, city_id: 'oslo', start_date: '2027-01-01' });
+  assert.deepEqual((await db.trips()).map(t => t.city_id), ['oslo', 'rome']);
+});
+
+test('profile updates are saved', async () => {
+  const db = makeLocalDB(memStore());
+  await db.signUp(ACCT);
+  await db.updateProfile({ display_name: 'Sam', location: 'Leeds', style: { vibes: ['Foodie'] } });
+  const p = await db.myProfile();
+  assert.equal(p.display_name, 'Sam');
+  assert.deepEqual(p.style, { vibes: ['Foodie'] });
+});
+
+test('photo paths sit in the user folder and resolve through sign()', async () => {
+  const db = makeLocalDB(memStore(), { objectURL: () => 'blob:x' });
+  await db.signUp(ACCT);
+  const p = db.photoPath('public', 'jpg');
+  assert.match(p, new RegExp('^' + db.user.id + '/public/.+\\.jpg$'));
+  await db.upload(p, { type: 'image/jpeg' });
+  const to = p.replace('/public/', '/private/');
+  await db.move(p, to);
+  assert.deepEqual(await db.sign([to, 'missing']), { [to]: 'blob:x' });
+  await db.remove([to]);
+  assert.deepEqual(await db.sign([to]), {});
+});
+
+test('a store that throws (blocked storage) still works in memory', async () => {
+  const db = makeLocalDB({ getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } });
+  await db.signUp(ACCT);
+  assert.equal((await db.myProfile()).username, 'new.me');
+});
+
+test('shared places: save, list for the city, no duplicates, delete own', async () => {
+  const store = memStore(), db = makeLocalDB(store);
+  await db.signUp(ACCT);
+  const row = { city_id: 'paris', name: 'Café X', name_key: 'cafex', kind: 'food', lat: 48.8, lon: 2.3, url: 'https://www.timeout.com/x' };
+  await db.sharePlaces([row, { ...row }, { ...row, city_id: 'rome', name_key: 'other', name: 'Other' }]);
+  const mine = await db.mySharedPlaces('paris');
+  assert.equal(mine.length, 1);
+  const c = await db.communityPlaces('paris');
+  assert.deepEqual(c, [{ name: 'Café X', kind: 'food', lat: 48.8, lon: 2.3, url: 'https://www.timeout.com/x', adders: 1, mine: true }]);
+  await db.unsharePlace(mine[0].id);
+  assert.equal((await db.communityPlaces('paris')).length, 0);
+  const again = makeLocalDB(store); await again.session();
+  assert.equal((await again.mySharedPlaces('rome')).length, 1, 'kept after reload');
+});
