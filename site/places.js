@@ -25,7 +25,7 @@
   const PLACES = {};
 
   // Picks are asked from Claude once a city is chosen (Claude version only), then checked here before use.
-  const KINDS = ['food', 'sight', 'nature', 'activity'];
+  const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop'];
   const SOURCE_HOSTS = ['guide.michelin.com', 'lonelyplanet.com', 'roughguides.com', 'timeout.com', 'cntraveler.com',
     'nationalgeographic.com', 'theguardian.com', 'eater.com', 'atlasobscura.com', 'worlds50best.com', 'theinfatuation.com', 'fodors.com', 'frommers.com', 'foursquare.com', 'openstreetmap.org'];
   const trusted = url => { try { const u = new URL(url); return u.protocol === 'https:' && SOURCE_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h)); } catch (x) { return false; } };
@@ -33,9 +33,9 @@
   const cut = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 
   const picksPrompt = c => `Suggest 10 things to do in ${c.name}, ${c.country} for a holiday itinerary. Include at least 3 places to eat, ` +
-    `preferring Michelin Guide Bib Gourmand or recommended restaurants, plus sights, nature and activities recommended by Lonely Planet, ` +
+    `preferring Michelin Guide Bib Gourmand or recommended restaurants, plus sights, nature, activities and 1 or 2 hands-on workshops or classes (cooking, crafts, tastings) recommended by Lonely Planet, ` +
     `Rough Guides, Time Out, Condé Nast Traveler or well-known travel writers. Only include real places that are open and that you are confident about. ` +
-    `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity","lat":0,"lon":0,"note":"under 80 characters",` +
+    `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity|workshop","lat":0,"lon":0,"note":"under 80 characters",` +
     `"source":"publication name","url":"https link to that publication's page about the place or city"}]}`;
 
   function cleanPicks(raw, c) {

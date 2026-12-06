@@ -268,3 +268,122 @@ test('countries groups cities with a centre and a zoom level', () => {
   assert.ok(jp.zoom >= 1.6 && jp.zoom <= 2.6);
   assert.equal(cs[0].zoom, 2.6, 'one-city country gets a fixed close zoom');
 });
+
+test('mapsUrl searches the place by name and city', () => {
+  assert.equal(L.mapsUrl('Louvre Museum', 'Paris'), 'https://www.google.com/maps/search/?api=1&query=Louvre%20Museum%2C%20Paris');
+  assert.equal(L.mapsUrl('A&B <x>', ''), 'https://www.google.com/maps/search/?api=1&query=A%26B%20%3Cx%3E');
+});
+
+test('guessKind spots workshops and classes before food', () => {
+  ['Cooking class', 'Pottery workshop', 'Surf lesson', 'Pasta making course', 'Wine tasting masterclass'].forEach(n => assert.equal(L.guessKind(n), 'workshop', n));
+  assert.equal(L.guessKind('Ichiran Ramen'), 'food');
+});
+
+test('coordsFromUrl reads Google and Apple map links', () => {
+  assert.deepEqual(L.coordsFromUrl('https://www.google.com/maps/place/Louvre/@48.8606,2.3376,17z'), { lat: 48.8606, lon: 2.3376 });
+  assert.deepEqual(L.coordsFromUrl('https://maps.google.com/?q=35.69,139.70'), { lat: 35.69, lon: 139.7 });
+  assert.deepEqual(L.coordsFromUrl('https://maps.apple.com/?ll=41.9,12.5&q=Pantheon'), { lat: 41.9, lon: 12.5 });
+  assert.equal(L.coordsFromUrl('https://www.google.com/maps/place/x/@95,2'), null);
+  assert.equal(L.coordsFromUrl('nonsense'), null);
+});
+
+test('parseCsv handles quotes, commas in fields and other separators', () => {
+  assert.deepEqual(L.parseCsv('name,note\n"Café de Flore, Paris","He said ""hi"""\n'), [['name', 'note'], ['Café de Flore, Paris', 'He said "hi"']]);
+  assert.deepEqual(L.parseCsv('a;b\r\nc;d'), [['a', 'b'], ['c', 'd']]);
+  assert.deepEqual(L.parseCsv('a\tb\nc\td'), [['a', 'b'], ['c', 'd']]);
+});
+
+test('parseFile reads a spreadsheet with headers in any order', () => {
+  const csv = 'Type,Website,Place name,Notes,Latitude,Longitude\nFood,https://flore.fr,"Café de Flore",Breakfast,48.854,2.333\n,,Louvre Museum,,,\n,http://x.com,Pottery class,,,';
+  assert.deepEqual(L.parseFile('trip.csv', csv), [
+    { name: 'Café de Flore', url: 'https://flore.fr', kind: 'food', note: 'Breakfast', lat: 48.854, lon: 2.333 },
+    { name: 'Louvre Museum', kind: 'sight' },
+    { name: 'Pottery class', kind: 'workshop' },
+  ]);
+});
+
+test('parseFile reads a Google Takeout saved list CSV and its map links', () => {
+  const csv = 'Title,Note,URL,Comment\nSensō-ji,,"https://www.google.com/maps/place/Senso-ji/@35.7148,139.7967,17z",\n';
+  assert.deepEqual(L.parseFile('Saved.csv', csv), [{ name: 'Sensō-ji', url: 'https://www.google.com/maps/place/Senso-ji/@35.7148,139.7967,17z', lat: 35.7148, lon: 139.7967, kind: 'sight' }]);
+});
+
+test('parseFile reads a CSV without headers as one place per row', () => {
+  assert.deepEqual(L.parseFile('l.csv', 'Louvre,great\nMusée d\'Orsay,also'), [{ name: 'Louvre', kind: 'activity' }, { name: 'Musée d\'Orsay', kind: 'sight' }]);
+});
+
+test('parseFile reads GeoJSON and Google Takeout Saved Places JSON', () => {
+  const json = JSON.stringify({ type: 'FeatureCollection', features: [
+    { geometry: { coordinates: [139.7967, 35.7148] }, properties: { Title: 'Sensō-ji', 'Google Maps URL': 'https://maps.google.com/?cid=1', Location: { Address: 'Asakusa' } } },
+    { geometry: { coordinates: [0, 0] }, properties: { location: { name: 'Null Island Bar' }, google_maps_url: 'http://bad' } },
+    { properties: { name: 'Ueno Park' } },
+  ] });
+  assert.deepEqual(L.parseFile('Saved Places.json', json), [
+    { name: 'Sensō-ji', url: 'https://maps.google.com/?cid=1', lat: 35.7148, lon: 139.7967, note: 'Asakusa', kind: 'sight' },
+    { name: 'Null Island Bar', kind: 'food' },
+    { name: 'Ueno Park', kind: 'nature' },
+  ]);
+  assert.deepEqual(L.parseFile('x.json', '{bad'), []);
+});
+
+test('parseFile reads KML and GPX from map apps', () => {
+  const kml = '<kml><Placemark><name>Golden Gai &amp; bars</name><description>Night out</description><Point><coordinates>139.704,35.694,0</coordinates></Point></Placemark></kml>';
+  assert.deepEqual(L.parseFile('my map.kml', kml), [{ name: 'Golden Gai & bars', note: 'Night out', lat: 35.694, lon: 139.704, kind: 'food' }]);
+  const gpx = '<gpx><wpt lat="41.9" lon="12.5"><name><![CDATA[Pantheon]]></name></wpt></gpx>';
+  assert.deepEqual(L.parseFile('r.gpx', gpx), [{ name: 'Pantheon', lat: 41.9, lon: 12.5, kind: 'activity' }]);
+});
+
+test('parseFile pulls places out of document text and skips prose', () => {
+  const doc = 'Our Rome trip\nSee https://www.colosseo.it for tickets\nFood:\nRoscioli\nTrapizzino - try the oxtail\nWorkshops:\nPasta making with Nonna\nWe arrived late on the first night and went straight to bed because it was raining.\nDay 2\n';
+  assert.deepEqual(L.parseFile('notes.docx', doc), [
+    { name: 'Our Rome trip', kind: 'activity' },
+    { name: 'colosseo', url: 'https://www.colosseo.it', kind: 'activity' },
+    { name: 'Roscioli', kind: 'food' },
+    { name: 'Trapizzino', note: 'try the oxtail', kind: 'food' },
+    { name: 'Pasta making with Nonna', kind: 'workshop' },
+  ]);
+});
+
+test('parseFile caps the list and drops repeats', () => {
+  const many = Array.from({ length: 80 }, (_, i) => 'Place ' + i).join('\n') + '\nPlace 1';
+  assert.equal(L.parseFile('a.txt', many).length, 50);
+});
+
+test('docxText and xlsxRows read Office XML', () => {
+  assert.equal(L.docxText('<w:p><w:r><w:t>Louvre</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Café </w:t></w:r><w:r><w:t>&amp; bar</w:t></w:r></w:p>'), 'Louvre\nCafé & bar');
+  const shared = '<sst><si><t>Name</t></si><si><t>Louvre</t></si><si><r><t>Mus</t></r><r><t>ée</t></r></si></sst>';
+  const sheet = '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Lat</t></is></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="C2"><v>48.86</v></c></row><row r="3"><c r="B3" t="s"><v>2</v></c></row></sheetData>';
+  assert.deepEqual(L.xlsxRows(shared, sheet), [['Name', '', 'Lat'], ['Louvre', '', '48.86'], ['', 'Musée']]);
+});
+
+test('unzip finds files inside a zip with a given inflater', async () => {
+  const zlib = require('node:zlib');
+  const make = (name, data) => { const raw = zlib.deflateRawSync(Buffer.from(data)), n = Buffer.from(name);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(raw.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(n.length, 26);
+    return { lh: Buffer.concat([lh, n, raw]), n, raw, len: data.length }; };
+  const a = make('word/document.xml', '<w:t>Hi</w:t>'), b = make('other.txt', 'x');
+  const cd = (f, off) => { const h = Buffer.alloc(46); h.writeUInt32LE(0x02014b50, 0); h.writeUInt16LE(8, 10); h.writeUInt32LE(f.raw.length, 20); h.writeUInt32LE(f.len, 24); h.writeUInt16LE(f.n.length, 28); h.writeUInt32LE(off, 42); return Buffer.concat([h, f.n]); };
+  const body = Buffer.concat([a.lh, b.lh]), dir = Buffer.concat([cd(a, 0), cd(b, a.lh.length)]), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(2, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(body.length, 16);
+  const zip = new Uint8Array(Buffer.concat([body, dir, end]));
+  const out = await L.unzip(zip, ['word/document.xml', 'missing.xml'], async u8 => new Uint8Array(zlib.inflateRawSync(u8)));
+  assert.deepEqual(out, { 'word/document.xml': '<w:t>Hi</w:t>' });
+  await assert.rejects(L.unzip(new Uint8Array(10), ['a'], async x => x), /not a zip/i);
+});
+
+test('linkCheck allows only plain https links to real hostnames', () => {
+  const ok = L.linkCheck('https://www.louvre.fr/en', 'Louvre Museum');
+  assert.deepEqual(ok, { ok: true, host: 'www.louvre.fr', official: true, listing: false });
+  assert.equal(L.linkCheck('https://www.tripadvisor.com/x', 'Louvre').listing, true);
+  assert.equal(L.linkCheck('https://www.tripadvisor.com/x', 'Louvre').official, false);
+  assert.equal(L.linkCheck('https://blog.example.com/', 'Louvre').official, false);
+  [['http://louvre.fr', /https/], ['javascript:alert(1)', /https/], ['https://user:pw@louvre.fr', /password/], ['https://192.168.0.1/', /web address/],
+   ['https://[::1]/', /web address/], ['https://localhost/', /web address/], ['https://louvre.fr:8443/', /port/], ['https://bit.ly/abc', /shortened/i],
+   ['https://xn--lvre-6qa.fr/', /unusual/], ['not a url', /valid link/], ['https://' + 'a'.repeat(600) + '.com', /long/]]
+    .forEach(([u, re]) => { const r = L.linkCheck(u, 'Louvre'); assert.equal(r.ok, false, u); assert.match(r.reason, re, u); });
+});
+
+test('docxText turns Word headings into section headings, not places', () => {
+  const xml = '<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>Paris ideas</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Food</w:t></w:r></w:p><w:p><w:r><w:t>Septime</w:t></w:r></w:p>';
+  assert.equal(L.docxText(xml), 'Paris ideas:\nFood:\nSeptime');
+  assert.deepEqual(L.parseFile('d.txt', L.docxText(xml)), [{ name: 'Septime', kind: 'food' }]);
+});

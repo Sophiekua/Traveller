@@ -129,13 +129,13 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .opt.voted{border-color:var(--act)}
 .opt .k{align-self:flex-start}
 .opt p{font-size:14px;color:var(--soft)}
-.srcl{font-size:13px;color:var(--act);font-weight:700;align-self:flex-start}
+.plinks{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;font-weight:700}.plinks a{color:var(--act);padding:4px 0}.actsearch .row{display:flex;gap:8px;align-items:center}.actsearch .row input{flex:1}.found{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.found li{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.addact{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 14px;background:var(--tint);display:grid;gap:6px}
 .opt footer{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px}
 .vote{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 14px;border-radius:999px;border:1px solid var(--act);background:none;font-weight:800;cursor:pointer;color:var(--act)}
 .vote[aria-pressed=true]{background:var(--act);color:var(--on-act)}
 @keyframes pop{40%{transform:scale(1.18)}}
-.k-food{background:#ffe4cc;color:#7a3b0b}.k-sight{background:#e9e4fb;color:#3b2d87}.k-nature{background:#d4efe9;color:#0d4f47}.k-activity{background:#fbefc6;color:#5c4400}
-.k-food,.k-sight,.k-nature,.k-activity{border:0}
+.k-food{background:#ffe4cc;color:#7a3b0b}.k-sight{background:#e9e4fb;color:#3b2d87}.k-nature{background:#d4efe9;color:#0d4f47}.k-activity{background:#fbefc6;color:#5c4400}.k-workshop{background:#fde0e7;color:#8a1538}
+.k-food,.k-sight,.k-nature,.k-activity,.k-workshop{border:0}
 .drop{border:2px dashed var(--line);border-radius:14px;padding:20px;text-align:center;background:var(--tint)}
 .drop.over{border-color:var(--act)}
 .picks ol{list-style:none;padding:0;margin:0}
@@ -456,10 +456,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
     <div class="grid" style="margin-top:0">
       <div>
         <div class="tabs" role="tablist" aria-label="Where options come from"><button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="true">Recommended</button><button role="tab" id="t-up" aria-controls="p-up" aria-selected="false" tabindex="-1">Add your own list</button></div>
-        <div role="tabpanel" id="p-rec" aria-labelledby="t-rec"><p class="meta" id="aiNote" role="status" aria-live="polite"></p><div class="chips" id="stopChips" aria-label="Filter by stop" style="margin-bottom:10px" hidden></div><div class="chips" id="kinds" aria-label="Filter options" style="margin-bottom:14px"></div><div class="opts" id="optList"></div></div>
+        <div role="tabpanel" id="p-rec" aria-labelledby="t-rec"><p class="meta" id="aiNote" role="status" aria-live="polite"></p><form id="actSearch" class="actsearch" role="search" style="margin-bottom:12px"><label for="actQ">Search activities</label><div class="row"><input id="actQ" type="search" autocomplete="off" maxlength="60" placeholder="e.g. pottery class, Louvre, ramen"><button class="btn sm" type="submit" style="margin:0">Search</button></div><div id="actRes" role="status" aria-live="polite"></div></form><div id="actAdd" class="addact" role="group" aria-labelledby="aaH" hidden><h3 id="aaH">Add an activity</h3><label for="aaName">Name</label><input id="aaName" type="text" maxlength="80" autocomplete="off"><label for="aaKind">Type</label><select id="aaKind"></select><label for="aaUrl">Official website or map link <span class="meta">(optional)</span></label><input id="aaUrl" type="url" inputmode="url" maxlength="500" placeholder="https://" aria-describedby="aaHint"><p class="hint" id="aaHint">We check the link is secure, opens a real web page, and looks like the place’s own site. Map links also give us the exact location.</p><label class="share"><input type="checkbox" id="aaShare" checked> <span>Share with other travellers</span></label><div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn go" type="button" id="aaAdd" style="margin:0">Check and add</button><button class="btn sm" type="button" id="aaCancel" style="margin:0">Cancel</button></div><p class="err" id="aaMsg" role="status" aria-live="polite"></p></div><div class="chips" id="stopChips" aria-label="Filter by stop" style="margin-bottom:10px" hidden></div><div class="chips" id="kinds" aria-label="Filter options" style="margin-bottom:14px"></div><div class="opts" id="optList"></div></div>
         <div role="tabpanel" id="p-up" aria-labelledby="t-up" hidden>
-          <div class="drop" id="drop"><p><b>Drop a file here</b> or</p><label class="btn" for="file" style="margin:8px auto 0;display:inline-flex">Choose a file</label><input id="file" type="file" class="sr" accept=".txt,.csv,.tsv,.xlsx,.xls,.docx,.pdf">
-            <p class="hint" style="margin-top:8px">Lists, spreadsheets, documents. In this prototype only .txt and .csv files are read.</p></div>
+          <div class="drop" id="drop"><p><b>Drop a file here</b> or</p><label class="btn" for="file" style="margin:8px auto 0;display:inline-flex">Choose a file</label><input id="file" type="file" class="sr" accept=".txt,.md,.csv,.tsv,.xlsx,.docx,.json,.geojson,.kml,.gpx,.pdf">
+            <p class="hint" style="margin-top:8px">Spreadsheets (.csv, .xlsx), Word (.docx) and text notes, Google Maps saved lists (Google Takeout .csv or .json), and map files (.kml, .gpx). Columns like Name, Website, Type, Notes, Latitude and Longitude are picked up automatically.</p></div>
           <label for="paste" style="margin-top:16px">Or paste places and links</label>
           <textarea id="paste" placeholder="One per line, e.g.&#10;Ichiran Ramen&#10;https://maps.google.com/?q=Golden+Gai"></textarea>
           <label class="share" style="margin-top:12px"><input type="checkbox" id="shareList" checked> <span>Share these places with other travellers. Your name isn’t shown, and others only see a place once 2 travellers have added it.</span></label>
@@ -522,6 +522,11 @@ let LIVE = false;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], E = TL.esc;
 const CITIES = [['tokyo','Tokyo','Japan',35.68,139.76],['kyoto','Kyoto','Japan',35.01,135.77],['seoul','Seoul','South Korea',37.57,126.98],['hanoi','Hanoi','Vietnam',21.03,105.85],['bangkok','Bangkok','Thailand',13.76,100.5],['bali','Bali','Indonesia',-8.65,115.22],['sydney','Sydney','Australia',-33.87,151.21],['lisbon','Lisbon','Portugal',38.72,-9.14],['paris','Paris','France',48.86,2.35],['rome','Rome','Italy',41.9,12.5],['barcelona','Barcelona','Spain',41.39,2.17],['reykjavik','Reykjavik','Iceland',64.15,-21.94],['marrakech','Marrakech','Morocco',31.63,-8],['capetown','Cape Town','South Africa',-33.92,18.42],['newyork','New York','USA',40.71,-74.01],['mexico','Mexico City','Mexico',19.43,-99.13],['buenosaires','Buenos Aires','Argentina',-34.6,-58.38],['vancouver','Vancouver','Canada',49.28,-123.12],['london','London','United Kingdom',51.51,-0.13],['dubai','Dubai','United Arab Emirates',25.2,55.27],['crete','Crete','Greece',35.34,25.13],['istanbul','Istanbul','Turkey',41.01,28.98],['amsterdam','Amsterdam','Netherlands',52.37,4.9],['berlin','Berlin','Germany',52.52,13.4],['prague','Prague','Czechia',50.08,14.44],['vienna','Vienna','Austria',48.21,16.37],['budapest','Budapest','Hungary',47.5,19.04],['athens','Athens','Greece',37.98,23.73],['copenhagen','Copenhagen','Denmark',55.68,12.57],['edinburgh','Edinburgh','United Kingdom',55.95,-3.19],['porto','Porto','Portugal',41.15,-8.61],['seville','Seville','Spain',37.39,-5.98],['florence','Florence','Italy',43.77,11.26],['dubrovnik','Dubrovnik','Croatia',42.65,18.09],['singapore','Singapore','Singapore',1.35,103.82],['hongkong','Hong Kong','China',22.32,114.17],['taipei','Taipei','Taiwan',25.03,121.57],['osaka','Osaka','Japan',34.69,135.5],['chiangmai','Chiang Mai','Thailand',18.79,98.99],['cairo','Cairo','Egypt',30.04,31.24],['riodejaneiro','Rio de Janeiro','Brazil',-22.91,-43.17],['lima','Lima','Peru',-12.05,-77.04],['cusco','Cusco','Peru',-13.53,-71.97],['sanfrancisco','San Francisco','USA',37.77,-122.42],['losangeles','Los Angeles','USA',34.05,-118.24],['queenstown','Queenstown','New Zealand',-45.03,168.66]].concat(window.MORE_CITIES || []).map(([id,name,country,lat,lon])=>({id,name,country,lat,lon}));
 const C = id => CITIES.find(c => c.id === id) || CITIES[0];
+const cityOf = o => { const s = TL.stopOf(o); return s && CITIES.some(c => c.id === s) ? C(s) : trip.city; };
+const NEWTAB = '<span class="sr"> (opens in a new tab)</span>';
+// Map and website links for a place. Website links are https only; others were checked when they were added.
+const placeLinks = o => `<span class="plinks"><a href="${E(TL.mapsUrl(o.name, cityOf(o).name))}" target="_blank" rel="noopener noreferrer">Map<span class="sr"> of ${E(o.name)}</span>${NEWTAB}</a>` +
+  (o.source && /^https:\/\//.test(o.source[1]) ? `<a href="${E(o.source[1])}" target="_blank" rel="noopener noreferrer nofollow">${/^(Official site|Your link|Shared link|Website|Looks official)/.test(o.source[0]) ? '' : 'Source: '}${E(o.source[0])}<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + '</span>';
 const TOP3 = ['bali','london','dubai']; // Tripadvisor Travelers' Choice 2026, Top Destinations
 const PL = {
  tokyo:[['Senso-ji Temple','sight',35.7148,139.7967,'Tokyo’s oldest temple and its lantern-lit gate'],['Tsukiji Outer Market','food',35.6655,139.7707,'Tamagoyaki, fresh sushi and street snacks'],['Shibuya Crossing','activity',35.6595,139.7005,'The famous scramble, best from above'],['Meiji Jingu','sight',35.6764,139.6993,'Quiet forest shrine next to Harajuku'],['teamLab Planets','activity',35.6491,139.7898,'Walk-through digital art, bare feet'],['Shinjuku Gyoen','nature',35.6852,139.7101,'Big garden, great for a picnic'],['Golden Gai','food',35.694,139.7046,'Tiny bars packed into six alleys'],['Ueno Park','nature',35.7148,139.7731,'Museums, ponds and street food'],['Tokyo Skytree','sight',35.7101,139.8107,'Highest view over the city'],['Yanaka Ginza','food',35.7276,139.7653,'Old-town shopping street with snacks'],['Odaiba Seaside Park','nature',35.63,139.775,'Beach walk with bay views'],['Ichiran Ramen Shibuya','food',35.661,139.701,'Solo ramen booths, open late']],
@@ -530,7 +535,7 @@ const PL = {
  dubai:[['Burj Khalifa','sight',25.1972,55.2744,'The world’s tallest building'],['Al Fahidi Historical District','sight',25.2637,55.2972,'Old wind-tower houses and museums'],['Gold Souk','activity',25.2697,55.2968,'Glittering market in Deira'],['Abra ride across Dubai Creek','activity',25.265,55.298,'A one-dirham water taxi'],['Dubai Frame','sight',25.2356,55.3003,'Old and new Dubai from a giant frame'],['Museum of the Future','sight',25.2192,55.2819,'Futuristic exhibits in a landmark building'],['Jumeirah Public Beach','nature',25.21,55.24,'Swim with a skyline view'],['Ravi Restaurant','food',25.2346,55.277,'Pakistani curries, open late'],['Dubai Miracle Garden','nature',25.06,55.244,'Huge flower displays, winter season only']],
  bali:[['Tegallalang rice terraces','nature',-8.4335,115.279,'Iconic green terraces near Ubud'],['Uluwatu Temple','sight',-8.8291,115.0849,'Clifftop temple, sunset kecak dance'],['Sacred Monkey Forest Sanctuary','nature',-8.5188,115.2586,'Temples and monkeys in Ubud'],['Tanah Lot','sight',-8.6212,115.0868,'Sea temple on a rock'],['Ubud Art Market','activity',-8.5069,115.2625,'Crafts, sarongs and souvenirs'],['Mount Batur sunrise trek','activity',-8.242,115.375,'Pre-dawn hike up a volcano'],['Tirta Empul','sight',-8.4152,115.3155,'Holy spring water temple'],['Jimbaran Bay seafood dinner','food',-8.7743,115.1641,'Grilled fish on the beach'],['Campuhan Ridge Walk','nature',-8.5032,115.253,'Easy ridge walk in Ubud']],
  paris:[['Louvre','sight',48.8606,2.3376,'Huge art museum, book ahead'],['Eiffel Tower','sight',48.8584,2.2945,'Classic views, go at sunset'],['Montmartre','activity',48.8867,2.3431,'Hilltop village and artists'],['Musée d’Orsay','sight',48.86,2.3266,'Impressionists in an old station'],['Le Marais','activity',48.859,2.362,'Boutiques and falafel'],['Jardin du Luxembourg','nature',48.8462,2.3372,'Palace gardens and pond boats'],['Marché des Enfants Rouges','food',48.8629,2.3615,'Paris’s oldest covered market'],['Canal Saint-Martin','nature',48.871,2.365,'Iron bridges and picnics']]};
-const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Central food market','food','Local snacks and produce'],['City museum','sight','The story of the city'],['Riverside park','nature','Green space for a slow afternoon'],['Street food night market','food','Best after dark'],['Sunset viewpoint','nature','Golden hour over the rooftops'],['Cooking class','activity','Learn a local dish'],['Main cathedral','sight','Landmark at the old square'],['Neighbourhood café crawl','food','Coffee in three districts']];
+const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Central food market','food','Local snacks and produce'],['City museum','sight','The story of the city'],['Riverside park','nature','Green space for a slow afternoon'],['Street food night market','food','Best after dark'],['Sunset viewpoint','nature','Golden hour over the rooftops'],['Cooking class','workshop','Learn a local dish'],['Main cathedral','sight','Landmark at the old square'],['Neighbourhood café crawl','food','Coffee in three districts']];
 Object.entries(window.PLACES || {}).forEach(([id, p]) => { PL[id] = p.items.map(([n,k,la,lo,b,s]) => [n,k,la,lo,b,p.src[s]]); });
 // Claude version: ask Claude for picks once per city, when the trip starts, and keep them in this browser.
 let SAMPLE = null; if (window.claude && claude.use) claude.use('sample').then(s => { SAMPLE = s; }, () => {});
@@ -582,8 +587,8 @@ const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin
 const USERS = [['mia_travels','Mia','#ffc2cc'],['raj.k','Raj','#ffe08a'],['lena.w','Lena','#b5f0d3'],['tomo_t','Tomo','#d9d3ff'],['ade.o','Ade','#c9ebff'],['priya','Priya','#ffd6a8']].map(([h,n,c])=>({h,n,c}));
 const VIBES = ['Relaxed','Adventure','Foodie','Culture','Nightlife','Nature','Romantic','Family'], PREFS = ['Museums','Markets','Hidden gems','Shopping','Photo spots','Beaches','Live music','Hikes'], DIET = ['Vegetarian','Vegan','Halal','Kosher','Gluten-free','Nut allergy','Dairy-free'];
 const MODES = [['walk','Walking'],['cycle','Cycling'],['transit','Public transport'],['car','Car or taxi']];
-const KINDS = {food:'Food',sight:'Sights',nature:'Outdoors',activity:'Activities'};
-const KCOL = {food:'#f2994a',sight:'#9d8df1',nature:'#2a9d8f',activity:'#e9c46a'};
+const KINDS = {food:'Food',sight:'Sights',nature:'Outdoors',activity:'Activities',workshop:'Workshops'};
+const KCOL = {food:'#f2994a',sight:'#9d8df1',nature:'#2a9d8f',activity:'#e9c46a',workshop:'#e76f8a'};
 const SKIES = {tokyo:'#ffe4cc',reykjavik:'#dcebf5',paris:'#e9e4fb',bali:'#d4efe9',seoul:'#dcebf5',mexico:'#ffe4cc',hanoi:'#d4efe9',marrakech:'#fbefc6'};
 const today = new Date(); today.setHours(0,0,0,0);
 const dayStr = d => d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
@@ -593,7 +598,7 @@ const parseDate = s => { const [y,m,d] = s.split('-').map(Number); return new Da
 const user = h => USERS.find(u => u.h === h) || (h ? {h, n:'Traveller', c:'#e3e8f2'} : undefined);
 const av = (txt,col,label) => `<span class="av" style="background:${col}" ${label?`aria-label="${E(label)}" role="img"`:'aria-hidden="true"'}>${E(txt.slice(0,2).toUpperCase())}</span>`;
 
-let trip = null, kindFilter = 'all', stopFilter = 'all', tripKind = 'stay';
+let trip = null, kindFilter = 'all', stopFilter = 'all', tripKind = 'stay', actQuery = '', found = [];
 const TRIP_KINDS = [['stay','Holiday','Stay a few nights in one place.'],['day','Day trip','One day out, no overnight stay.'],['multi','Multi-city','Pick your first stop, then add more cities or countries.']];
 const syncNights = t => { t.nights = t.stops.reduce((a, s) => a + s.nights, 0); };
 const stopOpts = (t, c) => t.options.filter(o => TL.stopOf(o) === c);
@@ -893,13 +898,13 @@ function renderOptions() { steps(); const t = trip;
   if (stopFilter !== 'all' && !ids.includes(stopFilter)) stopFilter = 'all';
   $('#stopChips').hidden = ids.length < 2;
   $('#stopChips').innerHTML = ids.length < 2 ? '' : [['all','All stops'],...ids.map(id => [id, C(id).name])].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${stopFilter===k}" data-stopf="${k}">${E(l)}</button>`).join('');
-  const list = t.options.filter(o => !o.extra && (stopFilter === 'all' || TL.stopOf(o) === stopFilter) && (kindFilter === 'all' || o.kind === kindFilter));
-  $('#optList').innerHTML = list.length ? list.map(optCard).join('') : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
+  const q = TL.placeKey(actQuery), list = t.options.filter(o => !o.extra && (stopFilter === 'all' || TL.stopOf(o) === stopFilter) && (kindFilter === 'all' || o.kind === kindFilter) && (!q || TL.placeKey(o.name).includes(q)));
+  $('#optList').innerHTML = list.length ? list.map(optCard).join('') : q ? `<p class="meta">None of your trip’s options match “${E(actQuery)}”. Press Search to look further, or add it yourself.</p>` : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
   renderPicks(); }
 function optCard(o) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o);
   const match = (trip.vibes.has('Foodie') && o.kind === 'food') || (trip.vibes.has('Nature') && o.kind === 'nature') || (trip.vibes.has('Culture') && o.kind === 'sight');
-  return `<article class="opt ${mine?'voted':''}"><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span><h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>${o.source && /^https:\/\//.test(o.source[1]) ? `<a class="srcl" href="${E(o.source[1])}" target="_blank" rel="noopener noreferrer">Source: ${E(o.source[0])}</a>` : ''}
-   <p>${o.src==='list'?'<span class="pill">From your list</span> location to confirm':o.src==='community'?'<span class="pill">From travellers</span> location to confirm':`${km.toFixed(1)} km from centre`}${match?' · <b>matches your vibe</b>':''}</p>
+  return `<article class="opt ${mine?'voted':''}"><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span><h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>${placeLinks(o)}
+   <p>${o.src==='list'?'<span class="pill">From your list</span> location to confirm':o.src==='community'?'<span class="pill">From travellers</span> location to confirm':o.src==='added'?'<span class="pill">Added by you</span>'+(o.exact?'':' location to confirm'):`${km.toFixed(1)} km from centre`}${match?' · <b>matches your vibe</b>':''}</p>
    <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
    <button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button></footer></article>`; }
 function renderPicks() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), ranked = TL.tally(ids, t.votes).filter(r => r.count > 0), n = quota(), m = members().length;
@@ -917,24 +922,95 @@ $('#options').addEventListener('click', e => { const b = e.target.closest('[data
   const id = b.dataset.vote; renderOptions(); const nb = $(`[data-vote="${CSS.escape(id)}"]`); nb && nb.focus(); });
 $$('[role=tab]').forEach((tab, i, all) => { tab.onclick = () => { all.forEach(x => { const on = x === tab; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#'+x.getAttribute('aria-controls')).hidden = !on; }); tab.focus(); };
   tab.onkeydown = e => { const d = {ArrowRight:1,ArrowLeft:-1}[e.key]; if (d) all[(i+d+all.length)%all.length].click(); }; });
-function addList(text) { const entries = TL.parseEntries(text), names = entries.map(e => e.name), msg = $('#upMsg'), shared = [];
+function addList(text) { addEntries(TL.parseFile('pasted.txt', text)); }
+// Adds imported places as options. Real coordinates are kept when they are near the city; otherwise the spot is marked "location to confirm".
+function addEntries(entries) { const msg = $('#upMsg'), shared = [];
   const listCity = stopFilter !== 'all' ? C(stopFilter) : trip.city;
-  if (!names.length) { msg.textContent = 'We couldn’t find any places in that. Put one place or link on each line.'; return; }
-  const have = new Set(trip.options.map(o => o.name.toLowerCase())); let added = 0;
-  names.forEach(n => { if (have.has(n.toLowerCase())) return; const h = [...n].reduce((a,c) => a*31 + c.charCodeAt(0) >>> 0, 7);
-    const url = (entries.find(e => e.name === n) || {}).url, o = {id:'u'+h+'-'+added, name:n, kind:TL.guessKind(n), lat:listCity.lat+((h%100)-50)/2500, lon:listCity.lon+(((h>>8)%100)-50)/2000, blurb:'Added from your list', src:'list', ...(url ? {source:['Your link', url]} : {})};
-    trip.options.push(o); shared.push({city_id:listCity.id, name:n, name_key:(TL.placeKey(n) || 'u' + h).slice(0, 80), kind:o.kind, lat:o.lat, lon:o.lon, url:url || null}); added++; });
+  if (!entries.length) { msg.textContent = 'We couldn’t find any places in that. Put one place or link on each line, or use a spreadsheet with a Name column.'; return; }
+  const have = new Set(trip.options.map(o => TL.placeKey(o.name))); let added = 0, exact = 0, links = 0;
+  entries.forEach(e => { const k = TL.placeKey(e.name); if (!k || have.has(k)) return; have.add(k); const h = [...e.name].reduce((a,c) => a*31 + c.charCodeAt(0) >>> 0, 7);
+    const near = e.lat !== undefined && TL.km(listCity, e) <= 150, o = {id:'u'+h+'-'+added, name:e.name, kind:e.kind || TL.guessKind(e.name),
+      lat: near ? e.lat : listCity.lat+((h%100)-50)/2500, lon: near ? e.lon : listCity.lon+(((h>>8)%100)-50)/2000,
+      blurb: e.note || 'Added from your list', src: near ? 'added' : 'list', ...(near ? {exact:true} : {}), ...(e.url ? {source:['Your link', e.url]} : {})};
+    trip.options.push(o); added++; exact += near ? 1 : 0; links += e.url ? 1 : 0;
+    shared.push({city_id:listCity.id, name:o.name, name_key:(k || 'u' + h).slice(0, 80), kind:o.kind, lat:o.lat, lon:o.lon, url:e.url || null}); });
   if (LIVE && shared.length && $('#shareList').checked) DB.sharePlaces(shared).then(() => { toast('Shared with other travellers'); renderMine(); }, () => toast('Your places are in this trip, but sharing them didn’t work. Try again later.'));
-  const kinds = new Set(trip.options.filter(o => o.src === 'list').map(o => o.kind)); let more = 0;
+  const kinds = new Set(trip.options.filter(o => o.src === 'list' || o.src === 'added').map(o => o.kind)); let more = 0;
   trip.options.forEach(o => { if (o.extra && kinds.has(o.kind)) { o.extra = false; o.blurb += ' · suggested from your list'; more++; } });
-  msg.textContent = `Added ${added} place${added===1?'':'s'}${more?` and ${more} more like them`:''}. They’re in Recommended for everyone to vote on.`;
-  toast(`Added ${added} from your list`); renderOptions(); if (LIVE) queueSave(trip); }
+  const extra = [exact && `${exact} with ${exact===1?'an exact location':'exact locations'}`, links && `${links} with ${links===1?'a link':'links'}`].filter(Boolean).join(' and ');
+  msg.textContent = added ? `Added ${added} place${added===1?'':'s'}${extra ? ` (${extra})` : ''}${more?`, plus ${more} more like them`:''}. They’re in Recommended for everyone to vote on.` : 'Those places are already in your options.';
+  if (added) toast(`Added ${added} from your list`); renderOptions(); if (LIVE) queueSave(trip); }
+/* ---------- search activities, or add one with a checked link ---------- */
+const searchCity = () => stopFilter !== 'all' ? C(stopFilter) : trip.city;
+let qTimer = 0;
+$('#actQ').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { actQuery = e.target.value.trim(); $('#actRes').innerHTML = ''; renderOptions(); }, 150); });
+$('#actSearch').addEventListener('submit', async e => { e.preventDefault(); clearTimeout(qTimer); actQuery = $('#actQ').value.trim(); renderOptions();
+  const res = $('#actRes'), q = actQuery, c = searchCity(); found = [];
+  if (q.length < 2) { res.innerHTML = '<p class="meta">Type at least 2 letters.</p>'; return; }
+  const addBtn = `<p class="meta">Can’t find it? <button class="link" type="button" id="aaOpen">Add “${E(q)}” yourself</button></p>`;
+  if (!apiSite()) { res.innerHTML = addBtn; return; }
+  res.innerHTML = `<p class="meta">Searching ${E(c.name)}…</p>`;
+  try { const r = await fetch(`/api/places?c=${encodeURIComponent(c.id)}&q=${encodeURIComponent(q.toLowerCase())}`); const j = r.ok ? await r.json() : { picks: [] };
+    const have = new Set(trip.options.map(o => TL.placeKey(o.name)));
+    found = (j.picks || []).filter(p => !have.has(TL.placeKey(p.name)) && ['food','sight','nature','activity','workshop'].includes(p.kind));
+  } catch (x) { found = []; }
+  if (q !== actQuery) return;
+  res.innerHTML = (found.length ? `<p class="meta">${found.length} more in ${E(c.name)} from Foursquare:</p><ul class="found">${found.map((p, i) => `<li><span><b>${E(p.name)}</b> <span class="pill k k-${p.kind}">${KINDS[p.kind]}</span></span><button class="btn sm" type="button" data-found="${i}" style="margin:0">Add<span class="sr"> ${E(p.name)}</span> to options</button></li>`).join('')}</ul>`
+    : `<p class="meta">Nothing else called “${E(q)}” found in ${E(c.name)}.</p>`) + addBtn; });
+$('#actRes').addEventListener('click', e => { const b = e.target.closest('[data-found],#aaOpen'); if (!b) return;
+  if (b.id === 'aaOpen') { openAdd(actQuery); return; }
+  const p = found[+b.dataset.found], c = searchCity(); if (!p) return;
+  trip.options.push({id:`${c.id}-${Date.now()}`, name:p.name, kind:p.kind, lat:p.lat, lon:p.lon, blurb:p.note || 'Found in search', src:'rec', ...(p.url ? {source:[p.source || 'Foursquare', p.url]} : {})});
+  found.splice(+b.dataset.found, 1); b.closest('li').remove(); toast(`Added ${p.name}`); if (LIVE) queueSave(trip); renderOptions(); $('#actQ').focus(); });
+function openAdd(name) { const box = $('#actAdd'); box.hidden = false; $('#aaName').value = name || ''; $('#aaUrl').value = ''; $('#aaMsg').textContent = '';
+  $('#aaKind').innerHTML = Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join(''); $('#aaKind').value = TL.guessKind(name || '');
+  $('#aaShare').closest('label').hidden = !LIVE; (name ? $('#aaUrl') : $('#aaName')).focus(); }
+$('#aaCancel').onclick = () => { $('#actAdd').hidden = true; $('#actQ').focus(); };
+let aaForce = '';
+async function addActivity() { const name = $('#aaName').value.trim().slice(0, 80), kind = $('#aaKind').value, url = $('#aaUrl').value.trim(), msg = $('#aaMsg'), btn = $('#aaAdd'), c = searchCity();
+  if (!name) { msg.textContent = 'Give the activity a name.'; $('#aaName').focus(); return; }
+  if (trip.options.some(o => TL.placeKey(o.name) === TL.placeKey(name))) { msg.textContent = `${name} is already in your options.`; return; }
+  let link = null;
+  if (url) { const quick = TL.linkCheck(url, name);
+    if (!quick.ok) { msg.textContent = quick.reason; $('#aaUrl').focus(); return; }
+    link = { ...quick, url, checked: false };
+    if (apiSite()) { msg.textContent = 'Checking the link…'; btn.disabled = true;
+      try { const r = await fetch(`/api/check-link?u=${encodeURIComponent(url)}&n=${encodeURIComponent(name)}`), j = await r.json();
+        if (!r.ok) throw new Error(); if (!j.ok) { msg.textContent = j.reason; $('#aaUrl').focus(); return; } link = { ...j, checked: true }; }
+      catch (x) { msg.textContent = 'We couldn’t check that link just now. Try again in a minute, or add it without a link.'; return; }
+      finally { btn.disabled = false; } }
+    if (!link.official && aaForce !== url) { aaForce = url;
+      msg.textContent = link.listing ? `That’s a listing on ${link.host}, not ${name}’s own website. Press “Check and add” again to add it anyway, or paste the official site.`
+        : `That link works, but it doesn’t look like ${name}’s own website (${link.host}). Press “Check and add” again to add it anyway, or paste the official site.`; return; } }
+  const at = link && TL.coordsFromUrl(link.url), near = at && TL.km(c, at) <= 150, h = [...name].reduce((a, ch) => a*31 + ch.charCodeAt(0) >>> 0, 7);
+  const label = !link ? null : link.official ? (link.checked ? 'Official site' : 'Looks official') : 'Website';
+  const o = {id:`${c.id}-${Date.now()}`, name, kind, lat: near ? at.lat : c.lat+((h%100)-50)/2500, lon: near ? at.lon : c.lon+(((h>>8)%100)-50)/2000,
+    blurb: link ? (link.official ? `Link checked: ${link.host}` : `Link: ${link.host}`) + (link.checked ? '' : ' (not checked online)') : 'Added by you', src:'added', ...(near ? {exact:true} : {}), ...(link ? {source:[label, link.url]} : {})};
+  trip.options.push(o); aaForce = '';
+  if (LIVE && $('#aaShare').checked) DB.sharePlaces([{city_id:c.id, name, name_key:(TL.placeKey(name) || 'u' + h).slice(0, 80), kind, lat:o.lat, lon:o.lon, url: link ? link.url : null}]).then(() => renderMine(), () => toast('Added to this trip, but sharing didn’t work. Try again later.'));
+  $('#actAdd').hidden = true; $('#actQ').value = ''; actQuery = ''; $('#actRes').innerHTML = ''; kindFilter = 'all';
+  toast(`Added ${name}`); if (LIVE) queueSave(trip); renderOptions(); const card = $(`[data-vote="${CSS.escape(o.id)}"]`); card && card.focus(); }
+$('#aaAdd').onclick = addActivity;
+$('#aaUrl').addEventListener('input', () => { aaForce = ''; });
 $('#t-up').addEventListener('click', renderMine);
 $('#pasteBtn').onclick = () => { addList($('#paste').value); $('#paste').value = ''; };
+// Word and Excel files are zips: unpack just the XML we need, with a size cap so a crafted file can't fill memory.
+async function inflateRaw(u8) { if (!window.DecompressionStream) throw new Error('This browser can’t open zip files');
+  const rd = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > 2e7) { rd.cancel(); throw new Error('Too big'); } parts.push(value); }
+  const out = new Uint8Array(n); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; }); return out; }
 async function readFile(f) { const msg = $('#upMsg');
-  if (!f) return; if (f.size > 1e6) { msg.textContent = 'That file is over 1 MB. Try a shorter list.'; return; }
-  if (!/\.(txt|csv|tsv)$/i.test(f.name)) { msg.textContent = `${f.name}: Excel, Word, PDF and Google Sheets are read in the full app. In this prototype, save it as .csv or paste the list.`; return; }
-  addList(await f.text()); }
+  if (!f) return; const ext = (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1]?.toLowerCase() || '';
+  if (ext === 'pdf') { msg.textContent = `${f.name}: PDFs can’t be read reliably. Open it, select all the text, copy it and paste it in the box below.`; $('#paste').focus(); return; }
+  if (/^(xls|doc|pages|numbers|key|ppt|pptx|odt|ods)$/.test(ext)) { msg.textContent = `${f.name}: save it as .xlsx, .docx or .csv first, then add it here.`; return; }
+  if (f.size > (/^(xlsx|docx)$/.test(ext) ? 5e6 : 1e6)) { msg.textContent = 'That file is too big. Try a shorter list (up to 1 MB, or 5 MB for Word and Excel).'; return; }
+  msg.textContent = `Reading ${f.name}…`;
+  try {
+    if (ext === 'docx') { const x = await TL.unzip(new Uint8Array(await f.arrayBuffer()), ['word/document.xml'], inflateRaw); return addEntries(TL.parseFile('doc.txt', TL.docxText(x['word/document.xml'] || ''))); }
+    if (ext === 'xlsx') { const x = await TL.unzip(new Uint8Array(await f.arrayBuffer()), ['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml'], inflateRaw);
+      return addEntries(TL.parseRows(TL.xlsxRows(x['xl/sharedStrings.xml'], x['xl/worksheets/sheet1.xml'] || ''))); }
+    addEntries(TL.parseFile(f.name, await f.text()));
+  } catch (x) { msg.textContent = `We couldn’t read ${f.name}. Save it as .csv and try again, or paste the list below.`; } }
 $('#file').addEventListener('change', e => readFile(e.target.files[0]));
 const drop = $('#drop');
 ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -960,7 +1036,7 @@ function renderDays() { steps(); itBanner(); const started = parseDate(trip.star
        <details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
        ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}<button type="button" data-rmv>Remove</button></div></details>
-       <b style="grid-column:2/4">${E(x.name)}</b>${started ? rateBits(x) : ''}</li>`; }).join('') +
+       <b style="grid-column:2/4">${E(x.name)}</b><span style="grid-column:2/4">${placeLinks(x)}</span>${started ? rateBits(x) : ''}</li>`; }).join('') +
      `</ol>${d.length?'':'<p class="meta">Free day. Drag something here or add a stop.</p>'}` +
      (spare.length ? `<details class="menu" style="margin-top:8px"><summary class="link">+ Add a stop</summary><div>${spare.map(o => `<button type="button" data-addto="${di}" data-oid="${E(o.id)}">${E(o.name)}</button>`).join('')}</div></details>` : '') + '</section>'; }).join(''); }
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
@@ -1102,7 +1178,7 @@ function renderPast() { const e = itOf(pastId), c = C(e.c), days = daysOf(e);
   b.className = 'banner ' + (e.saved ? 'ok' : 'warn');
   b.innerHTML = e.saved ? `<p><b>Saved.</b> This itinerary stays on your profile.</p><button class="link" type="button" data-save="${e.id}" data-v="0">Unsave</button>`
     : `<p><b>Not saved. ${leftText(TL.tripsLeft(i))}.</b> ${RULE}</p><button class="btn go" type="button" data-save="${e.id}" data-v="1">Save itinerary</button>`;
-  $('#pvDays').innerHTML = days.map((d, di) => `<section class="day" aria-labelledby="pd${di}"><h3 id="pd${di}">Day ${di+1}</h3><ol>${d.map(x => `<li class="item" style="cursor:default;margin-bottom:8px"><span class="dot" style="background:${KCOL[x.kind]||'#ccc'}" aria-hidden="true"></span><b style="grid-column:2/4">${E(x.name)}</b><span class="meta" style="grid-column:2/4">${KINDS[x.kind]||''}</span>${rateBits(x)}</li>`).join('')}</ol>${d.length ? '' : '<p class="meta">Free day</p>'}</section>`).join(''); }
+  $('#pvDays').innerHTML = days.map((d, di) => `<section class="day" aria-labelledby="pd${di}"><h3 id="pd${di}">Day ${di+1}</h3><ol>${d.map(x => `<li class="item" style="cursor:default;margin-bottom:8px"><span class="dot" style="background:${KCOL[x.kind]||'#ccc'}" aria-hidden="true"></span><b style="grid-column:2/4">${E(x.name)}</b><span class="meta" style="grid-column:2/4">${KINDS[x.kind]||''}</span><span style="grid-column:2/4">${placeLinks(x)}</span>${rateBits(x)}</li>`).join('')}</ol>${d.length ? '' : '<p class="meta">Free day</p>'}</section>`).join(''); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-save],[data-past],[data-goto-saved]'); if (!b) return;
   if (b.dataset.save) { setSaved(b.dataset.save, b.dataset.v === '1'); return; }
   if (b.dataset.past) { pastId = b.dataset.past; go('past'); return; }

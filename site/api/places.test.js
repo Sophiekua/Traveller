@@ -61,3 +61,32 @@ test('fromGeoapify skips artworks, clocks and code names, and ranks museums and 
   ] });
   assert.deepEqual(out.map(x => x.name), ['Notre-Dame', 'Centre Pompidou', 'Square']);
 });
+
+test('search queries are tidied and checked', () => {
+  assert.equal(P.cleanQuery('  Pottery   Class '), 'pottery class');
+  assert.equal(P.cleanQuery('Café & bar'), 'café & bar');
+  assert.equal(P.cleanQuery('a'), null);
+  assert.equal(P.cleanQuery('x'.repeat(61)), null);
+  assert.equal(P.cleanQuery('<script>'), null);
+});
+
+test('kindOf maps Foursquare categories to our kinds', () => {
+  assert.equal(P.kindOf('Italian Restaurant'), 'food');
+  assert.equal(P.kindOf('Art Museum'), 'sight');
+  assert.equal(P.kindOf('Cooking School'), 'workshop');
+  assert.equal(P.kindOf('Pottery Studio'), 'workshop');
+  assert.equal(P.kindOf('Park'), 'nature');
+  assert.equal(P.kindOf('Escape Room'), 'activity');
+});
+
+test('handler searches Foursquare by name near the city when q is given', async () => {
+  const saved = global.fetch, key = process.env.FOURSQUARE_KEY; let asked = '';
+  process.env.FOURSQUARE_KEY = 'k';
+  global.fetch = async u => { asked = u; return { ok: true, json: async () => ({ results: [{ fsq_place_id: 'a1', name: 'Pottery Lab', latitude: 41.9, longitude: 12.5, categories: [{ name: 'Pottery Studio' }] }] }) }; };
+  const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } };
+  try { await P({ query: { c: 'rome', q: 'Pottery' } }, r); } finally { global.fetch = saved; if (key === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = key; }
+  assert.match(asked, /query=pottery&/);
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.picks.map(p => [p.name, p.kind]), [['Pottery Lab', 'workshop']]);
+  assert.match(r.h['Cache-Control'], /s-maxage=604800/);
+});
