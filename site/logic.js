@@ -415,12 +415,16 @@
     if (raw && typeof raw === 'object') Object.keys(raw).forEach(k => { if (k.length <= 120 && /^[\w-]+>[\w-]+$/.test(k) && SPEED[raw[k]]) out[k] = raw[k]; });
     return out; };
 
+  // A few tags at most, the ones you share listed first, so a row stays easy to scan.
+  const keyTags = (tags, mine, max = 3) => { const t = [...new Set(tags || [])], m = new Set(mine || []);
+    const sorted = t.filter(x => m.has(x)).concat(t.filter(x => !m.has(x))); return { shown: sorted.slice(0, max), more: Math.max(0, sorted.length - max) }; };
+
   const PASTELS = ['#ffc2cc', '#ffe08a', '#b5f0d3', '#d9d3ff', '#c9ebff', '#ffd6a8'];
   const colorFor = u => PASTELS[[...String(u)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
   const extOf = f => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[f.type] || 'img';
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

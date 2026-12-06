@@ -74,7 +74,7 @@ section.blk{margin-bottom:32px}
 .post .stamp{left:10px;right:auto;background:color-mix(in srgb,#fff 75%,transparent)}
 .stamp{position:absolute;top:10px;right:10px;background:#fff;color:var(--ink);border-radius:6px;padding:2px 8px;font:600 13px 'Plus Jakarta Sans',sans-serif}
 .meta{color:var(--soft);font-size:14px}
-.pill{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--tint);border:1px solid var(--line);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--tint);border:1px solid var(--line);white-space:nowrap}.pill.same{background:#dff1ee;border-color:#a8d8d1}
 .pill.hot{background:var(--peach);color:#7a3b0b;border-color:transparent}
 .now{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--tint);border:1px solid var(--line);border-radius:14px;padding:16px}
 .ring{--p:60;width:76px;height:76px;border-radius:50%;background:conic-gradient(var(--mint) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center}
@@ -247,7 +247,7 @@ dialog[open]{animation:rise .3s ease}
 /* understated glass: soft colour wash behind translucent, lightly blurred surfaces */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(40vw 40vw at 8% 12%,#d4efe9aa,transparent 70%),radial-gradient(36vw 36vw at 92% 30%,#ffe4ccaa,transparent 70%),radial-gradient(44vw 44vw at 60% 100%,#e9e4fb88,transparent 70%)}
 .panel,.now,.day,dialog{background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.75);box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 8px 24px rgba(30,43,47,.06);backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15)}
-.post,.opt,.item,.frow .btn,.chip,.btn:not(.go){background:rgba(255,255,255,.7)}
+.post,.opt,.item,.chip,.btn:not(.go){background:rgba(255,255,255,.7)}
 .post,.opt,.item{border-color:rgba(221,231,229,.9)}
 .hero{background:linear-gradient(180deg,rgba(226,242,239,.85),rgba(226,242,239,.45))}
 .top{background:rgba(248,250,249,.6)}
@@ -706,7 +706,7 @@ function renderFriendsPage() { const q = $('#frFilter').value.trim().toLowerCase
   $('#frSub').textContent = `${FR.friends.length} friends · ${FR.incoming.length} request${FR.incoming.length===1?'':'s'} waiting`;
   const list = FR.friends.map(user).filter(u => !q || u.n.toLowerCase().includes(q) || u.h.includes(q));
   $('#frList').innerHTML = list.map(u => { const i = INFO[u.h] || {trips:[],style:[]};
-    return `<div class="frow">${av(u.n,u.c)}<div><b>${E(u.n)}</b> <span class="hint">@${E(u.h)}</span><br><span class="meta">${i.trips.length ? 'Trips together: '+E(i.trips.join(', ')) : 'No trips together yet'}</span><div class="chips">${i.style.map(x => `<span class="pill">${E(x)}</span>`).join('')}</div></div>
+    return `<div class="frow">${av(u.n,u.c)}<div><b>${E(u.n)}</b> <span class="hint">@${E(u.h)}</span><br><span class="meta">${i.trips.length ? 'Trips together: '+E(i.trips.join(', ')) : 'No trips together yet'}</span>${(k => k.shown.length ? `<div class="chips">${k.shown.map(x => `<span class="pill${ME.vibes.has(x)||ME.prefs.has(x) ? ' same' : ''}">${E(x)}</span>`).join('')}${k.more ? `<span class="meta" style="align-self:center">+${k.more} more</span>` : ''}</div>` : '')(TL.keyTags(i.style, [...ME.vibes, ...ME.prefs]))}</div>
       <div class="acts"><button class="btn sm" type="button" data-prof="${E(u.h)}">View profile</button><button class="btn sm go" type="button" data-fr="plan" data-h="${E(u.h)}">Plan a trip</button><button class="link" type="button" data-fr="remove" data-h="${E(u.h)}" aria-label="Remove ${E(u.n)} from friends">Remove</button></div></div>`; }).join('')
     || `<p class="meta">${FR.friends.length ? 'No friends match that name.' : 'No friends yet. Search for a username to add someone.'}</p>`;
   $('#frReq').innerHTML = (FR.incoming.map(h => `<div class="frow">${av(user(h).n,user(h).c)}<div><b>${E(user(h).n)}</b> <span class="hint">@${E(h)}</span><br><span class="meta">Wants to be friends · profile visible once you accept</span></div><div class="acts"><button class="btn sm go" type="button" data-fr="accept" data-h="${E(h)}">Accept</button><button class="link" type="button" data-fr="decline" data-h="${E(h)}">Decline</button></div></div>`).join('') +
