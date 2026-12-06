@@ -130,3 +130,26 @@ test('shared places: save, list for the city, no duplicates, delete own', async 
   const again = makeLocalDB(store); await again.session();
   assert.equal((await again.mySharedPlaces('rome')).length, 1, 'kept after reload');
 });
+
+test('start() makes a browser-only account with a placeholder username, once', async () => {
+  const store = memStore(), db = makeLocalDB(store), events = [];
+  db.onAuth(e => events.push(e));
+  await db.start();
+  const p = await db.myProfile();
+  assert.match(p.username, /^traveller\d{4}$/);
+  assert.deepEqual(events, ['SIGNED_IN']);
+  await db.start();
+  assert.equal((await db.myProfile()).id, p.id);
+  const again = makeLocalDB(store); await again.start();
+  assert.equal((await again.myProfile()).id, p.id);
+});
+
+test('setUsername checks the format and that nobody else has it', async () => {
+  const db = makeLocalDB(memStore());
+  await db.start();
+  await assert.rejects(db.setUsername('no spaces'), /3 to 20/);
+  await assert.rejects(db.setUsername('mia_travels'), /taken/);
+  await db.setUsername('Sk.Travels');
+  assert.equal((await db.myProfile()).username, 'sk.travels');
+  await db.setUsername('sk.travels');
+});

@@ -53,9 +53,10 @@
 
   function guessKind(name) {
     const n = name.toLowerCase();
+    if (/\bclass|workshop|course|lesson|masterclass|tasting|pottery|making\b/.test(n)) return 'workshop';
     if (/ramen|sushi|caf|restaurant|market|bar|bakery|pastel|food|eat|bistro|izakaya|tapas/.test(n)) return 'food';
     if (/park|garden|beach|hike|trail|lake|mountain|forest|gyoen/.test(n)) return 'nature';
-    if (/temple|shrine|museum|castle|tower|palace|cathedral|monastery|-ji\b|gallery|church/.test(n)) return 'sight';
+    if (/temple|shrine|museum|castle|tower|palace|cathedral|monastery|-ji\b|gallery|church|mus[eé]e|museo|museu/.test(n)) return 'sight';
     return 'activity';
   }
 
@@ -186,12 +187,240 @@
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  // ---------- links ----------
+  const mapsUrl = (name, city) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(city ? `${name}, ${city}` : name);
+
+  const SHORTENERS = ['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'buff.ly', 'rebrand.ly', 'cutt.ly', 'shorturl.at', 'tiny.cc', 'rb.gy', 't.ly', 'lnkd.in'];
+  const LISTINGS = LINK_HOSTS.concat(['booking.com', 'getyourguide.com', 'viator.com', 'airbnb.com', 'yelp.com', 'facebook.com', 'instagram.com', 'klook.com', 'opentable.com', 'thefork.com', 'foursquare.com']);
+  const GENERIC_WORDS = new Set('the and museum museo musee restaurant cafe park garden gardens market bar hotel tour tours class classes workshop city gallery church temple beach house with from food'.split(' '));
+  const onHost = (host, list) => list.some(h => host === h || host.endsWith('.' + h));
+
+  // Quick checks that need no network. The live site also checks the page itself (api/check-link.js).
+  function linkCheck(url, name) {
+    const no = reason => ({ ok: false, reason });
+    if (String(url).length > 500) return no('That link is too long.');
+    let u; try { u = new URL(String(url).trim()); } catch (e) { return no('That isn’t a valid link. Paste the full web address.'); }
+    if (u.protocol !== 'https:') return no('Use a secure link that starts with https://');
+    if (u.username || u.password) return no('Links with a user name or password aren’t allowed.');
+    if (u.port) return no('Links with a port number aren’t allowed.');
+    const host = u.hostname.toLowerCase();
+    if (/^[\d.]+$/.test(host) || host.includes(':') || host.startsWith('[') || !host.includes('.') || /\.(local|internal|localhost|lan)$/.test(host)) return no('Use a website’s web address, not a computer or IP address.');
+    if (host !== 'maps.app.goo.gl' && onHost(host, SHORTENERS)) return no('Shortened links hide where they go. Paste the full link.');
+    if (host.split('.').some(l => l.startsWith('xn--'))) return no('That web address uses unusual characters. Paste the official link instead.');
+    const listing = onHost(host, LISTINGS), flat = host.replace(/[^a-z0-9]/g, ''), key = placeKey(name || '');
+    const words = String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !GENERIC_WORDS.has(w));
+    const official = !listing && ((key.length >= 4 && flat.includes(key)) || words.some(w => flat.includes(w)));
+    return { ok: true, host, official, listing };
+  }
+
+  // ---------- importing places from files ----------
+  const coordsFromUrl = url => {
+    const m = /@(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/.exec(url) || /[?&](?:q|ll|query)=(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)/.exec(url);
+    if (!m) return null;
+    const lat = +m[1], lon = +m[2];
+    return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+  };
+
+  function parseCsv(text) {
+    const t = String(text).replace(/^﻿/, ''), first = t.split('\n')[0];
+    const sep = ['\t', ';', ','].map(c => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (q) { if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"' && cell === '') q = true;
+      else if (ch === sep) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(c => c.trim()));
+  }
+
+  const KIND_WORDS = [[/food|eat|restaurant|drink|cafe|café|bar/, 'food'], [/workshop|class|course|lesson/, 'workshop'], [/sight|see|museum|landmark|culture/, 'sight'],
+    [/nature|outdoor|park|garden|beach|hike/, 'nature'], [/activit|things to do|\bdo\b|experience/, 'activity']];
+  const kindWord = s => { const v = String(s || '').toLowerCase().trim(); if (!v) return null; const m = KIND_WORDS.find(([re]) => re.test(v)); return m ? m[1] : null; };
+  const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+
+  // One tidy entry: name, plus a safe https link, a kind, a short note and real coordinates when the file has them.
+  function entry(o) {
+    const name = clip(o.name, 80); if (!name) return null;
+    const e = { name }, url = clip(o.url, 500), note = clip(o.note, 80);
+    if (/^https:\/\//i.test(url)) e.url = url;
+    if (note) e.note = note;
+    let lat = parseFloat(o.lat), lon = parseFloat(o.lon);
+    if (!(isFinite(lat) && isFinite(lon)) && e.url) { const c = coordsFromUrl(e.url); if (c) { lat = c.lat; lon = c.lon; } }
+    if (isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) { e.lat = lat; e.lon = lon; }
+    e.kind = kindWord(o.kind) || guessKind(name);
+    return e;
+  }
+  const uniq = (list, max = 50) => { const seen = new Set(), out = [];
+    list.forEach(e => { if (!e || out.length >= max) return; const k = e.name.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(e); } }); return out; };
+
+  const HEADS = [['name', /^(name|title|place|place ?name|location|venue|activity|attraction|what)$/], ['url', /url|link|website|web ?site|^web$/],
+    ['kind', /^(type|kind|category|categories)$/], ['note', /note|description|comment|details|why/], ['lat', /^(lat|latitude)$/], ['lon', /^(lon|lng|long|longitude)$/]];
+  function parseRows(rows) {
+    if (!rows.length) return [];
+    const head = rows[0].map(c => String(c).toLowerCase().trim()), col = {};
+    head.forEach((h, i) => { const f = HEADS.find(([k, re]) => col[k] === undefined && re.test(h)); if (f) col[f[0]] = i; });
+    if (col.name === undefined) return uniq(rows.map(r => entry({ name: r.find(c => String(c).trim()) })));
+    return uniq(rows.slice(1).map(r => { const o = {}; Object.keys(col).forEach(k => { o[k] = r[col[k]]; }); return entry(o); }));
+  }
+
+  const unxml = s => String(s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const tag = (s, t) => { const m = new RegExp(`<${t}\\b[^>]*>([\\s\\S]*?)</${t}>`, 'i').exec(s); return m ? unxml(m[1]) : ''; };
+
+  function fromJson(text) {
+    let j; try { j = JSON.parse(text); } catch (e) { return []; }
+    const feats = Array.isArray(j) ? j : (j && (j.features || j.places)) || [];
+    return uniq(feats.map(f => { const p = (f && f.properties) || f || {}, loc = p.location || p.Location || {}, g = f && f.geometry && f.geometry.coordinates;
+      return entry({ name: p.Title || p.title || p.name || loc.name || loc.Name, url: p['Google Maps URL'] || p.google_maps_url || p.url || p.website,
+        note: loc.Address || loc.address || p.description || p.note, lat: Array.isArray(g) ? g[1] : p.lat, lon: Array.isArray(g) ? g[0] : p.lon }); }));
+  }
+
+  function fromXml(text) {
+    const out = [];
+    (String(text).match(/<Placemark\b[\s\S]*?<\/Placemark>/gi) || []).forEach(pm => {
+      const c = tag(pm, 'coordinates').trim().split(/[\s,]+/);
+      out.push(entry({ name: tag(pm, 'name'), note: tag(pm, 'description'), lon: c[0], lat: c[1] }));
+    });
+    (String(text).match(/<(wpt|rtept)\b[\s\S]*?<\/\1>/gi) || []).forEach(w => {
+      const at = k => (new RegExp(`\\b${k}="([^"]+)"`).exec(w) || [])[1];
+      out.push(entry({ name: tag(w, 'name'), note: tag(w, 'desc'), lat: at('lat'), lon: at('lon') }));
+    });
+    return uniq(out);
+  }
+
+  // Notes and documents: one place per line, "Name - note" splits, "Food:" headings set the kind, sentences are skipped.
+  function fromText(text) {
+    const out = []; let section = null;
+    String(text).split(/\r?\n/).forEach(line => {
+      let s = line.trim().replace(/^([-•*▪◦]|\d+[.)])\s*/, ''); if (!s) return;
+      const link = /https:\/\/[^\s<>"')]+/i.exec(s);
+      if (link) {
+        const url = link[0].replace(/[.,;]+$/, ''), rest = s.replace(link[0], '').replace(/^(see|visit|book|website|link|at)\b:?/i, '').replace(/\b(for|to)\b.*$/i, '').replace(/[\s:–—-]+$/, '').trim();
+        let name = rest && rest.split(/\s+/).length <= 6 ? rest : fromUrl(url);
+        try { const h = new URL(url).hostname; if (name === h) name = h.replace(/^www\./, '').split('.').slice(0, -1).join(' ') || h; } catch (e) { /* kept as is */ }
+        out.push(entry({ name, url, kind: section })); return;
+      }
+      if (/:$/.test(s) && s.length <= 40) { section = kindWord(s.slice(0, -1)); return; }
+      if (/^(day|week|night)\s*\d+\b/i.test(s) || /^https?:/i.test(s)) return;
+      const words = s.split(/\s+/).length;
+      if (words > 12 || (words > 6 && /[.!?]$/.test(s))) return;
+      const m = /^(.+?)(?:\s[-–—]\s|:\s|,\s|\t)(.+)$/.exec(s);
+      out.push(entry({ name: m ? m[1] : s, note: m ? m[2] : '', kind: section }));
+    });
+    return uniq(out);
+  }
+
+  function parseFile(name, text) {
+    const ext = (/\.([a-z0-9]+)$/i.exec(String(name)) || [])[1] || '';
+    if (/^(csv|tsv)$/i.test(ext)) return parseRows(parseCsv(text));
+    if (/^(json|geojson)$/i.test(ext)) return fromJson(text);
+    if (/^(kml|gpx|xml)$/i.test(ext)) return fromXml(text);
+    return fromText(text);
+  }
+
+  // Word and Excel files are zips of XML. These read just the text we need.
+  const docxText = xml => String(xml).split(/<\/w:p>/).map(p => {
+    const t = (p.match(/<w:t\b[^>]*>[\s\S]*?<\/w:t>|<w:tab\/>/g) || []).map(x => x === '<w:tab/>' ? '\t' : unxml(x.replace(/^<w:t\b[^>]*>|<\/w:t>$/g, ''))).join('').trim();
+    return t && /<w:pStyle w:val="(Heading|Title|Subtitle)/i.test(p) && !t.endsWith(':') ? t + ':' : t; }).filter(Boolean).join('\n');
+
+  function xlsxRows(sharedXml, sheetXml) {
+    const shared = (String(sharedXml || '').match(/<si\b[\s\S]*?<\/si>/g) || []).map(si => (si.match(/<t\b[^>]*>[\s\S]*?<\/t>/g) || []).map(t => unxml(t.replace(/^<t\b[^>]*>|<\/t>$/g, ''))).join(''));
+    const colNum = ref => [...(/^[A-Z]+/.exec(ref) || [''])[0]].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+    return (String(sheetXml).match(/<row\b[\s\S]*?<\/row>/g) || []).map(r => {
+      const row = []; let next = 0;
+      (r.match(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => {
+        const ref = (/\br="([A-Z]+\d+)"/.exec(c) || [])[1], t = (/\bt="(\w+)"/.exec(c) || [])[1], i = ref ? colNum(ref) : next;
+        const v = t === 'inlineStr' ? tag(c, 'is') : (/<v>([\s\S]*?)<\/v>/.exec(c) || [])[1];
+        while (row.length < i) row.push('');
+        row[i] = v === undefined ? '' : t === 's' ? (shared[+v] || '') : unxml(String(v).trim()); next = i + 1;
+      });
+      return row;
+    }).filter(r => r.some(c => c));
+  }
+
+  // Reads named files from a zip. inflate(u8) must return the raw-inflated bytes (DecompressionStream in browsers, zlib in tests).
+  async function unzip(bytes, names, inflate, maxBytes = 2e7) {
+    const b = bytes, u32 = i => (b[i] | b[i + 1] << 8 | b[i + 2] << 16 | b[i + 3] << 24) >>> 0, u16 = i => b[i] | b[i + 1] << 8;
+    let end = -1;
+    for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (u32(i) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw new Error('Not a zip file');
+    const out = {}, count = u16(end + 10);
+    for (let n = 0, p = u32(end + 16); n < count && p + 46 <= b.length; n++) {
+      if (u32(p) !== 0x02014b50) break;
+      const method = u16(p + 10), size = u32(p + 20), full = u32(p + 24), nl = u16(p + 28), name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl)), off = u32(p + 42);
+      p += 46 + nl + u16(p + 30) + u16(p + 32);
+      if (!names.includes(name) || full > maxBytes) continue;
+      const start = off + 30 + u16(off + 26) + u16(off + 28), data = b.subarray(start, start + size);
+      const raw = method === 0 ? data : method === 8 ? await inflate(data) : null;
+      if (raw && raw.length <= maxBytes) out[name] = new TextDecoder().decode(raw);
+    }
+    return out;
+  }
+
+  // ---------- getting between stops: time and rough cost ----------
+  // Price tiers from typical 3 km taxi fares by city (priceoftravel.com world taxi prices and the Carspring taxi price index,
+  // both 2017), raised about 30% for 2026. Fares are rough estimates in GBP, shown with "~".
+  const TIERS_BY_COUNTRY = {
+    1: 'India|Mexico|Morocco|Philippines|Malaysia|Tanzania|Indonesia|Vietnam|Thailand|Egypt|Nepal|Sri Lanka|Cambodia|South Africa|Turkey|Georgia|Ghana|Zimbabwe|Cuba|Argentina|Colombia',
+    2: 'China|South Korea|Chile|Poland|Czechia|Hungary|Portugal|Croatia|Greece|Spain|Estonia|Taiwan|Singapore|United Arab Emirates|Qatar|Brazil|Jordan|Kenya|Peru|Mauritius|Maldives',
+    3: 'Italy|Ireland|Canada|Australia|New Zealand|USA|Sweden|Belgium|Germany|Austria|Japan|United Kingdom|Netherlands|France|Finland|Denmark',
+    4: 'Switzerland|Norway|Iceland',
+  };
+  const priceTier = country => +(Object.keys(TIERS_BY_COUNTRY).find(t => TIERS_BY_COUNTRY[t].split('|').includes(country)) || 2);
+  // [taxi start, taxi per km, transit single ticket, bike-share ride] per tier, in GBP.
+  const FARES = { 1: [0.8, 0.35, 0.4, 0.5], 2: [2.5, 0.9, 1.2, 1], 3: [4, 1.8, 2.5, 2], 4: [6, 3, 3.5, 3] };
+  function legCost(dist, mode, tier) {
+    const f = FARES[tier] || FARES[2];
+    if (!(dist > 0) || mode === 'walk') return 0;
+    if (mode === 'car') return f[0] + f[1] * dist;
+    if (mode === 'transit') return f[2];
+    if (mode === 'cycle') return f[3];
+    return 0;
+  }
+  const costText = n => !(n > 0) ? 'Free' : n < 1 ? 'under £1' : '~£' + Math.round(n);
+  const leg = (a, b, mode, tier) => { const d = km(a, b); return { km: d, mins: travelMins(d, mode), cost: legCost(d, mode, tier) }; };
+
+  // Order a day's places as a nearest-next walk starting at the base (where you're staying).
+  function routeFrom(base, items) {
+    if (!base) return items.slice();
+    const left = items.slice(), out = []; let cur = base;
+    while (left.length) { let bi = 0; left.forEach((p, i) => { if (km(cur, p) < km(cur, left[bi])) bi = i; }); cur = left.splice(bi, 1)[0]; out.push(cur); }
+    return out;
+  }
+
+  // The most efficient spot to stay: the middle of the planned places, named after the closest one.
+  function bestBase(items) {
+    if (!items.length) return null;
+    const lat = items.reduce((a, p) => a + p.lat, 0) / items.length, lon = items.reduce((a, p) => a + p.lon, 0) / items.length;
+    const near = items.reduce((b, p) => km({ lat, lon }, p) < km({ lat, lon }, b) ? p : b, items[0]);
+    return { lat, lon, near: near.name };
+  }
+
+  const STAY_KINDS = ['address', 'area', 'none'];
+  function cleanStays(raw, ids) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    ids.forEach(id => { const s = raw[id];
+      if (!s || typeof s !== 'object' || !STAY_KINDS.includes(s.kind)) return;
+      const o = { kind: s.kind, text: String(s.text || '').trim().slice(0, 120) };
+      if (typeof s.lat === 'number' && typeof s.lon === 'number' && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180) { o.lat = s.lat; o.lon = s.lon; if (s.label) o.label = String(s.label).slice(0, 120); }
+      out[id] = o; });
+    return out;
+  }
+  const cleanLegModes = raw => { const out = {};
+    if (raw && typeof raw === 'object') Object.keys(raw).forEach(k => { if (k.length <= 120 && /^[\w-]+>[\w-]+$/.test(k) && SPEED[raw[k]]) out[k] = raw[k]; });
+    return out; };
+
   const PASTELS = ['#ffc2cc', '#ffe08a', '#b5f0d3', '#d9d3ff', '#c9ebff', '#ffd6a8'];
   const colorFor = u => PASTELS[[...String(u)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
   const extOf = f => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[f.type] || 'img';
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

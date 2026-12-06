@@ -2,13 +2,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { MORE_CITIES, PLACES } = require('./places.js');
+const P = require('./places.js');
 const fs = require('node:fs');
 
 // cities already defined in index.html
 const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 const BASE = [...html.match(/const CITIES = \[(.*?)\]\.concat/s)[1].matchAll(/\['([a-z]+)','[^']+','[^']+',(-?[\d.]+),(-?[\d.]+)\]/g)].map(m => ({ id: m[1], lat: +m[2], lon: +m[3] }));
 const ALL = [...BASE, ...MORE_CITIES.map(([id, , , lat, lon]) => ({ id, lat, lon }))];
-const KINDS = ['food', 'sight', 'nature', 'activity'];
+const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop'];
 const km = (a, b) => { const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 
 test('index.html cities were found', () => assert.ok(BASE.length > 40));
@@ -78,4 +79,10 @@ test('cleanPicks trims long text and caps the list at 12', () => {
   const out = cleanPicks({ picks: many }, LIS);
   assert.equal(out.length, 12);
   assert.ok(out.every(i => i[4].length <= 80 && i[0].length <= 60));
+});
+
+test('cleanPicks accepts workshops and the prompt asks for them', () => {
+  const c = { name: 'Rome', country: 'Italy', lat: 41.9, lon: 12.5 };
+  assert.deepEqual(P.cleanPicks({ picks: [{ name: 'Pasta class', kind: 'workshop', lat: 41.9, lon: 12.49, note: 'Make fresh pasta' }] }, c)[0].slice(0, 2), ['Pasta class', 'workshop']);
+  assert.match(P.picksPrompt(c), /workshop/);
 });
