@@ -24,6 +24,7 @@ h3{font-size:18px}
 p{margin:0}
 a{color:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
 [tabindex="-1"]:focus{outline:none}
 :focus-visible{outline:3px solid var(--act);outline-offset:2px;border-radius:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -555,7 +556,7 @@ function show() {
   if (LIVE && !DB.user) v = 'auth'; else if (v === 'auth') v = 'home';
   $('.top nav').hidden = v === 'auth';
   if (v === 'past' && !pastId) { location.hash = 'home'; return; }
-  if (!['home','friends','profile','past','new-place'].includes(v) && !trip) { location.hash = 'new-place'; return; }
+  if (!['auth','home','friends','profile','past','new-place'].includes(v) && !trip) { location.hash = 'new-place'; return; }
   if (v === 'itinerary' && !trip.days) build();
   $$('.view').forEach(s => s.classList.toggle('on', s.id === v));
   $$('[data-nav]').forEach(a => a.dataset.nav === v ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
