@@ -257,7 +257,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 @media(max-width:900px){.grid,.globe-wrap{grid-template-columns:minmax(0,1fr)}.hero .wrap{grid-template-columns:minmax(0,1fr);min-height:300px;align-items:start}.fig{max-height:440px}}
 @media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.now{grid-template-columns:auto minmax(0,1fr)}.now .btn{grid-column:1/-1}.me>span:first-child{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+.btn.danger{background:#b54708;color:#fff;border-color:#b54708}.btn.danger:hover{background:#93370d}</style>
 </head>
 <body>
 <a class="sr" href="#main">Skip to content</a>
@@ -338,7 +338,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <section class="view" id="past" aria-labelledby="h-pv">
   <div class="wrap">
     <div class="head" style="margin-top:28px"><div><h1 id="h-pv" tabindex="-1"></h1><p id="pvSub"></p></div>
-      <div class="chips"><a class="btn" href="#home">Back</a><button class="btn" type="button" id="pvShare">Share or export</button><button class="btn go" type="button" id="pvStart">Plan a new trip here</button></div></div>
+      <div class="chips"><a class="btn" href="#home">Back</a><button class="btn" type="button" id="pvShare">Share or export</button><button class="btn go" type="button" id="pvStart">Plan a new trip here</button><button class="btn" type="button" data-del-pv>Delete</button></div></div>
     <div class="banner" id="pvBanner" role="status"></div>
     <div class="days" id="pvDays"></div>
   </div>
@@ -482,7 +482,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <section class="view" id="itinerary" aria-labelledby="h-it">
   <div class="wrap"><ol class="steps" data-step="4"></ol>
     <div class="head"><div><h1 id="h-it" tabindex="-1"></h1><p>Drag stops between days, or use each stop’s menu. Hops over your limit are flagged.</p></div>
-      <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button></div></div>
+      <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button><button class="btn" type="button" id="itDel">Delete</button></div></div>
     <div class="banner" id="itSave" role="status"></div>
     <div id="stayBox" aria-live="polite"></div><div class="days" id="days"></div>
     <p class="sample">Sample places and approximate locations. Travel times are estimates.</p>
@@ -492,6 +492,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 
 <dialog id="confirm" aria-labelledby="cTitle"><h2 id="cTitle"></h2><p id="cText" class="meta"></p>
   <div class="chips" style="margin-top:18px"><button class="btn go" type="button" id="cYes">Yes, plan here</button><button class="btn" type="button" id="cNo">Pick again</button></div></dialog>
+<dialog id="delDlg" role="alertdialog" aria-labelledby="dTitle" aria-describedby="dText"><h2 id="dTitle">Delete this itinerary?</h2><p id="dText" class="meta"></p>
+  <div class="chips" style="margin-top:18px"><button class="btn" type="button" id="dNo">Cancel</button><button class="btn danger" type="button" id="dYes">Delete itinerary</button></div></dialog>
 <dialog id="editDlg" aria-labelledby="edTitle"><form id="edForm" method="dialog" novalidate><h2 id="edTitle">Edit profile</h2>
   <div><p class="lbl">Profile photo</p><div style="display:flex;gap:12px;align-items:center"><span id="edAv"></span><label class="btn sm" for="edPhoto" style="margin:0">Choose photo</label><input id="edPhoto" class="sr" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><button class="link" type="button" id="edPhotoRm">Remove</button></div><p class="err" id="edErr" role="status"></p></div>
   <div id="edUserBox" hidden><label for="edUser">Username</label><input id="edUser" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="edUserHint"><p class="hint" id="edUserHint">Friends find you by this. 3 to 20 letters, numbers, dots or underscores.</p></div>
@@ -1096,7 +1098,7 @@ const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
-function renderDays() { steps(); itBanner(); const started = parseDate(trip.start) <= today && (!LIVE || trip.isOwner); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
+function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); const started = parseDate(trip.start) <= today && (!LIVE || trip.isOwner); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
@@ -1247,10 +1249,29 @@ function renderHomeSaved() { const saved = ITS.filter(x => x.saved), risk = ITS.
     risk.map(o => `<p class="meta" style="margin-top:8px"><span class="left">${leftText(o.n)}:</span> ${E(C(o.x.c).name)} isn’t saved. <button class="link" type="button" data-save="${o.x.id}" data-v="1" style="min-height:0;padding:0">Save it</button></p>`).join('') +
     (deletedNote ? `<p class="hint" style="margin-top:6px">${E(deletedNote)}</p>` : ''); }
 function renderSavedList() { const row = (x, i) => `<div class="srow"><span class="sw" style="background:${SKIES[x.c]||'#e2f2ef'}88">${cityIcon(x.c)}</span><div><button class="t" type="button" data-past="${x.id}">${E(C(x.c).name)}, ${E(C(x.c).country)}</button><br><span class="meta">${E(x.when)} · ${x.nights} days · ${stops(x)} stops</span>${x.saved ? '' : ` · <span class="left">${leftText(TL.tripsLeft(i))}</span>`}</div>
-    ${x.saved ? `<button class="link" type="button" data-save="${x.id}" data-v="0">Unsave</button>` : `<button class="btn sm go" type="button" data-save="${x.id}" data-v="1">Save</button>`}</div>`;
+    <span style="display:flex;gap:10px;align-items:center">${x.saved ? `<button class="link" type="button" data-save="${x.id}" data-v="0">Unsave</button>` : `<button class="btn sm go" type="button" data-save="${x.id}" data-v="1">Save</button>`}<button class="link" type="button" data-del="${x.id}">Delete<span class="sr"> ${E(C(x.c).name)} itinerary, ${E(x.when)}</span></button></span></div>`;
   const saved = ITS.map(row).filter((_, i) => ITS[i].saved), unsaved = ITS.map(row).filter((_, i) => !ITS[i].saved);
   $('#svNote').textContent = RULE;
   $('#svList').innerHTML = (saved.join('') || '<p class="meta">No saved itineraries yet.</p>') + (unsaved.length ? `<h3 style="margin:16px 0 4px;font-size:16px">Not saved</h3>${unsaved.join('')}` : ''); }
+/* ---------- deleting an itinerary: always asks first ---------- */
+let delId = null, delFrom = null;
+function askDelete(id, from) { const e = ITS.find(x => String(x.id) === String(id)) || (trip && String(trip.dbId) === String(id) ? {id, c:trip.city.id, when:tripStats(trip).when, trip} : null); if (!e) return;
+  delId = e.id; delFrom = from; const t = e.trip, others = t ? t.friends.filter(f => f.st !== 'guest').length : 0, pics = t ? (t.days || []).flat().reduce((a, i) => a + (i.photos || []).length, 0) : 0;
+  $('#dTitle').textContent = `Delete your ${C(e.c).name} itinerary?`;
+  $('#dText').textContent = `${e.when}. This can’t be undone.` + (pics ? ` Its ${pics} photo${pics === 1 ? '' : 's'} and ratings will be deleted too.` : '') + (others ? ` ${others} friend${others === 1 ? '' : 's'} on this trip will lose it.` : '');
+  $('#delDlg').showModal(); $('#dNo').focus(); }
+$('#dNo').onclick = () => { $('#delDlg').close(); };
+$('#delDlg').addEventListener('close', () => { if (delFrom && delFrom.isConnected) delFrom.focus(); });
+$('#dYes').onclick = async () => { const id = delId, b = $('#dYes'); if (id == null) return; b.disabled = true;
+  try { const t = TRIPS.find(x => String(x.dbId) === String(id)) || (trip && String(trip.dbId) === String(id) ? trip : null);
+    if (LIVE) { const paths = t ? (t.days || []).flat().flatMap(i => (i.photos || []).map(p => p.path).filter(Boolean)) : []; if (paths.length) await DB.remove(paths); await DB.deleteTrips([id]); }
+    TRIPS = TRIPS.filter(x => String(x.dbId) !== String(id)); if (!LIVE) ITS = ITS.filter(x => String(x.id) !== String(id)); else rebuildDerived();
+    if (trip && String(trip.dbId) === String(id)) trip = null; delFrom = null; $('#delDlg').close();
+    toast('Itinerary deleted'); viewing = SELF; location.hash = 'profile'; show(); renderSavedList && renderSavedList(); setTimeout(() => { const h = $('#h-sv'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); } }, 60); }
+  catch (x) { toast('Couldn’t delete it. Try again.'); }
+  finally { b.disabled = false; delId = null; } };
+document.addEventListener('click', e => { const b = e.target.closest('[data-del],[data-del-pv],#itDel'); if (!b) return;
+  if (b.dataset.del) askDelete(b.dataset.del, b); else if (b.hasAttribute('data-del-pv')) askDelete(pastId, b); else if (trip && trip.dbId) askDelete(trip.dbId, b); });
 function renderPast() { const e = itOf(pastId), c = C(e.c), days = daysOf(e);
   $('#h-pv').textContent = `${c.name} itinerary`; $('#pvSub').textContent = `${c.country} · ${e.when} · ${e.nights} days · ${stops(e)} stops`;
   const b = $('#pvBanner'), i = ITS.indexOf(e);
