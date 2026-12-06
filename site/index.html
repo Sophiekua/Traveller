@@ -533,18 +533,27 @@ const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Cent
 Object.entries(window.PLACES || {}).forEach(([id, p]) => { PL[id] = p.items.map(([n,k,la,lo,b,s]) => [n,k,la,lo,b,p.src[s]]); });
 // Claude version: ask Claude for picks once per city, when the trip starts, and keep them in this browser.
 let SAMPLE = null; if (window.claude && claude.use) claude.use('sample').then(s => { SAMPLE = s; }, () => {});
-const AI_KEY = id => 'traveller-picks-' + id, AIPL = new Set();
-try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); if (Array.isArray(v) && v.length && !PL[k.slice(16)]) { PL[k.slice(16)] = v; AIPL.add(k.slice(16)); } }); } catch (x) {}
+const AI_KEY = id => 'traveller-picks-' + id, PLBY = {};
+try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(16), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; } }); } catch (x) {}
+// Picks come from Claude in the Claude version, and from Foursquare and OpenStreetMap (via /api/places) on the live site.
+const apiSite = () => LIVE && !window.TRAVELLER_CONFIG.local;
+const canFetchPicks = () => !!SAMPLE || apiSite();
+async function fetchPicks(c) {
+  if (SAMPLE) return { by:'claude', raw: await SAMPLE.json(picksPrompt(c)) };
+  const r = await fetch('/api/places?c=' + encodeURIComponent(c.id));
+  if (!r.ok) throw new Error('Places service ' + r.status);
+  return { by:'api', raw: await r.json() };
+}
 async function aiPicks(c) {
-  if (PL[c.id] || !SAMPLE) return false;
-  const items = cleanPicks(await SAMPLE.json(picksPrompt(c)), c);
+  if (PL[c.id] || !canFetchPicks()) return false;
+  const got = await fetchPicks(c), items = cleanPicks(got.raw, c);
   if (items.length < 6) return false;
-  PL[c.id] = items; AIPL.add(c.id); try { localStorage.setItem(AI_KEY(c.id), JSON.stringify(items)); } catch (x) {}
+  PL[c.id] = items; PLBY[c.id] = got.by; try { localStorage.setItem(AI_KEY(c.id), JSON.stringify({by:got.by, items})); } catch (x) {}
   return true;
 }
 function loadPicks(t, c) {
   t.ai = t.ai || {};
-  if (PL[c.id] || !SAMPLE || t.ai[c.id]) return;
+  if (PL[c.id] || !canFetchPicks() || t.ai[c.id]) return;
   t.ai[c.id] = 'loading';
   aiPicks(c).then(ok => { t.ai[c.id] = ok ? 'done' : 'failed';
     if (ok && !stopOpts(t, c.id).some(o => (t.votes[o.id] || []).length) && t.stops.some(s => s.id === c.id)) {
@@ -864,8 +873,9 @@ function renderOptions() { steps(); const t = trip;
   $('#optAv').innerHTML = av(ME.name,'#ffe4cc','You') + t.friends.map(f => { const u = user(f.h); return u ? av(u.n,u.c,u.n) : av(f.name,'#e3e8f2',f.name+' (no account)'); }).join('');
   $('#kinds').innerHTML = [['all','All'],...Object.entries(KINDS)].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${l}</button>`).join('');
   const ai = t.ai || {}, ids = t.stops.map(s => s.id), busy = ids.filter(id => ai[id] === 'loading').map(id => C(id).name);
-  $('#aiNote').textContent = busy.length ? `Claude is finding places in ${busy.join(' and ')} from the Michelin Guide, Lonely Planet and travel writers…`
-    : ids.some(id => AIPL.has(id)) ? 'Suggested by Claude from the sources shown. Check opening times before you go.'
+  $('#aiNote').textContent = busy.length ? (SAMPLE ? `Claude is finding places in ${busy.join(' and ')} from the Michelin Guide, Lonely Planet and travel writers…` : `Finding popular places in ${busy.join(' and ')}…`)
+    : ids.some(id => PLBY[id] === 'claude') ? 'Suggested by Claude from the sources shown. Check opening times before you go.'
+    : ids.some(id => PLBY[id] === 'api') ? 'Popular places from Foursquare and OpenStreetMap contributors. Check opening times before you go.'
     : ids.some(id => ai[id] === 'failed') ? 'Claude couldn’t find picks just now, so some of these are general ideas. Add your own list any time.' : '';
   if (stopFilter !== 'all' && !ids.includes(stopFilter)) stopFilter = 'all';
   $('#stopChips').hidden = ids.length < 2;
