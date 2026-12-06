@@ -67,6 +67,33 @@
       .sort((a, b) => b.count - a.count || String(a.id).localeCompare(String(b.id)));
   }
 
+  // Group trips: a place gets in when at least half the group voted for it.
+  const majority = (count, size) => size >= 2 && count > 0 && count * 2 >= size;
+  // Ids for the itinerary. Groups: the places at least half the group voted for; the rest become backups.
+  // Solo trips, or a group where nothing has half the votes yet: the most-voted places up to the quota. Never places with no votes.
+  function choosePicks(ranked, quota, size) {
+    const voted = ranked.filter(r => r.count > 0), must = voted.filter(r => majority(r.count, size)).map(r => r.id);
+    return must.length ? must : voted.slice(0, quota).map(r => r.id);
+  }
+  // Add places that aren't in the plan yet (and weren't removed) to the emptiest day. Returns new days and what was added.
+  function addMissing(days, items, removed) {
+    const out = (days || []).map(d => d.slice()), have = new Set(out.flat().map(x => x.id)), gone = new Set(removed || []), added = [];
+    if (!out.length) return { days: out, added };
+    items.forEach(o => { if (!o || have.has(o.id) || gone.has(o.id)) return;
+      let best = 0; out.forEach((d, i) => { if (d.length < out[best].length) best = i; }); out[best].push(o); have.add(o.id); added.push(o); });
+    return { days: out, added };
+  }
+  // Backups: places some of a group voted for, but not half, that aren't in the plan. Most votes first.
+  const backups = (ranked, size, inPlan) => size < 2 ? [] : ranked.filter(r => r.count > 0 && !majority(r.count, size) && !(inPlan || []).includes(r.id))
+    .sort((a, b) => b.count - a.count).map(r => r.id);
+  // The day whose stops are closest on average to a place (0 when no day has stops).
+  function nearestDay(days, o) {
+    let best = 0, bd = Infinity;
+    (days || []).forEach((d, i) => { if (!d.length) return; const k = d.reduce((a, x) => a + km(x, o), 0) / d.length; if (k < bd) { bd = k; best = i; } });
+    return best;
+  }
+  const cleanRemoved = a => [...new Set((Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && /^[A-Za-z0-9_.:-]{1,60}$/.test(x)))].slice(0, 200);
+
   // Order picks as a nearest-neighbour route, then cut the route into balanced days.
   // caps: optional share of a full day per day (0 to 1), so arrival and departure days get fewer places.
   function buildItinerary(picks, nDays, caps) {
@@ -636,6 +663,6 @@
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

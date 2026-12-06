@@ -189,3 +189,19 @@ test('a member marks picks done and the owner is told; the owner tells everyone 
   await db.notify(t.id, [memberId], 'built'); await db.signOut(); await db.signIn('b@example.com', ACCT.password);
   assert.equal((await db.notices())[0].kind, 'built');
 });
+
+test('a member asks to remove a stop; only the owner can clear everyone’s requests', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp(ACCT); const ownerId = db.user.id;
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: null, guests: [], saved: false });
+  await db.invite(t.id, [memberId]); await db.askRemove(t.id, 'rome-2'); await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); await db.join(t.id);
+  await db.askRemove(t.id, 'rome-1'); await db.askRemove(t.id, 'rome-1'); await db.notify(t.id, [ownerId], 'remove');
+  await db.clearRemoval(t.id, 'rome-2');
+  assert.deepEqual((await db.removals(t.id)).map(r => r.item_id).sort(), ['rome-1', 'rome-2'], 'no duplicates, and a member can’t clear the owner’s');
+  await db.signOut(); await db.signIn(ACCT.email, ACCT.password);
+  assert.equal((await db.notices())[0].kind, 'remove');
+  await db.clearRemoval(t.id, 'rome-1');
+  assert.deepEqual((await db.removals(t.id)).map(r => r.item_id), ['rome-2']);
+});
