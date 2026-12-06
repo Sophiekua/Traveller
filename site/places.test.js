@@ -90,3 +90,10 @@ test('cleanPicks accepts workshops and the prompt asks for them', () => {
 test('Claude picks can include shopping', () => {
   assert.match(picksPrompt({ name: 'Rome', country: 'Italy' }), /shopping/);
 });
+
+test('picksPrompt mentions the budget when there is one', () => {
+  const c = { name: 'Rome', country: 'Italy' };
+  assert.match(picksPrompt(c, 1), /tight budget/);
+  assert.match(picksPrompt(c, 4), /generous budget/);
+  assert.doesNotMatch(picksPrompt(c), /budget/);
+});

@@ -36,6 +36,12 @@
     async deleteTrips(ids) { return ids.length ? ok(await sb.from('trips').delete().in('id', ids)) : null; },
     async invite(tripId, userIds) { return userIds.length ? ok(await sb.from('trip_members').upsert(userIds.map(user_id => ({ trip_id: tripId, user_id })), { ignoreDuplicates: true })) : null; },
     async uninvite(tripId, userId) { return ok(await sb.from('trip_members').delete().eq('trip_id', tripId).eq('user_id', userId)); },
+    async markPicked(tripId, on) { return ok(await sb.from('trip_members').update({ picked_at: on ? new Date().toISOString() : null }).eq('trip_id', tripId).eq('user_id', this.user.id)); },
+    async memberOptions(tripId) { return ok(await sb.from('member_options').select('id,added_by,name,kind,lat,lon,blurb,url,cost,area').eq('trip_id', tripId).order('created_at')); },
+    async addMemberOptions(tripId, rows) { return rows.length ? ok(await sb.from('member_options').upsert(rows.map(r => ({ ...r, trip_id: tripId, added_by: this.user.id })), { onConflict: 'trip_id,id', ignoreDuplicates: true })) : null; },
+    async notify(tripId, userIds, kind) { const to = userIds.filter(u => u && u !== this.user.id); return to.length ? ok(await sb.from('notices').insert(to.map(user_id => ({ user_id, trip_id: tripId, kind, actor: this.user.id })))) : null; },
+    async notices() { return ok(await sb.from('notices').select('id,actor,trip_id,kind,created_at').is('read_at', null).order('created_at', { ascending: false }).limit(20)); },
+    async readNotices(ids) { return ids.length ? ok(await sb.from('notices').update({ read_at: new Date().toISOString() }).in('id', ids)) : null; },
     async join(tripId) { return ok(await sb.from('trip_members').update({ status: 'joined' }).eq('trip_id', tripId).eq('user_id', this.user.id)); },
     async attendance(tripId) { return ok(await sb.from('attendance').select('item_id,user_id,going').eq('trip_id', tripId)); },
     async setGoing(tripId, itemId, going) {
