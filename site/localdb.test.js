@@ -264,3 +264,21 @@ test('members can move stops but not add or remove them, and share where they ar
   assert.equal(all.find(s => s.user_id === ownerId).text, 'Hotel Roma');
   await db.clearStay(t.id, 'rome'); assert.equal((await db.stays(t.id)).length, 1);
 });
+
+test('people check in a finished day; future days are refused; friends can read check-ins', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp(ACCT);
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2020-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: [[{ id: 'a' }], [], []], guests: [], saved: false });
+  const f = await db.insertTrip({ city_id: 'rome', start_date: '2999-01-01', nights: 2, people: 1, prefs: {}, mode: 'walk', max_km: 5, options: [], days: [[]], guests: [], saved: false });
+  await db.saveCheckin(t.id, 0, { went: ['a'], extra: [{ name: 'Gelato', kind: 'food' }] });
+  await db.saveCheckin(t.id, 0, { went: [], extra: [] });
+  await assert.rejects(db.saveCheckin(f.id, 0, { went: [], extra: [] }), /hasn’t happened/);
+  await assert.rejects(db.saveCheckin(t.id, 99, { went: [], extra: [] }), /not valid/);
+  let mine = await db.checkins([db.user.id]); assert.equal(mine.length, 1); assert.deepEqual(mine[0].went, []);
+  await db.invite(t.id, [memberId]); await db.signOut();
+  await db.signIn('b@example.com', ACCT.password);
+  await assert.rejects(db.saveCheckin(t.id, 1, { went: [], extra: [] }), /Only people/, 'must join first');
+  await db.join(t.id); await db.saveCheckin(t.id, 1, { went: [], extra: [{ name: 'Museum', kind: 'sight' }] });
+  assert.equal((await db.checkins([memberId])).length, 1);
+});

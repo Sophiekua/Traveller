@@ -49,6 +49,8 @@
       const has = typeof v.lat === 'number' && typeof v.lon === 'number';
       return ok(await sb.from('trip_stays').upsert({ trip_id: tripId, user_id: this.user.id, stop_id: stopId, text, lat: has ? v.lat : null, lon: has ? v.lon : null, label: v.label ? String(v.label).slice(0, 120) : null, updated_at: new Date().toISOString() }).select().single()); },
     async clearStay(tripId, stopId) { return ok(await sb.from('trip_stays').delete().eq('trip_id', tripId).eq('user_id', this.user.id).eq('stop_id', stopId)); },
+    async checkins(userIds) { return userIds.length ? ok(await sb.from('trip_checkins').select('trip_id,user_id,day,went,extra').in('user_id', userIds)) || [] : []; },
+    async saveCheckin(tripId, day, c) { return ok(await sb.from('trip_checkins').upsert({ trip_id: tripId, user_id: this.user.id, day, went: c.went, extra: c.extra }).select().single()); },
     async setDays(tripId, days, sig) { return ok(await sb.rpc('member_set_days', { t: tripId, d: days, sig })); },
     async leave(tripId) { const u = this.user.id;
       for (const tb of ['votes', 'attendance', 'removal_requests']) ok(await sb.from(tb).delete().eq('trip_id', tripId).eq(tb === 'removal_requests' ? 'requested_by' : 'user_id', u));

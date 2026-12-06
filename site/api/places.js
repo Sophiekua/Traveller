@@ -14,6 +14,13 @@ function fromFoursquare(json, kind) {
   }).filter(Boolean);
 }
 
+// An OpenStreetMap entry price ('charge' tag) as plain text, e.g. "22 EUR" or "€16.50"; 'Free' when it says so.
+function cleanCharge(c) {
+  if (typeof c !== 'string') return undefined; const t = c.trim();
+  if (/^free$/i.test(t)) return 'Free';
+  const m = /([£€$¥₹₩฿]\s?\d[\d,]{0,6}(?:\.\d{1,2})?|\d[\d,]{0,6}(?:\.\d{1,2})?\s?[A-Z]{3})/.exec(t);
+  return m ? m[1] : undefined;
+}
 const OSM = { n: 'node', w: 'way', r: 'relation', node: 'node', way: 'way', relation: 'relation' };
 const LABEL = [['entertainment.museum', 'Museum', 'sight'], ['heritage', 'Heritage site', 'sight'], ['entertainment.zoo', 'Zoo', 'activity'], ['entertainment.aquarium', 'Aquarium', 'activity'], ['leisure.park', 'Park', 'nature'], ['natural', 'Nature spot', 'nature'], ['beach', 'Beach', 'nature'],
   ['tourism.sights', 'Landmark', 'sight'], ['tourism.attraction', 'Attraction', 'sight'], ['entertainment', 'Things to do', 'activity']];
@@ -28,7 +35,8 @@ function fromGeoapify(json) {
     const raw = (p.datasource && p.datasource.raw) || {}, type = OSM[raw.osm_type], id = Number(raw.osm_id);
     const url = type && Number.isInteger(id) && id > 0 ? `https://www.openstreetmap.org/${type}/${id}` : undefined;
     const score = (raw.wikipedia ? 2 : 0) + (raw.wikidata ? 1 : 0) + BONUS.reduce((a, [c, n]) => a + (cats.some(x => x === c || x.startsWith(c + '.')) ? n : 0), 0);
-    return { score, item: { name, kind: hit[2], lat, lon, note: hit[1] + ', on OpenStreetMap', ...(url ? { source: 'OpenStreetMap', url } : {}) } };
+    const cost = raw.fee === 'no' ? 'Free' : cleanCharge(raw.charge);
+    return { score, item: { name, kind: hit[2], lat, lon, note: hit[1] + ', on OpenStreetMap', ...(url ? { source: 'OpenStreetMap', url } : {}), ...(cost ? { cost } : {}) } };
   }).filter(Boolean).sort((a, b) => b.score - a.score).map(x => x.item);
 }
 
@@ -42,6 +50,7 @@ function mix(a, b) {
 // Searches for the group's interests (from TL.tasteKeys). Only these keys reach Foursquare.
 const INTERESTS = { adventure: 'outdoor adventure', nightlife: 'cocktail bar', romantic: 'rooftop', family: 'aquarium', museums: 'museum', markets: 'market',
   shopping: 'boutique', spa: 'spa', photo: 'scenic lookout', beaches: 'beach', music: 'live music', hikes: 'hiking trail', vegan: 'vegan restaurant', vegetarian: 'vegetarian restaurant', halal: 'halal restaurant' };
+const EXTRA_KINDS = [['shopping', ['boutique', 'market']], ['beauty', ['spa', 'massage']], ['workshop', ['cooking class', 'craft workshop']]];
 const cleanInterests = s => typeof s !== 'string' ? [] : [...new Set(s.split(','))].filter(k => Object.prototype.hasOwnProperty.call(INTERESTS, k)).sort().slice(0, 4);
 const cleanQuery = q => { const s = String(q || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase(); return /^[\p{L}\p{N} '&.,-]{2,60}$/u.test(s) ? s : null; };
 const kindOf = cat => /\bspa\b|salon|massage|beauty|nail|barber|hammam|sauna|wellness|day spa|bathhouse|onsen/i.test(cat) ? 'beauty'
@@ -72,20 +81,21 @@ async function handler(req, res) {
   const wants = cleanInterests(req.query.i), level = /^[1-4]$/.test(String(req.query.p)) ? Number(req.query.p) : 0;
   const price = level && level <= 2 ? '&max_price=' + level : '';
   const [food, sights, shops, ...liked] = await Promise.all([
-    fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=restaurant&sort=POPULARITY&limit=8${price}&fields=fsq_place_id,name,latitude,longitude,categories`,
-      fh).then(j => fromFoursquare(j, 'food'), e => (console.error('Foursquare:', e.message), [])) : [],
+    fk ? (async () => { const get = pr => getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=restaurant&sort=POPULARITY&limit=8${pr}&fields=fsq_place_id,name,latitude,longitude,categories`, fh).then(j => fromFoursquare(j, 'food'));
+      try { const got = await get(price); return price && got.length < 3 ? await get('') : got; } catch (e) { console.error('Foursquare:', e.message); return []; } })() : [],
     gk ? getJSON(`${GEO}?categories=tourism.sights,tourism.attraction,entertainment.museum,entertainment.zoo,entertainment.aquarium,heritage,leisure.park&filter=circle:${lon},${lat},8000&bias=proximity:${lon},${lat}&limit=200&lang=en&apiKey=${encodeURIComponent(gk)}`)
       .then(fromGeoapify, e => (console.error('Geoapify:', e.message), [])) : [],
-    fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=shopping&sort=POPULARITY&limit=6&fields=fsq_place_id,name,latitude,longitude,categories`,
-      fh).then(j => fromFoursquare(j, null).filter(p => p.kind === 'shopping').slice(0, 3), e => (console.error('Foursquare shops:', e.message), [])) : [],
+    // Shops, spas and workshops are thin in popular lists, so every trip gets a few of each.
+    fk ? Promise.all(EXTRA_KINDS.map(([kind, queries]) => Promise.all(queries.map(q => getJSON(`${FSQ}?ll=${lat},${lon}&radius=10000&query=${encodeURIComponent(q)}&sort=RELEVANCE&limit=6&fields=fsq_place_id,name,latitude,longitude,categories`, fh)
+      .then(j => fromFoursquare(j, null).filter(p => p.kind === kind), e => (console.error('Foursquare ' + q + ':', e.message), [])))).then(lists => mix(lists[0], lists[1] || []).slice(0, 3)))).then(l => l.flat()) : [],
     ...wants.map(k => fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=10000&query=${encodeURIComponent(INTERESTS[k])}&sort=RELEVANCE&limit=4${/restaurant/.test(INTERESTS[k]) ? price : ''}&fields=fsq_place_id,name,latitude,longitude,categories`,
       fh).then(j => fromFoursquare(j, null), e => (console.error('Foursquare ' + k + ':', e.message), [])) : []),
   ]);
   // Interest picks first so the group's tastes survive the cap; the app ranks them all again for the group.
-  const seen = new Set(), picks = [...liked.flat(), ...mix(sights, food), ...shops].filter(p => { const k = p.name.toLowerCase(); return seen.has(k) ? false : seen.add(k); }).slice(0, 28);
+  const base = mix(sights, food), seen = new Set(), picks = [...liked.flat(), ...base.slice(0, 8), ...shops, ...base.slice(8)].filter(p => { const k = p.name.toLowerCase(); return seen.has(k) ? false : seen.add(k); }).slice(0, 28);
   res.setHeader('Cache-Control', picks.length ? 'public, s-maxage=2592000, stale-while-revalidate=86400' : 'no-store');
   return res.status(picks.length ? 200 : 502).json({ picks, credit: 'Places from Foursquare and OpenStreetMap contributors' });
 }
 
 module.exports = handler;
-Object.assign(module.exports, { CITIES, fromFoursquare, fromGeoapify, mix, cleanQuery, cleanInterests, kindOf });
+Object.assign(module.exports, { CITIES, fromFoursquare, fromGeoapify, mix, cleanQuery, cleanInterests, cleanCharge, kindOf });
