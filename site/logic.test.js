@@ -450,3 +450,18 @@ test('keyTags shows a few tags, the ones you share first', () => {
   assert.deepEqual(L.keyTags(['Nature'], []), { shown: ['Nature'], more: 0 });
   assert.deepEqual(L.keyTags(undefined, []), { shown: [], more: 0 });
 });
+
+test('project fits points into a small box, keeping north up and shapes true', () => {
+  const pts = L.project([{ lat: 22.30, lon: 114.17 }, { lat: 22.32, lon: 114.17 }, { lat: 22.31, lon: 114.19 }], 200, 120, 10);
+  assert.equal(pts.length, 3);
+  assert.ok(pts[1].y < pts[0].y, 'north is up');
+  assert.ok(pts[2].x > pts[0].x, 'east is right');
+  pts.forEach(p => assert.ok(p.x >= 10 && p.x <= 190 && p.y >= 10 && p.y <= 110));
+  assert.deepEqual(L.project([{ lat: 1, lon: 1 }], 100, 100, 10), [{ x: 50, y: 50 }]);
+});
+
+test('shortName drops a repeated name in brackets', () => {
+  assert.equal(L.shortName('Cordis, Hong Kong (香港康得思酒店)'), 'Cordis, Hong Kong');
+  assert.equal(L.shortName('Louvre Museum (Musée du Louvre)'), 'Louvre Museum');
+  assert.equal(L.shortName('(Only brackets)'), '(Only brackets)');
+});
