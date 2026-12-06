@@ -182,7 +182,7 @@
     return [...by].map(([name, cs]) => {
       const lat = cs.reduce((a, c) => a + c.lat, 0) / cs.length, lon = cs.reduce((a, c) => a + c.lon, 0) / cs.length;
       const span = Math.max(...cs.map(c => km({ lat, lon }, c)));
-      return { name, lat, lon, cities: cs.map(c => c.id), zoom: cs.length < 2 ? 6 : Math.max(1.8, Math.min(8, 2200 / (span + 150))) };
+      return { name, lat, lon, cities: cs.map(c => c.id), zoom: cs.length < 2 ? 2.6 : Math.max(1.6, Math.min(2.6, 2200 / (span + 150))) };
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
 

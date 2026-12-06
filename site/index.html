@@ -95,6 +95,7 @@ section.blk{margin-bottom:32px}
 .fig{position:relative;aspect-ratio:1;max-height:620px;width:100%;margin:0 auto;border-radius:14px;background:var(--tint);touch-action:none;cursor:grab}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%;color:var(--sea)}
 .fig{color:var(--mint)}
+.fig .gback{position:absolute;top:12px;left:12px;background:#fff;backdrop-filter:none}
 .fig .tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:14px;color:var(--soft);background:var(--card);padding:4px 12px;border-radius:999px;white-space:nowrap}
 label,.lbl{display:block;font-weight:800;margin-bottom:6px}
 .hint{color:var(--soft);font-size:14px;font-weight:400}
@@ -386,9 +387,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <!-- STEP 1: PLACE -->
 <section class="view" id="new-place" aria-labelledby="h-place">
   <div class="wrap"><ol class="steps" data-step="1"></ol>
-    <div class="head"><div><h1 id="h-place" tabindex="-1">Where are you going?</h1><p>Spin the globe and tap a pin, or search for a city.</p></div></div>
+    <div class="head"><div><h1 id="h-place" tabindex="-1">Where are you going?</h1><p>Tap a country to zoom in, then pick a city. Or search for one.</p></div></div>
     <div class="globe-wrap">
-      <div class="fig" id="fig"><canvas id="globe" role="img" aria-label="Interactive globe. Drag to spin, or use arrow keys when focused. Use the search or city buttons to choose a place." tabindex="0"></canvas><span class="tip" aria-hidden="true">Drag to spin · tap a pin</span></div>
+      <div class="fig" id="fig"><canvas id="globe" role="img" aria-label="Interactive globe. Tap a country to zoom in, then a city. Drag to spin, or use arrow keys when focused; Escape zooms back out. The search and city buttons do the same." tabindex="0"></canvas><span class="tip" id="gTip" aria-hidden="true">Drag to spin · tap a country</span><button type="button" class="chip gback" id="gBack" hidden>← All countries</button></div>
       <div class="panel">
         <p class="lbl" id="kLbl">Type of trip</p>
         <div class="chips" id="tripKind" role="radiogroup" aria-labelledby="kLbl"></div>
@@ -727,6 +728,8 @@ const cv = $('#globe'), ctx = cv.getContext('2d');
 const LANDPTS = (() => { const b = atob(window.LAND), W = 180, pts = [];
   for (let k=0;k<W*90;k++) if (b.charCodeAt(k>>3) & (1<<(k&7))) pts.push([89-2*Math.floor(k/W), -179+2*(k%W)]);
   return pts; })();
+const COUNTRIES = TL.countries(CITIES);
+let zoom = 1, country = null;
 let rot = {lon:-20, lat:-15}, spin = true, raf = 0, drag = null, hover = null, sel = null, tween = null;
 const R2 = Math.PI/180;
 function proj(lat, lon, W, H, r) {
@@ -738,53 +741,63 @@ function draw() {
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W*dpr) { cv.width = W*dpr; cv.height = H*dpr; }
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-  const r = Math.min(W,H)*.42, sea = getComputedStyle(cv).color, land = getComputedStyle(cv.parentNode).color;
+  const r = Math.min(W,H)*.42*zoom, sea = getComputedStyle(cv).color, land = getComputedStyle(cv.parentNode).color;
   const g = ctx.createRadialGradient(W/2-r*.35,H/2-r*.4,r*.1,W/2,H/2,r);
   g.addColorStop(0,'#ffffff'); g.addColorStop(.35,sea); g.addColorStop(1,sea);
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(W/2,H/2,r,0,7); ctx.fill();
   ctx.fillStyle = land;
-  for (const [la,lo] of LANDPTS) { const q = proj(la,lo,W,H,r); if (q.z > 0) { const s = r*.017*(.45+.55*q.z); ctx.globalAlpha = .45+.55*q.z; ctx.fillRect(q.x-s/2,q.y-s/2,s,s); } }
+  for (const [la,lo] of LANDPTS) { const q = proj(la,lo,W,H,r); if (q.z > 0 && q.x > -r*.04 && q.x < W+r*.04 && q.y > -r*.04 && q.y < H+r*.04) { const s = r/zoom*.017*Math.min(zoom,1.6)*(.45+.55*q.z); ctx.globalAlpha = .45+.55*q.z; if (zoom > 1.2) { ctx.beginPath(); ctx.arc(q.x,q.y,s/2,0,7); ctx.fill(); } else ctx.fillRect(q.x-s/2,q.y-s/2,s,s); } }
   ctx.globalAlpha = 1;
-  const font = '600 14px Plus Jakarta Sans, sans-serif';
-  CITIES.forEach(c => { const q = proj(c.lat,c.lon,W,H,r); c._q = q; if (q.z < .05) return;
-    const big = c === hover || c === sel, b = big ? 9 : 6;
+  const font = '600 14px Plus Jakarta Sans, sans-serif', boxes = [];
+  pins().forEach(c => { const q = proj(c.lat,c.lon,W,H,r); c._q = q; if (q.z < .05) return;
+    const big = c === hover || c === sel, b = big ? 9 : 6, label = c.cities ? `${c.name} · ${c.cities.length} ${c.cities.length > 1 ? 'cities' : 'city'}` : c.name;
     ctx.fillStyle = '#e8772e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(q.x,q.y-b,b,0,7); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(q.x-3,q.y-b+5); ctx.lineTo(q.x,q.y+2); ctx.lineTo(q.x+3,q.y-b+5); ctx.fill();
-    if (big) { ctx.font = font; const w = ctx.measureText(c.name).width + 16; ctx.fillStyle = '#1e2b2f'; ctx.beginPath(); ctx.roundRect(q.x-w/2,q.y-b*2-34,w,26,13); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(c.name,q.x,q.y-b*2-16); }
+    ctx.font = font; const w = ctx.measureText(label).width + 16, bx = [q.x-w/2, q.y-b*2-34, w, 26];
+    if (big || (country && zoom > 1.5 && !boxes.some(o => bx[0] < o[0]+o[2] && o[0] < bx[0]+bx[2] && bx[1] < o[1]+o[3] && o[1] < bx[1]+bx[3]))) { boxes.push(bx); ctx.fillStyle = '#1e2b2f'; ctx.beginPath(); ctx.roundRect(q.x-w/2,q.y-b*2-34,w,26,13); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(label,q.x,q.y-b*2-16); }
   });
 }
 function loop() {
   if (tween) { const k = Math.min(1,(performance.now()-tween.t0)/900), e = k<.5?2*k*k:1-(-2*k+2)**2/2;
-    rot.lon = tween.a.lon + (tween.b.lon-tween.a.lon)*e; rot.lat = tween.a.lat + (tween.b.lat-tween.a.lat)*e; if (k===1) { tween = null; tween_done && tween_done(); } }
+    rot.lon = tween.a.lon + (tween.b.lon-tween.a.lon)*e; rot.lat = tween.a.lat + (tween.b.lat-tween.a.lat)*e; zoom = tween.a.zoom + (tween.b.zoom-tween.a.zoom)*e; if (k===1) { tween = null; tween_done && tween_done(); } }
   else if (spin && !drag && !calm.matches) rot.lon += .08;
   draw(); raf = requestAnimationFrame(loop);
 }
 let tween_done = null;
-function flyTo(c, done) { spin = false; let dl = ((-c.lon - rot.lon) % 360 + 540) % 360 - 180;
-  tween = {t0:performance.now(), a:{...rot}, b:{lon:rot.lon+dl, lat:-c.lat}}; tween_done = done; if (calm.matches) { tween.t0 = -1e9; } }
-function startGlobe() { cancelAnimationFrame(raf); sel = null; spin = true; renderKinds(); renderCityList(''); loop(); }
+function flyTo(c, done, z = zoom) { spin = false; let dl = ((-c.lon - rot.lon) % 360 + 540) % 360 - 180;
+  tween = {t0:performance.now(), a:{...rot, zoom}, b:{lon:rot.lon+dl, lat:-c.lat, zoom:z}}; tween_done = done; if (calm.matches) { tween.t0 = -1e9; } }
+// Country first: one pin per country; picking one zooms in and shows its cities.
+const pins = () => country ? CITIES.filter(c => c.country === country.name) : COUNTRIES;
+const countryOf = c => COUNTRIES.find(k => k.name === c.country);
+function openCountry(k, done) { country = k; hover = null; sel = null; $('#gBack').hidden = false;
+  $('#gTip').textContent = `Tap a city in ${k.name}`; renderCityList($('#q').value); flyTo(k, done, k.zoom); }
+function allCountries() { country = null; hover = null; $('#gBack').hidden = true; $('#gTip').textContent = 'Drag to spin · tap a country';
+  tween = {t0:performance.now(), a:{...rot, zoom}, b:{...rot, zoom:1}}; tween_done = null; if (calm.matches) tween.t0 = -1e9; renderCityList($('#q').value); }
+$('#gBack').onclick = () => { allCountries(); cv.focus(); };
+function startGlobe() { cancelAnimationFrame(raf); sel = null; spin = true; country = null; zoom = 1; $('#gBack').hidden = true; $('#gTip').textContent = 'Drag to spin · tap a country'; renderKinds(); renderCityList(''); loop(); }
 function stopGlobe() { cancelAnimationFrame(raf); }
-const hit = (x,y) => CITIES.find(c => c._q && c._q.z > .05 && Math.hypot(c._q.x-x, c._q.y-6-y) < 16);
+const hit = (x,y) => pins().find(c => c._q && c._q.z > .05 && Math.hypot(c._q.x-x, c._q.y-6-y) < 16);
 cv.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, moved:0}; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => { const b = cv.getBoundingClientRect();
-  if (drag) { const dx = e.clientX-drag.x, dy = e.clientY-drag.y; drag.moved += Math.abs(dx)+Math.abs(dy); rot.lon += dx*.35; rot.lat = Math.max(-80,Math.min(80,rot.lat+dy*.35)); drag.x = e.clientX; drag.y = e.clientY; spin = false; }
+  if (drag) { const dx = e.clientX-drag.x, dy = e.clientY-drag.y; drag.moved += Math.abs(dx)+Math.abs(dy); rot.lon += dx*.35/zoom; rot.lat = Math.max(-80,Math.min(80,rot.lat+dy*.35/zoom)); drag.x = e.clientX; drag.y = e.clientY; spin = false; }
   else { hover = hit(e.clientX-b.left, e.clientY-b.top) || null; cv.style.cursor = hover ? 'pointer' : 'grab'; } });
 cv.addEventListener('pointerup', e => { const b = cv.getBoundingClientRect(), wasClick = drag && drag.moved < 6; drag = null;
-  if (wasClick) { const c = hit(e.clientX-b.left, e.clientY-b.top); if (c) pick(c); } });
-cv.addEventListener('keydown', e => { const m = {ArrowLeft:[8,0],ArrowRight:[-8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key]; if (!m) return; e.preventDefault(); spin = false; rot.lon += m[0]; rot.lat = Math.max(-80,Math.min(80,rot.lat+m[1])); });
-function pick(c) { sel = c; flyTo(c, () => {
+  if (wasClick) { const c = hit(e.clientX-b.left, e.clientY-b.top); if (c) c.cities ? openCountry(c) : pick(c); } });
+cv.addEventListener('keydown', e => { if (e.key === 'Escape' && country) { e.preventDefault(); allCountries(); return; } const m = {ArrowLeft:[8,0],ArrowRight:[-8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key]; if (!m) return; e.preventDefault(); spin = false; rot.lon += m[0]; rot.lat = Math.max(-80,Math.min(80,rot.lat+m[1])); });
+function pick(c) { if (!country || country.name !== c.country) { country = countryOf(c); $('#gBack').hidden = false; $('#gTip').textContent = `Tap a city in ${c.country}`; }
+  sel = c; flyTo(c, () => {
   $('#cTitle').textContent = `${c.name}, ${c.country}?`;
   $('#cText').textContent = tripKind === 'day' ? `We’ll plan a day trip to ${c.name}.` : tripKind === 'multi' ? `${c.name} will be your first stop. You can add more cities and countries next.` : `We’ll start a trip to ${c.name}. You can add more stops on the next step.`;
   $('#confirm').showModal(); $('#cYes').focus(); }); }
 $('#cYes').onclick = () => { $('#confirm').close(); trip = newTrip(sel); stopFilter = 'all'; loadPicks(trip, sel); loadCommunity(trip, sel); go('new-details'); };
-$('#cNo').onclick = () => { $('#confirm').close(); sel = null; spin = true; $('#q').focus(); };
+$('#cNo').onclick = () => { $('#confirm').close(); sel = null; spin = !country; $('#q').focus(); };
 function renderCityList(q) { q = q.trim().toLowerCase();
-  const list = q ? CITIES.filter(c => c.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q)).slice(0, 8) : [];
-  $('#qErr').textContent = !q ? `${CITIES.length} cities to explore. Type to search.` : list.length ? `${list.length} match${list.length>1?'es':''}` : 'No matches yet. Try a country, like Japan or Italy.';
+  const list = q ? CITIES.filter(c => c.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q)).slice(0, 8) : country ? CITIES.filter(c => c.country === country.name) : [];
+  $('#qErr').textContent = !q && country ? `${country.name}: ${list.length} ${list.length > 1 ? 'cities' : 'city'}. Pick one on the globe or below.` : !q ? `${COUNTRIES.length} countries and ${CITIES.length} cities. Tap a country pin or type to search.` : list.length ? `${list.length} match${list.length>1?'es':''}` : 'No matches yet. Try a country, like Japan or Italy.';
   $('#topList').innerHTML = TOP3.map((id,i) => { const c = C(id); return `<button class="chip" type="button" data-city="${c.id}">${i+1}. ${E(c.name)} <span class="hint">${E(c.country)}</span></button>`; }).join('');
   $('#cityList').innerHTML = list.map(c => `<button class="chip" type="button" data-city="${c.id}">${E(c.name)} <span class="hint">${E(c.country)}</span></button>`).join('');
-  if (q && list.length) { spin = false; flyTo(list[0]); hover = list[0]; }
+  if (q && list.length) { const k = countryOf(list[0]); if (country !== k) { country = k; $('#gBack').hidden = false; $('#gTip').textContent = `Tap a city in ${k.name}`; } spin = false; flyTo(list[0], null, k.zoom); hover = list[0]; }
 }
 $('#q').addEventListener('input', e => renderCityList(e.target.value));
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('#cityList button'); b && b.click(); } });

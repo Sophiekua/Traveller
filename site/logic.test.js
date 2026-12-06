@@ -265,6 +265,6 @@ test('countries groups cities with a centre and a zoom level', () => {
   const jp = cs[1];
   assert.deepEqual(jp.cities, ['tokyo', 'osaka']);
   assert.ok(Math.abs(jp.lat - 35.185) < .01 && Math.abs(jp.lon - 137.63) < .01);
-  assert.ok(jp.zoom >= 1.8 && jp.zoom <= 8);
-  assert.equal(cs[0].zoom, 6, 'one-city country gets a fixed close zoom');
+  assert.ok(jp.zoom >= 1.6 && jp.zoom <= 2.6);
+  assert.equal(cs[0].zoom, 2.6, 'one-city country gets a fixed close zoom');
 });
