@@ -25,23 +25,23 @@
   const PLACES = {};
 
   // Picks are asked from Claude once a city is chosen (Claude version only), then checked here before use.
-  const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop'];
+  const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping'];
   const SOURCE_HOSTS = ['guide.michelin.com', 'lonelyplanet.com', 'roughguides.com', 'timeout.com', 'cntraveler.com',
     'nationalgeographic.com', 'theguardian.com', 'eater.com', 'atlasobscura.com', 'worlds50best.com', 'theinfatuation.com', 'fodors.com', 'frommers.com', 'foursquare.com', 'openstreetmap.org'];
   const trusted = url => { try { const u = new URL(url); return u.protocol === 'https:' && SOURCE_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h)); } catch (x) { return false; } };
   const km = (a, b) => { const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
   const cut = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 
-  const picksPrompt = c => `Suggest 10 things to do in ${c.name}, ${c.country} for a holiday itinerary. Include at least 3 places to eat, ` +
-    `preferring Michelin Guide Bib Gourmand or recommended restaurants, plus sights, nature, activities and 1 or 2 hands-on workshops or classes (cooking, crafts, tastings) recommended by Lonely Planet, ` +
+  const picksPrompt = c => `Suggest 12 things to do in ${c.name}, ${c.country} for a holiday itinerary. Include at least 3 places to eat, ` +
+    `preferring Michelin Guide Bib Gourmand or recommended restaurants, plus sights, nature, activities and 1 or 2 hands-on workshops or classes (cooking, crafts, tastings) and 1 or 2 places to shop (local markets, design or craft shops, shopping streets) recommended by Lonely Planet, ` +
     `Rough Guides, Time Out, Condé Nast Traveler or well-known travel writers. Only include real places that are open and that you are confident about. ` +
-    `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity|workshop","lat":0,"lon":0,"note":"under 80 characters",` +
+    `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity|workshop|shopping","lat":0,"lon":0,"note":"under 80 characters",` +
     `"source":"publication name","url":"https link to that publication's page about the place or city"}]}`;
 
   function cleanPicks(raw, c) {
     const list = raw && Array.isArray(raw.picks) ? raw.picks : [], seen = new Set(), out = [];
     for (const p of list) {
-      if (!p || typeof p !== 'object' || out.length >= 12) continue;
+      if (!p || typeof p !== 'object' || out.length >= 15) continue;
       const name = cut(p.name, 60), lat = Number(p.lat), lon = Number(p.lon);
       if (!name || seen.has(name.toLowerCase()) || !KINDS.includes(p.kind) || !isFinite(lat) || !isFinite(lon) || km(c, { lat, lon }) > 80) continue;
       seen.add(name.toLowerCase());

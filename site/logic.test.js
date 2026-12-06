@@ -483,3 +483,64 @@ test('realLegs puts routed times onto the right legs and keeps estimates elsewhe
   const out = L.realLegs(est, { walk: { legs: [{ km: 1.3, mins: 17 }, { km: 2.4, mins: 31 }] } });
   assert.deepEqual(out, [{ km: 1.3, mins: 17, mode: 'walk', real: true }, { km: 2, mins: 10, mode: 'car', real: false }]);
 });
+
+test('parseFile keeps cost, location and note rows with the place above, not as new places', () => {
+  const doc = 'Food:\nRoscioli\nCost: £25 per person\nAddress: Via dei Giubbonari 21\nNote: book ahead\nTrapizzino - try the oxtail\n€8\nPantheon\nFree entry\nLocation - Piazza della Rotonda';
+  assert.deepEqual(L.parseFile('notes.txt', doc), [
+    { name: 'Roscioli', kind: 'food', cost: '£25 per person', where: 'Via dei Giubbonari 21', note: 'book ahead' },
+    { name: 'Trapizzino', note: 'try the oxtail', kind: 'food', cost: '€8' },
+    { name: 'Pantheon', kind: 'food', cost: 'Free', where: 'Piazza della Rotonda' },
+  ]);
+});
+
+test('parseFile reads cost and area columns, and folds rows with no name into the place above', () => {
+  const csv = 'Location,Name,Price,Notes,Type\nTrastevere,Da Enzo,£20,Queue early,Food\n,,,Cash only,\n,Pottery class,€45,,\nMonti,,,,';
+  assert.deepEqual(L.parseFile('t.csv', csv), [
+    { name: 'Da Enzo', where: 'Trastevere', cost: '£20', note: 'Queue early · Cash only', kind: 'food' },
+    { name: 'Pottery class', cost: '€45', kind: 'workshop', where: 'Monti' },
+  ]);
+});
+
+test('costOf finds a price, a range or free, and nothing else', () => {
+  assert.equal(L.costOf('Cost: £25 per person'), '£25 per person');
+  assert.equal(L.costOf('Tickets 15 EUR'), '15 EUR');
+  assert.equal(L.costOf('$10-20'), '$10-20');
+  assert.equal(L.costOf('Free entry'), 'Free');
+  assert.equal(L.costOf('Colosseum'), '');
+  assert.equal(L.costOf('Price range: $$'), '$$');
+});
+
+test('kindFromSchema maps schema.org page types to kinds', () => {
+  assert.equal(L.kindFromSchema('Restaurant'), 'food');
+  assert.equal(L.kindFromSchema(['LocalBusiness', 'CafeOrCoffeeShop']), 'food');
+  assert.equal(L.kindFromSchema('Museum'), 'sight');
+  assert.equal(L.kindFromSchema('TouristAttraction'), 'sight');
+  assert.equal(L.kindFromSchema('Park'), 'nature');
+  assert.equal(L.kindFromSchema('EducationEvent'), 'workshop');
+  assert.equal(L.kindFromSchema('Thing'), null);
+});
+
+test('cleanCard keeps only safe, short fields from Claude or a web page', () => {
+  assert.deepEqual(L.cleanCard({ name: ' Da Enzo ', kind: 'food', cost: '£20', where: 'Trastevere', url: 'https://daenzo.it', note: 'x'.repeat(200), extra: 1 }),
+    { name: 'Da Enzo', kind: 'food', cost: '£20', where: 'Trastevere', url: 'https://daenzo.it', note: 'x'.repeat(80) });
+  assert.deepEqual(L.cleanCard({ name: 'Bar', kind: 'evil', url: 'javascript:alert(1)', lat: 41.9, lon: 12.5 }), { name: 'Bar', kind: 'food', lat: 41.9, lon: 12.5 });
+  assert.equal(L.cleanCard({ name: '' }), null);
+  assert.equal(L.cleanCard(null), null);
+});
+
+test('parseFile gives a bare link to the place above it, but keeps a list of links as separate places', () => {
+  assert.deepEqual(L.parseFile('a.txt', 'Pottery class\nCost: €45\nhttps://www.example.org/pasta'), [{ name: 'Pottery class', kind: 'workshop', cost: '€45', url: 'https://www.example.org/pasta' }]);
+  assert.equal(L.parseFile('a.txt', 'https://www.roscioli.com\nhttps://www.colosseo.it').length, 2);
+  assert.deepEqual(L.parseFile('a.txt', 'Golden Gai\nhttps://www.google.com/maps/place/x/@35.694,139.704,17z')[0], { name: 'Golden Gai', kind: 'activity', url: 'https://www.google.com/maps/place/x/@35.694,139.704,17z', lat: 35.694, lon: 139.704 });
+});
+
+test('shopping is its own kind', () => {
+  assert.equal(L.guessKind('Shibuya 109 shopping mall'), 'shopping');
+  assert.equal(L.guessKind('Grand Bazaar'), 'shopping');
+  assert.equal(L.guessKind('Portobello Road vintage shops'), 'shopping');
+  assert.equal(L.guessKind('Borough Market'), 'food');
+  assert.equal(L.kindFromSchema('ShoppingCenter'), 'shopping');
+  assert.equal(L.kindFromSchema('ClothingStore'), 'shopping');
+  assert.deepEqual(L.parseFile('a.txt', 'Shopping:\nLe Bon Marché'), [{ name: 'Le Bon Marché', kind: 'shopping' }]);
+  assert.equal(L.cleanCard({ name: 'X', kind: 'shopping' }).kind, 'shopping');
+});

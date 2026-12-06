@@ -40,7 +40,8 @@ function mix(a, b) {
 }
 
 const cleanQuery = q => { const s = String(q || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase(); return /^[\p{L}\p{N} '&.,-]{2,60}$/u.test(s) ? s : null; };
-const kindOf = cat => /restaurant|caf|bar\b|food|bakery|\bpub\b|bistro|diner|eatery|market/i.test(cat) ? 'food'
+const kindOf = cat => /shopping|mall|boutique|clothing|\bstore\b|bookstore|flea market|department|souvenir|antique|gift shop|\bshop\b|vintage|outlet|bazaar|souk/i.test(cat) && !/food|grocery|supermarket|convenience|farmers/i.test(cat) ? 'shopping'
+  : /restaurant|caf|bar\b|food|bakery|\bpub\b|bistro|diner|eatery|market/i.test(cat) ? 'food'
   : /school|class|workshop|studio|course|lesson|craft/i.test(cat) ? 'workshop'
   : /museum|exhibit|public art|monument|landmark|church|temple|shrine|castle|palace|gallery|historic|memorial|cathedral|mosque/i.test(cat) ? 'sight'
   : /park|garden|beach|trail|lake|mountain|forest|nature|reserve/i.test(cat) ? 'nature' : 'activity';
@@ -63,13 +64,15 @@ async function handler(req, res) {
     res.setHeader('Cache-Control', found ? 'public, s-maxage=604800, stale-while-revalidate=86400' : 'no-store');
     return res.status(found ? 200 : 502).json({ picks: found || [], credit: 'Places from Foursquare' });
   }
-  const [food, sights] = await Promise.all([
+  const [food, sights, shops] = await Promise.all([
     fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=restaurant&sort=POPULARITY&limit=8&fields=fsq_place_id,name,latitude,longitude,categories`,
       fh).then(j => fromFoursquare(j, 'food'), e => (console.error('Foursquare:', e.message), [])) : [],
     gk ? getJSON(`${GEO}?categories=tourism.sights,tourism.attraction,entertainment.museum,entertainment.zoo,entertainment.aquarium,heritage,leisure.park&filter=circle:${lon},${lat},8000&bias=proximity:${lon},${lat}&limit=200&lang=en&apiKey=${encodeURIComponent(gk)}`)
       .then(fromGeoapify, e => (console.error('Geoapify:', e.message), [])) : [],
+    fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=shopping&sort=POPULARITY&limit=6&fields=fsq_place_id,name,latitude,longitude,categories`,
+      fh).then(j => fromFoursquare(j, null).filter(p => p.kind === 'shopping').slice(0, 3), e => (console.error('Foursquare shops:', e.message), [])) : [],
   ]);
-  const picks = mix(sights, food);
+  const picks = [...mix(sights, food), ...shops.filter(s => !mix(sights, food).some(p => p.name.toLowerCase() === s.name.toLowerCase()))];
   res.setHeader('Cache-Control', picks.length ? 'public, s-maxage=2592000, stale-while-revalidate=86400' : 'no-store');
   return res.status(picks.length ? 200 : 502).json({ picks, credit: 'Places from Foursquare and OpenStreetMap contributors' });
 }

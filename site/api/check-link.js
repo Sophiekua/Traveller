@@ -3,7 +3,7 @@
 // at most 3 redirects, 6 seconds, and only the first 150 KB of the page is read. With SAFE_BROWSING_KEY set,
 // Google Safe Browsing is asked too. Answers are cached at the edge for a day.
 const dns = require('dns'), https = require('https'), net = require('net');
-const { linkCheck } = require('../logic.js');
+const { linkCheck, kindFromSchema } = require('../logic.js');
 
 const V4_PRIVATE = [[0, 8], [10, 8], [100.64, 10], [127, 8], [169.254, 16], [172.16, 12], [192.0, 24], [192.168, 16], [198.18, 15], [224, 4], [240, 4]];
 const v4num = ip => ip.split('.').reduce((a, x) => a * 256 + Number(x), 0);
@@ -54,7 +54,35 @@ const clip = s => decode(String(s || '')).replace(/\s+/g, ' ').trim().slice(0, 1
 function pageInfo(html) {
   const meta = /<meta\b(?=[^>]*\bproperty=["']og:site_name["'])[^>]*\bcontent=["']([^"']*)["']/i.exec(html);
   const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  return { site: clip(meta && meta[1]), title: clip(title && title[1]) };
+  const out = { site: clip(meta && meta[1]), title: clip(title && title[1]) }, ld = placeData(html);
+  const og = /<meta\b(?=[^>]*\bproperty=["']og:title["'])[^>]*\bcontent=["']([^"']*)["']/i.exec(html);
+  const name = clip((ld && ld.name) || tidyTitle(og && og[1]) || tidyTitle(out.title) || out.site).slice(0, 80);
+  if (name) out.name = name;
+  if (ld) Object.assign(out, ld, { name });
+  return out;
+}
+// "Home | Natural History Museum" -> "Natural History Museum"; "Da Enzo | Rome" -> "Da Enzo".
+function tidyTitle(t) { const parts = clip(t).split(/\s+[|–—·-]\s+/).filter(x => x && !/^(home|home ?page|welcome|official (web)?site)$/i.test(x)); return parts[0] || ''; }
+// Structured data (schema.org JSON-LD) that many venue and event sites publish: name, type, price, address and map point.
+const text = v => typeof v === 'string' || typeof v === 'number' ? clip(String(v)) : '';
+function placeData(html) {
+  const nodes = [];
+  (html.match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) || []).slice(0, 10).forEach(tag => {
+    let j; try { j = JSON.parse(tag.replace(/^<script\b[^>]*>|<\/script>$/gi, '')); } catch (e) { return; }
+    const walk = (x, d) => { if (!x || typeof x !== 'object' || d > 4 || nodes.length > 50) return; if (Array.isArray(x)) return x.forEach(y => walk(y, d + 1));
+      nodes.push(x); if (x['@graph']) walk(x['@graph'], d + 1); };
+    walk(j, 0); });
+  const n = nodes.find(x => text(x.name) && kindFromSchema(x['@type'])) || nodes.find(x => text(x.name) && !/website|webpage|organization|breadcrumb|imageobject|person/i.test([].concat(x['@type'] || []).join(' ')));
+  if (!n) return null;
+  const o = { name: text(n.name).slice(0, 80) }, kind = kindFromSchema(n['@type']); if (kind) o.kind = kind;
+  const offer = [].concat(n.offers || [])[0] || {}, cost = text(n.priceRange) || (text(offer.price) ? `${text(offer.price)} ${text(offer.priceCurrency)}`.trim() : '');
+  if (cost) o.cost = cost.slice(0, 30);
+  const addr = a => typeof a === 'string' ? clip(a) : a && typeof a === 'object' ? [a.streetAddress, a.addressLocality].map(text).filter(Boolean).join(', ') : '';
+  const loc = n.location && typeof n.location === 'object' ? [].concat(n.location)[0] : null, where = addr(n.address) || (loc && (addr(loc.address) || text(loc.name)));
+  if (where) o.where = where.slice(0, 80);
+  const g = n.geo || (loc && loc.geo), lat = g && Number(g.latitude), lon = g && Number(g.longitude);
+  if (g && isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) { o.lat = lat; o.lon = lon; }
+  return o;
 }
 
 const words = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4);
@@ -83,14 +111,16 @@ async function check(url, name, deps = {}) {
   if (unsafe) return { ok: false, reason: 'That link is flagged as unsafe. Please use a different one.' };
   const fin = linkCheck(cur, name), info = pageInfo(page.body || ''), named = words(name).filter(w => !GENERIC.has(w));
   const pageWords = new Set(words(info.site + ' ' + info.title));
-  const official = !fin.listing && (fin.official || (named.length > 0 && named.filter(w => pageWords.has(w)).length >= Math.min(2, named.length)));
-  return { ok: true, url: cur, host: fin.host, official, listing: fin.listing, title: info.site || info.title, safe: unsafe === false ? true : null };
+  // With no name given, the page itself names the place, so it's the place's own site unless it's a listing or review site.
+  const official = !fin.listing && (!String(name || '').trim() || fin.official || (named.length > 0 && named.filter(w => pageWords.has(w)).length >= Math.min(2, named.length)));
+  const card = {}; ['name', 'kind', 'cost', 'where', 'lat', 'lon'].forEach(k => { if (info[k] !== undefined && info[k] !== '') card[k] = info[k]; });
+  return { ok: true, url: cur, host: fin.host, official, listing: fin.listing, title: info.site || info.title, safe: unsafe === false ? true : null, ...card };
 }
 
 async function handler(req, res) {
   if (req.method && req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'GET only' }); }
   const q = req.query || {}, u = String(q.u || ''), n = String(q.n || '').slice(0, 80);
-  if (!u || !n.trim()) { res.setHeader('Cache-Control', 'no-store'); return res.status(400).json({ error: 'Give a link (u) and a place name (n)' }); }
+  if (!u) { res.setHeader('Cache-Control', 'no-store'); return res.status(400).json({ error: 'Give a link (u), and the place name (n) if you know it' }); }
   const out = await check(u, n);
   res.setHeader('Cache-Control', out.ok ? 'public, s-maxage=86400' : 'public, s-maxage=300');
   return res.status(200).json(out);
