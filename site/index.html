@@ -163,7 +163,7 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .kicon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#fff;color:color-mix(in srgb,var(--kc) 70%,#1e2b2f);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .kicon .gi{width:22px;height:22px}
 .gi{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.gstay{display:grid;gap:8px;margin-bottom:12px}.gslist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.gslist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gslist .av{width:26px;height:26px;font-size:11px}.gsform .row{display:flex;gap:8px;flex-wrap:wrap}.gsform input{flex:1;min-width:180px}.gsmid{margin:0}.item .dist{margin:2px 0 0;font-size:12.5px;color:var(--soft)}.cilist{display:grid;gap:6px}.cilist label{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:12px}.cilist .x{margin-left:auto}.cirow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}#ciDlg form{display:grid;gap:14px}.cistar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.day h3 .ci{margin-left:auto;font-size:14px}.headr{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tsrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tsrow input,.tsrow select{width:100%}#tsDlg form{display:grid;gap:14px}.vibe.top{color:#fff;background:#8a5a00}.facts .why{color:#5c4400}.vibe{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#5c4400;background:#fbefc6;border-radius:99px;padding:3px 9px}.vibe .gi{width:13px;height:13px}
+.gstay{display:grid;gap:8px;margin-bottom:12px}.gslist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.gslist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gslist .av{width:26px;height:26px;font-size:11px}.gsform .row{display:flex;gap:8px;flex-wrap:wrap}.gsform input{flex:1;min-width:180px}.gsmid{margin:0}.item .dist{margin:2px 0 0;font-size:12.5px;color:var(--soft)}.cilist{display:grid;gap:6px}.cilist label{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:12px}.cilist .x{margin-left:auto}.cirow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}#ciDlg form{display:grid;gap:14px}.cistar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.day h3 .ci{margin-left:auto;font-size:14px}.grow h2,.grow h3{margin-top:0}#growForm{display:grid;gap:12px}.headr{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tsrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tsrow input,.tsrow select{width:100%}#tsDlg form{display:grid;gap:14px}.vibe.top{color:#fff;background:#8a5a00}.facts .why{color:#5c4400}.vibe{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#5c4400;background:#fbefc6;border-radius:99px;padding:3px 9px}.vibe .gi{width:13px;height:13px}
 .facts{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;color:var(--soft)}
 .facts li{display:flex;gap:7px;align-items:flex-start}.facts .gi{margin-top:2px;color:var(--soft)}
 .facts .fits .gi{color:#1f7a4d}.facts .pricey{color:#8a4b00}.facts .pricey .gi{color:#b25e00}
@@ -373,6 +373,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
       </div>
       <div class="panel"><h2>Your travel style</h2><div class="chips" aria-label="Saved preferences" id="homeStyle"></div>
         <p class="meta" style="margin-top:10px">These fill in new trips for you. <a class="link" href="#profile" style="min-height:0;padding:0">Edit in your profile</a></p></div>
+      <div class="panel grow"><h2>Help us grow our database!</h2><p class="meta">Know a great place? Add it once and every traveller can find it in their suggestions.</p><button class="btn sm go" type="button" data-grow>Add a place</button></div>
       <div class="panel"><h2>Saved itineraries</h2><div id="homeSaved"></div><a class="btn sm" href="#profile" data-goto-saved style="margin-top:8px">See all itineraries</a></div>
     </aside>
   </div>
@@ -531,6 +532,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
         <div class="tabs" role="tablist" aria-label="Where options come from"><button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="true">Recommended</button><button role="tab" id="t-up" aria-controls="p-up" aria-selected="false" tabindex="-1">Add your own list</button></div>
         <div role="tabpanel" id="p-rec" aria-labelledby="t-rec"><p class="meta" id="aiNote" role="status" aria-live="polite"></p><div id="gsAsk" aria-live="polite"></div><p class="hint" id="rankNote" hidden>Sorted so the best fit for everyone’s vibes, interests and budget comes first.</p><form id="actSearch" class="actsearch" role="search" style="margin-bottom:12px"><label for="actQ">Search activities</label><div class="row"><input id="actQ" type="search" autocomplete="off" maxlength="60" placeholder="e.g. pottery class, Louvre, ramen"><button class="btn sm" type="submit" style="margin:0">Search</button></div><div id="actRes" role="status" aria-live="polite"></div></form><div id="actAdd" class="addact" role="group" aria-labelledby="aaH" hidden><h3 id="aaH">Add an activity</h3><label for="aaName">Name</label><input id="aaName" type="text" maxlength="80" autocomplete="off"><label for="aaKind">Type</label><select id="aaKind"></select><label for="aaUrl">Official website or map link <span class="meta">(optional)</span></label><input id="aaUrl" type="url" inputmode="url" maxlength="500" placeholder="https://" aria-describedby="aaHint"><p class="hint" id="aaHint">We check the link is secure, opens a real web page, and looks like the place’s own site. Map links also give us the exact location.</p><label class="share"><input type="checkbox" id="aaShare" checked> <span>Share with other travellers</span></label><div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn go" type="button" id="aaAdd" style="margin:0">Check and add</button><button class="btn sm" type="button" id="aaCancel" style="margin:0">Cancel</button></div><p class="err" id="aaMsg" role="status" aria-live="polite"></p></div><div class="chips" id="stopChips" aria-label="Filter by stop" style="margin-bottom:10px" hidden></div><div class="chips" id="kinds" aria-label="Filter options" style="margin-bottom:14px"></div><div class="opts" id="optList"></div></div>
         <div role="tabpanel" id="p-up" aria-labelledby="t-up" hidden>
+<div class="panel grow" style="margin-bottom:14px"><h3>Help us grow our database!</h3><p class="meta">Know a great place? Add it once and every traveller can find it in their suggestions.</p><button class="btn sm go" type="button" data-grow>Add a place</button></div>
           <form id="lockBox" class="panel lockbox" aria-labelledby="lockH">
             <h3 id="lockH">Unlock your own lists</h3>
             <p>Uploading files and reading lists uses AI. To get your access key, donate £2 to Sophie, then enter the key here. You only need to do this once on each device.</p>
@@ -590,6 +592,16 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div><label for="edMode">Preferred transport</label><select id="edMode"></select></div>
   <div><label for="edKm">Most I’ll travel between places: <output id="edKmOut"></output></label><input id="edKm" type="range" min="1" max="30"></div>
   <div class="chips"><button class="btn go" type="submit">Save profile</button><button class="btn" type="button" id="edCancel">Cancel</button></div></form></dialog>
+<dialog id="growDlg" aria-labelledby="grTitle"><form id="growForm" novalidate><h2 id="grTitle">Help us grow our database!</h2>
+  <p class="meta" style="margin-top:0">Add a place you love. We check it once, then every traveller can find it in their suggestions.</p>
+  <div class="tsrow"><div><label for="grCity">City</label><select id="grCity" required></select></div><div><label for="grKind">Type <span class="meta">(optional)</span></label><select id="grKind"></select></div></div>
+  <div><label for="grName">Name of the place</label><input id="grName" type="text" maxlength="80" required autocomplete="off" aria-describedby="grMsg"></div>
+  <div><label for="grLink">Link <span class="meta">(optional)</span></label><input id="grLink" type="url" maxlength="300" placeholder="https://" autocomplete="off"></div>
+  <div><label for="grWhere">Location <span class="meta">(address, area or Google Maps link)</span></label><input id="grWhere" type="text" maxlength="200" autocomplete="off"></div>
+  <div><label for="grCost">Price <span class="meta">(optional)</span></label><input id="grCost" type="text" maxlength="30" placeholder="e.g. 22 EUR, £8, Free" autocomplete="off" aria-describedby="grCostHint"><p class="hint" id="grCostHint">Entry or a typical meal, in local money.</p></div>
+  <fieldset style="margin:0"><legend>Vibes <span class="meta">(pick any)</span></legend><div class="chips" id="grVibes"></div></fieldset>
+  <p class="err" id="grMsg" role="status" aria-live="polite"></p>
+  <div class="chips"><button class="btn go" type="submit" id="grSave">Add place</button><button class="btn" type="button" id="grClose">Close</button></div></form></dialog>
 <dialog id="ciDlg" aria-labelledby="ciTitle"><form id="ciForm" method="dialog" novalidate><h2 id="ciTitle"></h2>
   <div id="ciStep1"><fieldset style="margin:0"><legend>Where did you go?</legend><p class="hint" style="margin-top:0">Untick anything you skipped. Only places you went count towards your points.</p><div id="ciList" class="cilist"></div></fieldset>
     <fieldset style="margin:0"><legend>Went somewhere else?</legend><div id="ciExtra" class="cilist" aria-live="polite"></div>
@@ -723,6 +735,8 @@ async function aiPicks(c, sig) {
 }
 function loadPicks(t, c) {
   t.ai = t.ai || {}; t.aiSig = t.aiSig || {};
+  if (LIVE && DB.listedPlaces && !DBN.has(c.id)) { dbPlaces(c).then(rows => { DBN.set(c.id, rows.length); loadPicks(t, c); }); return; }
+  if (DBN.get(c.id) >= 20) return; // enough places travellers added: suggestions come from our database only
   const sig = apiSite() ? pickSig(t) : '';
   if (havePicks(c, sig) || !canFetchPicks() || t.ai[c.id] === 'loading' || (t.ai[c.id] && t.aiSig[c.id] === sig)) return;
   t.ai[c.id] = 'loading'; t.aiSig[c.id] = sig;
@@ -736,8 +750,15 @@ function loadPicks(t, c) {
   .finally(() => { if (trip === t && location.hash === '#options') renderOptions(); });
 }
 // Places other travellers shared for this city (2+ people), plus your own.
+const DBP = {}, DBN = new Map(), FED = new Set();
+const dbPlaces = c => DBP[c.id] = DBP[c.id] || (LIVE && DB.listedPlaces ? DB.listedPlaces(c.id).catch(() => []) : Promise.resolve([]));
+const dbId = (c, key) => `${c.id}-${3000 + [...key].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 900000, 7)}`;
 function loadCommunity(t, c) {
   if (!LIVE || !DB.communityPlaces) return;
+  dbPlaces(c).then(rows => { if (!rows.length) return; const have = new Set(t.options.map(o => TL.placeKey(o.name))), ids = new Set(t.options.map(o => o.id));
+    const add = rows.filter(r => !have.has(TL.placeKey(r.name))).map(r => ({id:dbId(c, r.name_key), name:r.name, kind:r.kind, lat:r.lat, lon:r.lon, blurb:r.note || 'Added by a traveller', src:'db', exact:true,
+      ...(r.url ? {source:['Website', r.url]} : {}), ...(r.cost ? {cost:r.cost} : {}), ...(r.area ? {where:r.area} : {}), ...(r.vibes && r.vibes.length ? {vibes:r.vibes} : {})})).filter(o => !ids.has(o.id));
+    if (!add.length) return; t.options = t.options.concat(add); if (t.dbId) queueSave(t); if (trip === t && location.hash === '#options') renderOptions(); });
   DB.communityPlaces(c.id).then(rows => { const have = new Set(t.options.map(o => TL.placeKey(o.name)));
     const add = TL.communityPicks(rows || []).filter(([n]) => !have.has(TL.placeKey(n))).map(([name,kind,lat,lon,blurb,source], i) => ({id:`${c.id}-${500+i}`, name, kind, lat, lon, blurb, src:'community', ...(source ? {source} : {})}));
     if (!add.length) return; t.options = t.options.concat(add); if (t.dbId) queueSave(t);
@@ -1116,6 +1137,7 @@ const dayCaps = t => TL.dayCaps(TL.planStops(t.stops).length, t.flights);
 const quota = () => Math.min(trip.options.length, Math.max(1, Math.round(dayCaps(trip).reduce((a, b) => a + b, 0) * 2)));
 function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPlaceInfo(s.id));
   if (!isMember(t)) t.stops.forEach(s => loadPicks(t, C(s.id))); // fetched again only when the group's tastes or budget change
+  if (!isMember(t)) t.stops.forEach(s => { const k = (t.dbId || t.id) + '|' + s.id; if (!FED.has(k)) { FED.add(k); loadCommunity(t, C(s.id)); } }); // places travellers added, once per visit
   $('#h-opt').textContent = t.stops.length > 1 ? `Things to do on your trip` : `Things to do in ${t.city.name}`;
   $('#optAv').innerHTML = av(ME.name,'#ffe4cc','You') + t.friends.map(f => { const u = user(f.h); return u ? av(u.n,u.c,u.n) : av(f.name,'#e3e8f2',f.name+' (no account)'); }).join('');
   $('#kinds').innerHTML = [['all','All'],...Object.entries(KINDS)].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${l}</button>`).join('');
@@ -1144,7 +1166,7 @@ function budgetPill(o) { const b = TL.cleanBudget(trip.budget), tier = TL.priceT
 function optCard(o, r, size) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
   r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; const match = r.tags.length > 0;
   const why = match ? `Suits ${r.tags.slice(0, 3).map(E).join(', ')}${size > 1 && r.fans ? ` · ${r.fans} of ${size} of you` : ''}` : '';
-  const from = o.src==='list' ? ['list','From your list'] : o.src==='community' ? ['people','From travellers'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
+  const from = o.src==='list' ? ['list','From your list'] : o.src==='community' ? ['people','From travellers'] : o.src==='db' ? ['people','From the Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
   const info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${r.top ? `<span class="vibe top">${ico('star')}Top pick${size > 1 ? ' for your group' : ''}</span>` : match ? `<span class="vibe">${ico('spark')}Your vibe</span>` : ''}</div>
    <h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>
@@ -1644,6 +1666,46 @@ $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); i
   setDays(TL.moveItem(trip.days, dragId, +d.dataset.day, idx)); toast(`Moved to day ${+d.dataset.day+1}`); });
 $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (isMember(trip)) memberMove(trip); else if (LIVE) queueSave(trip); toast('Undone'); };
 $('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(routeDays(trip, TL.buildStops(all, trip.stops))); toast('Re-planned by distance'); };
+// "Help us grow our database": a traveller adds a place once. Claude looks it up on the web when the key is set
+// (/api/enrich on the live site, Claude in the Claude version); otherwise we use what they typed and find it on the map.
+let grVibes = new Set();
+document.addEventListener('click', e => { if (!e.target.closest('[data-grow]')) return; if (!LIVE) { toast('Sign in to add places'); return; }
+  const def = trip ? (stopFilter !== 'all' ? stopFilter : trip.stops[0].id) : (CITIES.find(c => (ME && ME.loc || '').toLowerCase().includes(c.name.toLowerCase())) || CITIES[0]).id;
+  $('#grCity').innerHTML = [...CITIES].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}" ${c.id === def ? 'selected' : ''}>${E(c.name)}, ${E(c.country)}</option>`).join('');
+  $('#grKind').innerHTML = '<option value="">Not sure</option>' + Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  grVibes = new Set(); chipSet($('#grVibes'), [...VIBES, ...PREFS], grVibes); ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grMsg').textContent = '';
+  $('#growDlg').showModal(); $('#grName').focus(); });
+$('#grVibes').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; grVibes.has(v) ? grVibes.delete(v) : grVibes.add(v); b.setAttribute('aria-pressed', grVibes.has(v)); });
+$('#grClose').onclick = () => $('#growDlg').close();
+$('#growForm').addEventListener('input', () => { $('#grMsg').textContent = ''; });
+async function lookUp(c, name, url) {
+  if (apiSite()) { const token = DB.token ? await DB.token() : null;
+    const r = await fetch('/api/enrich', {method:'POST', headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer ' + token} : {})}, body:JSON.stringify({c:c.id, name, url})});
+    if (r.status === 429) throw new Error((await r.json()).error); return r.ok ? (await r.json()).place : null; }
+  if (SAMPLE) { const j = await SAMPLE.json(`Find "${name}" in ${c.name}, ${c.country}${url ? ` (link: ${url})` : ''}. Reply with JSON only: {"found":true,"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"area":"","cost":"adult entry or meal price like 22 EUR, Free, or empty","note":"under 100 characters","vibes":["up to 4 of: ${[...VIBES, ...PREFS].join(', ')}"]}. If you are not sure it exists there, reply {"found":false}.`);
+    if (!j || !j.found) return null; try { return TL.cleanPlace({...j, url}, c); } catch (x) { return null; } }
+  return null; }
+$('#growForm').addEventListener('submit', async e => { e.preventDefault(); const msg = $('#grMsg'), btn = $('#grSave'), c = C($('#grCity').value), name = $('#grName').value.trim(), key = TL.placeKey(name);
+  if (name.length < 2 || !key) { msg.textContent = 'Add the place’s name.'; $('#grName').focus(); return; }
+  const link = $('#grLink').value.trim(), where = $('#grWhere').value.trim();
+  if (link && !/^https:\/\//i.test(link)) { msg.textContent = 'Links need to start with https://'; $('#grLink').focus(); return; }
+  btn.disabled = true; msg.className = 'meta'; msg.textContent = 'Checking our database…';
+  try {
+    const have = await DB.findPlace(c.id, key.slice(0, 80));
+    if (have && have.listed) { msg.textContent = `${have.name} is already in our database. Thanks!`; return; }
+    msg.textContent = 'Looking it up…';
+    let found = null; try { found = await lookUp(c, name, link); } catch (x) { msg.className = 'err'; msg.textContent = x.message; return; }
+    const mine = {kind:$('#grKind').value || undefined, cost:$('#grCost').value.trim() || undefined, vibes:grVibes.size ? [...grVibes] : undefined, url:link || undefined, area:!TL.coordsFromUrl(where) ? where.slice(0, 60) || undefined : undefined};
+    let point = found ? {lat:found.lat, lon:found.lon} : null;
+    if (where) { const g = await geocode(c.id, where); if (g) point = {lat:g.lat, lon:g.lon}; }
+    if (!point && !found) { const g = await geocode(c.id, `${name}, ${c.name}`); if (g) point = {lat:g.lat, lon:g.lon}; }
+    const p = TL.cleanPlace({...(found || {}), name:(found && found.name) || name, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)), ...(point || {})}, c);
+    const r = await DB.contributePlace({...p, city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'});
+    delete DBP[c.id]; msg.textContent = r.added ? `Added ${p.name} to ${c.name}. Thanks for helping other travellers!` : `${p.name} was already there, so we filled in what was missing. Thanks!`;
+    toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grName').focus();
+    if (trip && trip.stops.some(s => s.id === c.id)) loadCommunity(trip, c);
+  } catch (x) { msg.className = 'err'; msg.textContent = /map|name|today|Sign in/.test(x.message || '') ? x.message : 'That didn’t save. Try again.'; }
+  finally { btn.disabled = false; } });
 // End-of-day check-in: from 6pm each day (and up to 14 days after), ask which stops you went to and where else you went, then ask for ratings and photos.
 const inTripMe = t => t.isOwner || t.myStatus === 'joined' || t.friends.some(f => f.h === keyOf(t.ownerId));
 const canCheckin = (t, di) => LIVE && t.dbId && t.days && inTripMe(t) && new Date() >= new Date(parseDate(t.start).getFullYear(), parseDate(t.start).getMonth(), parseDate(t.start).getDate() + di, 18);
@@ -1958,7 +2020,7 @@ let TRIPS = [];
 const ID2H = {};
 const keyOf = id => id === DB.user.id ? SELF : ID2H[id] || 'id:' + id;
 const idOf = h => h === SELF ? DB.user.id : /^id:/.test(h) ? h.slice(3) : (USERS.find(u => u.h === h) || {}).id;
-const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {})}));
+const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where,vibes}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {}),...(Array.isArray(vibes) && vibes.length ? {vibes:vibes.slice(0, 8)} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
     prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed), ...(t.sig ? {sig:t.sig} : {})}, options:packOpts(t.options), days:TL.packDays(t.days),

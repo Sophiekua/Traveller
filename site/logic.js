@@ -720,7 +720,7 @@
     Vegetarian: { food: true, re: /vegetarian|vegan|veggie|plant/i, key: 'vegetarian' },
     Halal: { food: true, re: /halal/i, key: 'halal' },
   };
-  const suits = (o, tag) => { const t = TASTES[tag]; if (!t) return false; const text = [o.name, o.blurb, o.note, o.where].filter(Boolean).join(' ');
+  const suits = (o, tag) => { const t = TASTES[tag]; if (!t) return false; if ((o.vibes || []).includes(tag)) return true; const text = [o.name, o.blurb, o.note, o.where].filter(Boolean).join(' ');
     if (t.food) return o.kind === 'food' && t.re.test(text); return (t.kinds || []).includes(o.kind) || t.re.test(text); };
   // The four searches most of the group shares. people: each member's vibes and interests; diet: the trip's diet needs.
   function tasteKeys(people, diet) {
@@ -797,6 +797,20 @@
     return { items, food: items.filter(x => x.kind === 'food').length, acts: items.filter(x => x.kind !== 'food').length, checked: (checkins || []).length };
   }
 
-  const api = { dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  // A place a traveller adds to the shared database. Throws a message for the form when it can't be used.
+  function cleanPlace(p, city) {
+    const t = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n), name = t(p && p.name, 80);
+    if (name.length < 2) throw new Error('Add the place’s name');
+    const lat = Number(p.lat), lon = Number(p.lon);
+    if (p.lat == null || p.lon == null || !isFinite(lat) || !isFinite(lon) || km(city, { lat, lon }) > 60) throw new Error('We couldn’t find it on the map. Add an address or a Google Maps link.');
+    const out = { name, kind: CHECK_KINDS.includes(p.kind) ? p.kind : 'activity', lat, lon };
+    const url = t(p.url, 300); if (/^https:\/\/[^\s<>"']+$/i.test(url)) out.url = url;
+    const cost = t(p.cost, 30); if (/^(Free|[£€$¥₹₩฿]?\s?\d[\d,.]{0,8}(\s?[A-Z]{3})?)$/i.test(cost)) out.cost = /^free$/i.test(cost) ? 'Free' : cost;
+    const note = t(p.note, 120); if (note && !/[<>]/.test(note)) out.note = note;
+    const area = t(p.area, 60); if (area && !/[<>]/.test(area)) out.area = area;
+    out.vibes = Array.isArray(p.vibes) ? [...new Set(p.vibes)].filter(v => Object.prototype.hasOwnProperty.call(TASTES, v)).slice(0, 8) : [];
+    return out;
+  }
+  const api = { cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

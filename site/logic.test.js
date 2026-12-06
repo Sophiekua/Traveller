@@ -877,3 +877,18 @@ test('confirmedStats counts only places people said they went to, plus where the
   assert.deepEqual(s.items.map(x => x.name), ['B', 'Gelato']);
   assert.equal(L.confirmedStats(days, []).checked, 0);
 });
+
+test('cleanPlace checks a shared place: name, type, map point near the city, https link, plain price, known vibes', () => {
+  const rome = { lat: 41.9, lon: 12.5 };
+  const p = L.cleanPlace({ name: '  Pizzarium  ', kind: 'food', lat: 41.907, lon: 12.447, url: 'https://pizzarium.example/menu', cost: '€6', note: ' Pizza by the slice ', area: 'Prati', vibes: ['Foodie', 'Hidden gems', 'Made up'] }, rome);
+  assert.deepEqual(p, { name: 'Pizzarium', kind: 'food', lat: 41.907, lon: 12.447, url: 'https://pizzarium.example/menu', cost: '€6', note: 'Pizza by the slice', area: 'Prati', vibes: ['Foodie', 'Hidden gems'] });
+  assert.throws(() => L.cleanPlace({ name: '', kind: 'food', lat: 41.9, lon: 12.5 }, rome), /name/);
+  assert.throws(() => L.cleanPlace({ name: 'Xy', kind: 'food', lat: 48.8, lon: 2.3 }, rome), /map/, 'too far from the city');
+  assert.throws(() => L.cleanPlace({ name: 'Xy', kind: 'food' }, rome), /map/);
+  const q = L.cleanPlace({ name: 'Xy', kind: 'bogus', lat: 41.9, lon: 12.5, url: 'javascript:alert(1)', cost: '<b>', vibes: 'Foodie' }, rome);
+  assert.equal(q.kind, 'activity'); assert.equal(q.url, undefined); assert.equal(q.cost, undefined); assert.deepEqual(q.vibes, []);
+});
+
+test('scorePlace uses the vibes travellers tagged a place with', () => {
+  assert.equal(L.scorePlace({ name: 'Quiet bar', kind: 'food', vibes: ['Romantic'] }, { trip: ['Romantic'] }).score, 2);
+});

@@ -282,3 +282,17 @@ test('people check in a finished day; future days are refused; friends can read 
   await db.join(t.id); await db.saveCheckin(t.id, 1, { went: [], extra: [{ name: 'Museum', kind: 'sight' }] });
   assert.equal((await db.checkins([memberId])).length, 1);
 });
+
+test('travellers add places to the shared database once; later adds only fill gaps', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp(ACCT);
+  const first = await db.contributePlace({ city_id: 'rome', name: 'Pizzarium', name_key: 'pizzarium', kind: 'food', lat: 41.907, lon: 12.447, cost: '€6', vibes: ['Foodie'], checked: 'claude' });
+  assert.equal(first.added, true);
+  const again = await db.contributePlace({ city_id: 'rome', name: 'Pizzarium', name_key: 'pizzarium', kind: 'sight', lat: 1, lon: 1, cost: '€9', note: 'Slices', vibes: ['Romantic'] });
+  assert.equal(again.added, false);
+  const [p] = await db.listedPlaces('rome');
+  assert.equal(p.kind, 'food'); assert.equal(p.cost, '€6', 'kept'); assert.equal(p.note, 'Slices', 'gap filled'); assert.deepEqual(p.vibes, ['Foodie']); assert.equal(p.checked, 'claude');
+  assert.equal((await db.findPlace('rome', 'pizzarium')).name, 'Pizzarium');
+  assert.equal(await db.findPlace('rome', 'nothing'), null);
+  assert.deepEqual(await db.listedPlaces('paris'), []);
+});

@@ -1,0 +1,8 @@
+{
+  "name": "traveller",
+  "private": true,
+  "description": "Server functions for Traveller. The site itself has no build step.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}

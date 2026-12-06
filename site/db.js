@@ -77,6 +77,10 @@
     async communityPlaces(cityId) { return ok(await sb.rpc('community_places', { c: cityId })); },
 
     // Places database: average ratings and public photos for everyone signed in (see place_info).
+    async findPlace(cityId, key) { return ok(await sb.from('places').select('id,name,kind,listed').eq('city_id', cityId).eq('name_key', key).maybeSingle()); },
+    async listedPlaces(cityId) { return ok(await sb.from('places').select('id,name,name_key,kind,lat,lon,url,cost,note,area,vibes,checked').eq('city_id', cityId).eq('listed', true).limit(200)) || []; },
+    async contributePlace(p) { return ok(await sb.rpc('contribute_place', { p })); },
+    async token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : null; },
     async ensurePlace(p) { const row = { city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: this.user.id };
       ok(await sb.from('places').upsert(row, { onConflict: 'city_id,name_key', ignoreDuplicates: true }));
       return ok(await sb.from('places').select('id').eq('city_id', p.city_id).eq('name_key', p.name_key).single()).id; },

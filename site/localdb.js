@@ -155,6 +155,13 @@
 
       // Photos stay in this tab's memory only; they are gone after a reload.
       // Places database (kept in this browser): ratings from every account here, and public photos as small data URLs.
+      async findPlace(cityId, key) { const x = (s.places || []).find(q => q.city_id === cityId && q.name_key === key); return x ? copy(x) : null; },
+      async listedPlaces(cityId) { return copy((s.places || []).filter(q => q.city_id === cityId && q.listed)); },
+      async contributePlace(p) { me(); s.places = s.places || []; let x = s.places.find(q => q.city_id === p.city_id && q.name_key === p.name_key);
+        const F = ['url', 'cost', 'note', 'area'];
+        if (x) { F.forEach(k => { if (!x[k] && p[k]) x[k] = p[k]; }); if (!(x.vibes || []).length && p.vibes) x.vibes = p.vibes; x.listed = true; save(); return { id: x.id, added: false }; }
+        x = { id: nextId('place'), city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: me().id, listed: true, vibes: p.vibes || [], checked: p.checked === 'claude' ? 'claude' : 'traveller' };
+        F.forEach(k => { if (p[k]) x[k] = p[k]; }); s.places.push(x); save(); return { id: x.id, added: true }; },
       async ensurePlace(p) { s.places = s.places || []; let x = s.places.find(q => q.city_id === p.city_id && q.name_key === p.name_key);
         if (!x) { x = { id: nextId('place'), city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: me().id }; s.places.push(x); save(); } return x.id; },
       async ratePlace(placeId, rating) { s.placeRatings = (s.placeRatings || []).filter(r => !(r.place_id === placeId && r.user_id === me().id)); s.placeRatings.push({ place_id: placeId, user_id: me().id, rating }); save(); },
