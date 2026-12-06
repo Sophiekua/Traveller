@@ -267,7 +267,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <section class="view" id="auth" aria-labelledby="h-auth">
   <div class="wrap" style="max-width:480px;padding-top:40px">
     <h1 id="h-auth" tabindex="-1">Plan trips together</h1>
-    <p class="meta" style="margin:8px 0 20px">Sign in or create an account to save trips, add friends and vote on plans.</p>
+    <p class="meta" style="margin:8px 0 20px" id="authSub">Sign in or create an account to save trips, add friends and vote on plans.</p>
     <div class="panel">
       <div class="tabs" role="tablist" aria-label="Account"><button role="tab" id="t-in" aria-controls="f-in" aria-selected="true">Sign in</button><button role="tab" id="t-up2" aria-controls="f-up" aria-selected="false" tabindex="-1">Create account</button></div>
       <form id="f-in" role="tabpanel" aria-labelledby="t-in" novalidate>
@@ -600,9 +600,9 @@ function renderHome() { $("#h-home").textContent = `Hi ${ME.name}, where to next
   if (LIVE) liveHomeCards(); else { const toTokyo = Math.round((addDays(today,98)-today)/864e5);
   $('#upcoming').innerHTML = postcard(C('tokyo'), `<span class="pill hot">Voting open</span> <span class="meta">4 going · 5 nights</span>`, `${toTokyo} days`, 'data-open="tokyo"') +
     postcard(C('reykjavik'), `<span class="pill">Solo</span> <span class="meta">Finish details · 4 nights</span>`, dayStr(addDays(today,70)), 'data-start="reykjavik"');
+  $('#recent').innerHTML = postcard(C('paris'), `<span class="meta">Sep 2026 · 12 places visited</span>`, '★ 4.8', 'data-past="paris-2609"') + postcard(C('bali'), `<span class="meta">Jun 2026 · with Mia and Raj</span>`, '★ 4.6', 'data-past="bali-2606"'); }
   $('#recs').innerHTML = [['bali','No. 1 destination of 2026'],['london','No. 2 destination of 2026'],['dubai','No. 3 destination of 2026']]
     .map(([id,why]) => postcard(C(id), `<span class="meta">${E(why)}</span>`, 'Plan it', `data-start="${id}"`)).join('');
-  $('#recent').innerHTML = postcard(C('paris'), `<span class="meta">Sep 2026 · 12 places visited</span>`, '★ 4.8', 'data-past="paris-2609"') + postcard(C('bali'), `<span class="meta">Jun 2026 · with Mia and Raj</span>`, '★ 4.6', 'data-past="bali-2606"'); }
   $('#homeStyle').innerHTML = [...ME.vibes, ...ME.prefs, ...ME.diet, `${MODES.find(m=>m[0]===ME.mode)[1]}, up to ${ME.maxKm} km`].map(x => `<span class="pill">${E(x)}</span>`).join('');
   renderHomeSaved();
   $('#waitEmpty').hidden = !LIVE || !!($('#waitTrips').children.length + FR.incoming.length);
@@ -924,7 +924,7 @@ function renderProfile() {
   $('#prTripNote').textContent = mine ? 'Add photos and ratings from any itinerary. Photos you choose to show appear here for friends.' : `Photos and ratings ${u.n} has shared.`;
   $('#prTrips').innerHTML = (pics.length ? `<div class="gal">${pics.map(p => `<figure><img src="${p.src}" alt="${E(p.place)}, ${E(p.city)}"><figcaption><b>${E(p.place)}</b><span class="meta">${E(p.city)}</span><span><span class="pill k k-${p.kind}">${KINDS[p.kind]}</span> ${p.rating ? stars(p.rating) : ''}</span></figcaption></figure>`).join('')}</div>` : `<p class="meta">${mine ? 'No photos on your profile yet.' : 'No photos shared yet.'}</p>`) +
     (rated.length ? `<details class="fold" style="margin-top:14px"><summary><h3>All ratings (${rated.length})</h3></summary><ul class="rlist">${rated.map(o => `<li><span><b>${E(o.x.name)}</b> <span class="meta">${E(o.city)}</span></span><span><span class="pill k k-${o.x.kind}">${KINDS[o.x.kind]}</span> ${stars(o.x.rating)}</span></li>`).join('')}</ul></details>` : '') +
-    (mine ? `<p style="margin-top:12px"><button class="link" type="button" data-past="${ITS[0].id}" style="padding:0;min-height:0">Rate your latest itinerary</button></p>` : '');
+    (mine && ITS.length ? `<p style="margin-top:12px"><button class="link" type="button" data-past="${ITS[0].id}" style="padding:0;min-height:0">Rate your latest itinerary</button></p>` : '');
 }
 function tipOn(e) { const g = e.target.closest && e.target.closest('.pin'), tip = $('#mtip'); if (!tip) return;
   if (!g) { tip.hidden = true; return; }
@@ -1043,7 +1043,10 @@ $('#profile').addEventListener('click', e => { if (!e.target.closest('#edOpen'))
   $('#edName').value = ME.name; $('#edLoc').value = ME.loc; $('#edErr').textContent = '';
   $('#locList').innerHTML = CITIES.map(c => `<option value="${E(c.name)}, ${E(c.country)}">`).join('');
   $('#edMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===ME.mode?'selected':''}>${l}</option>`).join('');
-  $('#edKm').value = ME.maxKm; edPaint(); $('#editDlg').showModal(); $('#edName').focus(); });
+  $('#edKm').value = ME.maxKm; edPaint(); $('#edTitle').textContent = 'Edit profile'; $('#editDlg').showModal(); $('#edName').focus(); });
+// first sign-in: ask for location and travel style straight away
+function setupIfNew() { if (!ME.isNew) return; ME.isNew = false; location.hash = 'profile'; show();
+  setTimeout(() => { const b = $('#edOpen'); if (!b) return; b.click(); $('#edTitle').textContent = 'Set up your profile'; }, 60); }
 $('#editDlg').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const set = draft[b.closest('[data-ed]').dataset.ed], v = b.dataset.v;
   set.has(v) ? set.delete(v) : set.add(v); b.setAttribute('aria-pressed', set.has(v)); });
 $('#edPhoto').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; draft.file = f;
@@ -1099,7 +1102,7 @@ async function signAll() {
 }
 async function loadAll() {
   const p = await DB.myProfile(), st = p.style || {};
-  Object.assign(ME, {id:p.id, handle:p.username, name:p.display_name, loc:p.location || '', avatarPath:p.avatar_path, photo:null,
+  Object.assign(ME, {isNew:!Object.keys(st).length, id:p.id, handle:p.username, name:p.display_name, loc:p.location || '', avatarPath:p.avatar_path, photo:null,
     vibes:new Set(st.vibes || ['Foodie','Culture']), prefs:new Set(st.prefs || []), diet:new Set(st.diet || []), mode:st.mode || 'transit', maxKm:st.maxKm || 6});
   const cons = await DB.connections();
   USERS.length = 0; FR.friends.length = FR.incoming.length = FR.sent.length = 0; Object.keys(ID2H).forEach(k => delete ID2H[k]);
@@ -1175,6 +1178,7 @@ async function liveFriend(a, h, n) {
     if (a === 'add') { await DB.request(u.id); $('#frRes').innerHTML = ''; $('#frQ').value = ''; toast(`Request sent to @${h}`); }
   } catch (x) { toast('That didn’t work. Try again.'); }
   await loadAll().catch(() => {});
+  if (a === 'add' && FR.friends.includes(h)) toast(`${n} accepted. You’re now friends`);
   $('#friends').classList.contains('on') ? renderFriendsPage() : renderHome();
 }
 /* auth */
@@ -1207,20 +1211,23 @@ document.addEventListener('click', async e => { if (!e.target.closest('#signOut'
 function loadScript(src, sri) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; if (sri) { s.integrity = sri; s.crossOrigin = 'anonymous'; } s.onload = res; s.onerror = rej; document.head.append(s); }); }
 const SUPA_JS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js', 'sha384-2DeuFKyqIlpZfFmj+jl/+IbM3DwDM4vGKsvK0fI32E0ZDt24W33hB6pka4RAdbz2'];
 async function startLive() {
-  try { await loadScript(...SUPA_JS); await loadScript('db.js'); } catch (x) { show(); return; }
+  const local = !!window.TRAVELLER_CONFIG.local;
+  try { if (local) await loadScript('localdb.js'); else { await loadScript(...SUPA_JS); await loadScript('db.js'); } } catch (x) { show(); return; }
   if (!window.DB) { show(); return; }
-  LIVE = true; $('#demoNote').textContent = '';
+  LIVE = true; $('#demoNote').textContent = local ? 'This version keeps your account and trips in this browser only. Use the full site to share plans with real friends.' : '';
+  if (local) $('#t-up2').click();
+  if (local) $('#authSub').textContent = 'Create an account to start planning. In this version everything stays in your browser, and sample people like @mia_travels can be added as friends.';
   // clear demo data
   [HIST, FRPH, LOCS, STY, INFO].forEach(o => Object.keys(o).forEach(k => delete o[k])); ITS = []; LIS = null; USERS.length = 0;
   FR.friends.length = FR.incoming.length = FR.sent.length = 0;
   let loaded = false;
   DB.onAuth(async ev => {
     if (ev === 'PASSWORD_RECOVERY') { $$('#auth form').forEach(f => f.hidden = true); $('#f-new').hidden = false; location.hash = 'auth'; return; }
-    if (ev === 'SIGNED_IN' && !loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } if (location.hash === '#auth' || !location.hash) location.hash = 'home'; show(); }
+    if (ev === 'SIGNED_IN' && !loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } if (location.hash === '#auth' || !location.hash) location.hash = 'home'; show(); setupIfNew(); }
     if (ev === 'SIGNED_OUT') { loaded = false; }
   });
   if (await DB.session()) { if (!loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } } }
-  show();
+  show(); setupIfNew();
 }
 
 paintMe();
