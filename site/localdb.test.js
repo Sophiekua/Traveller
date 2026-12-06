@@ -205,3 +205,19 @@ test('a member asks to remove a stop; only the owner can clear everyone’s requ
   await db.clearRemoval(t.id, 'rome-1');
   assert.deepEqual((await db.removals(t.id)).map(r => r.item_id), ['rome-2']);
 });
+
+test('places database: one place per city and name, averaged ratings, public photos, hidden after 3 reports', async () => {
+  const st = memStore(), db = makeLocalDB(st); const accts = ['a', 'b', 'c', 'd'];
+  const ids = [];
+  for (const u of accts) { await db.signUp({ ...ACCT, email: u + '@example.com', username: 'user.' + u }); ids.push(db.user.id); await db.signOut(); }
+  const P = { city_id: 'paris', name: 'Louvre', name_key: 'louvre', kind: 'sight', lat: 48.86, lon: 2.34 };
+  await db.signIn('a@example.com', ACCT.password); const id = await db.ensurePlace(P); await db.ratePlace(id, 5); await db.ratePlace(id, 4);
+  await db.addPlacePhoto(id, 'x/everyone/1.jpg', 'data:image/jpeg;base64,AAAA'); await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); assert.equal(await db.ensurePlace(P), id, 'same place, not a copy'); await db.ratePlace(id, 3);
+  let info = await db.placeInfo('paris'); assert.equal(info[0].rating, 3.5); assert.equal(info[0].ratings, 2); assert.equal(info[0].photos.length, 1);
+  const ph = info[0].photos[0].id; await db.reportPhoto(ph); await db.reportPhoto(ph); await db.signOut();
+  await db.signIn('c@example.com', ACCT.password); await db.reportPhoto(ph); await db.signOut();
+  await db.signIn('d@example.com', ACCT.password); assert.equal((await db.placeInfo('paris'))[0].photos.length, 1, 'two different people reported so far');
+  await db.reportPhoto(ph); assert.equal((await db.placeInfo('paris'))[0].photos.length, 0, 'hidden after 3 different people');
+  assert.deepEqual(await db.placeInfo('rome'), []);
+});

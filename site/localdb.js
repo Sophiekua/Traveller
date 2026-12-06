@@ -125,6 +125,16 @@
       },
 
       // Photos stay in this tab's memory only; they are gone after a reload.
+      // Places database (kept in this browser): ratings from every account here, and public photos as small data URLs.
+      async ensurePlace(p) { s.places = s.places || []; let x = s.places.find(q => q.city_id === p.city_id && q.name_key === p.name_key);
+        if (!x) { x = { id: nextId('place'), city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: me().id }; s.places.push(x); save(); } return x.id; },
+      async ratePlace(placeId, rating) { s.placeRatings = (s.placeRatings || []).filter(r => !(r.place_id === placeId && r.user_id === me().id)); s.placeRatings.push({ place_id: placeId, user_id: me().id, rating }); save(); },
+      async addPlacePhoto(placeId, path, src) { s.placePhotos = s.placePhotos || []; s.placePhotos.push({ id: nextId('pp'), place_id: placeId, user_id: me().id, path, src, hidden: false, reports: [] }); save(); },
+      async removePlacePhoto(path) { s.placePhotos = (s.placePhotos || []).filter(p => !(p.path === path && p.user_id === me().id)); save(); },
+      async placeInfo(cityId) { return (s.places || []).filter(p => p.city_id === cityId).map(p => { const r = (s.placeRatings || []).filter(x => x.place_id === p.id);
+        return { name_key: p.name_key, rating: r.length ? Math.round(r.reduce((a, x) => a + x.rating, 0) / r.length * 10) / 10 : null, ratings: r.length,
+          photos: (s.placePhotos || []).filter(x => x.place_id === p.id && !x.hidden).reverse().slice(0, 10).map(x => ({ id: x.id, src: x.src, mine: x.user_id === me().id })) }; }); },
+      async reportPhoto(photoId) { const p = (s.placePhotos || []).find(x => x.id === photoId); if (!p) return; p.reports = p.reports || []; if (!p.reports.includes(me().id)) p.reports.push(me().id); if (p.reports.length >= 3) p.hidden = true; save(); },
       photoPath(folder, ext) { return `${me().id}/${folder}/${nextId('ph')}.${ext}`; },
       async upload(path, file) { files[path] = objectURL(file); },
       async move(from, to) { if (files[from]) { files[to] = files[from]; delete files[from]; } },

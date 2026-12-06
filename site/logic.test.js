@@ -737,3 +737,35 @@ test('nearestDay picks the day whose stops are closest', () => {
   assert.equal(L.nearestDay(days, { lat: 41.89, lon: 12.49 }), 0);
   assert.equal(L.nearestDay([[], []], { lat: 1, lon: 1 }), 0);
 });
+
+test('photo levels: everyone, friends (profile) or only me', () => {
+  assert.equal(L.photoLevel({ pub: true, all: true }), 'all');
+  assert.equal(L.photoLevel({ pub: true }), 'pub');
+  assert.equal(L.photoLevel({}), 'priv');
+  assert.equal(L.photoFolder('all'), 'everyone'); assert.equal(L.photoFolder('pub'), 'public'); assert.equal(L.photoFolder('x'), 'private');
+  assert.equal(L.movePath('u1/public/a.jpg', 'all'), 'u1/everyone/a.jpg');
+  assert.equal(L.movePath('u1/everyone/a.jpg', 'priv'), 'u1/private/a.jpg');
+  assert.deepEqual(L.packDays([[{ id: 'a', name: 'X', photos: [{ path: 'u/everyone/x.jpg', pub: true, all: true, src: 'blob:1' }, { path: 'u/public/y.jpg', pub: true }] }]])[0][0].photos,
+    [{ path: 'u/everyone/x.jpg', pub: true, all: true }, { path: 'u/public/y.jpg', pub: true }]);
+});
+
+test('placeGroups puts several photos of one place into one card', () => {
+  const g = L.placeGroups([
+    { src: 'a', place: 'Louvre', city: 'Paris', kind: 'sight', rating: 5 },
+    { src: 'b', place: 'Uluwatu', city: 'Bali', kind: 'sight', rating: 0 },
+    { src: 'c', place: 'Louvre', city: 'Paris', kind: 'sight', rating: 5 }]);
+  assert.deepEqual(g, [{ place: 'Louvre', city: 'Paris', kind: 'sight', rating: 5, srcs: ['a', 'c'] }, { place: 'Uluwatu', city: 'Bali', kind: 'sight', rating: 0, srcs: ['b'] }]);
+});
+
+test('cleanPlaceInfo keeps safe averages and public photo paths only', () => {
+  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const m = L.cleanPlaceInfo([
+    { name_key: 'louvre', rating: 4.333, ratings: 3, photos: [{ id: 1, path: id + '/everyone/abc-1.jpg' }, { id: 2, path: id + '/private/x.jpg' }, { id: 3, path: '../etc' }] },
+    { name_key: 'bad key!', rating: 4, ratings: 1, photos: [] },
+    { name_key: 'eiffeltower', rating: 9, ratings: 2, photos: null }]);
+  assert.deepEqual(m.louvre, { rating: 4.3, n: 3, photos: [{ id: 1, path: id + '/everyone/abc-1.jpg' }] });
+  assert.equal(m['bad key!'], undefined);
+  assert.deepEqual(m.eiffeltower, { rating: 0, n: 0, photos: [] }, 'out-of-range rating dropped');
+  assert.deepEqual(L.cleanPlaceInfo(null), {});
+  assert.deepEqual(L.cleanPlaceInfo([{ name_key: 'x', rating: 5, ratings: 1, photos: [{ id: 'p1', src: 'data:image/jpeg;base64,AAAA', mine: true }, { id: 'p2', src: 'javascript:alert(1)' }] }]).x.photos, [{ id: 'p1', src: 'data:image/jpeg;base64,AAAA', mine: true }]);
+});
