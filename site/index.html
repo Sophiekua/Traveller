@@ -144,8 +144,8 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .vote{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 14px;border-radius:999px;border:1px solid var(--act);background:none;font-weight:800;cursor:pointer;color:var(--act)}
 .vote[aria-pressed=true]{background:var(--act);color:var(--on-act)}
 @keyframes pop{40%{transform:scale(1.18)}}
-.k-food{background:#ffe4cc;color:#7a3b0b}.k-sight{background:#e9e4fb;color:#3b2d87}.k-nature{background:#d4efe9;color:#0d4f47}.k-activity{background:#fbefc6;color:#5c4400}.k-workshop{background:#fde0e7;color:#8a1538}
-.k-food,.k-sight,.k-nature,.k-activity,.k-workshop{border:0}
+.k-food{background:#ffe4cc;color:#7a3b0b}.k-sight{background:#e9e4fb;color:#3b2d87}.k-nature{background:#d4efe9;color:#0d4f47}.k-activity{background:#fbefc6;color:#5c4400}.k-workshop{background:#fde0e7;color:#8a1538}.k-shopping{background:#dfe9fd;color:#1d3f8a}
+.k-food,.k-sight,.k-nature,.k-activity,.k-workshop,.k-shopping{border:0}
 .drop{border:2px dashed var(--line);border-radius:14px;padding:20px;text-align:center;background:var(--tint)}
 .drop.over{border-color:var(--act)}
 .picks ol{list-style:none;padding:0;margin:0}
@@ -550,18 +550,18 @@ const PL = {
  dubai:[['Burj Khalifa','sight',25.1972,55.2744,'The world’s tallest building'],['Al Fahidi Historical District','sight',25.2637,55.2972,'Old wind-tower houses and museums'],['Gold Souk','activity',25.2697,55.2968,'Glittering market in Deira'],['Abra ride across Dubai Creek','activity',25.265,55.298,'A one-dirham water taxi'],['Dubai Frame','sight',25.2356,55.3003,'Old and new Dubai from a giant frame'],['Museum of the Future','sight',25.2192,55.2819,'Futuristic exhibits in a landmark building'],['Jumeirah Public Beach','nature',25.21,55.24,'Swim with a skyline view'],['Ravi Restaurant','food',25.2346,55.277,'Pakistani curries, open late'],['Dubai Miracle Garden','nature',25.06,55.244,'Huge flower displays, winter season only']],
  bali:[['Tegallalang rice terraces','nature',-8.4335,115.279,'Iconic green terraces near Ubud'],['Uluwatu Temple','sight',-8.8291,115.0849,'Clifftop temple, sunset kecak dance'],['Sacred Monkey Forest Sanctuary','nature',-8.5188,115.2586,'Temples and monkeys in Ubud'],['Tanah Lot','sight',-8.6212,115.0868,'Sea temple on a rock'],['Ubud Art Market','activity',-8.5069,115.2625,'Crafts, sarongs and souvenirs'],['Mount Batur sunrise trek','activity',-8.242,115.375,'Pre-dawn hike up a volcano'],['Tirta Empul','sight',-8.4152,115.3155,'Holy spring water temple'],['Jimbaran Bay seafood dinner','food',-8.7743,115.1641,'Grilled fish on the beach'],['Campuhan Ridge Walk','nature',-8.5032,115.253,'Easy ridge walk in Ubud']],
  paris:[['Louvre','sight',48.8606,2.3376,'Huge art museum, book ahead'],['Eiffel Tower','sight',48.8584,2.2945,'Classic views, go at sunset'],['Montmartre','activity',48.8867,2.3431,'Hilltop village and artists'],['Musée d’Orsay','sight',48.86,2.3266,'Impressionists in an old station'],['Le Marais','activity',48.859,2.362,'Boutiques and falafel'],['Jardin du Luxembourg','nature',48.8462,2.3372,'Palace gardens and pond boats'],['Marché des Enfants Rouges','food',48.8629,2.3615,'Paris’s oldest covered market'],['Canal Saint-Martin','nature',48.871,2.365,'Iron bridges and picnics']]};
-const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Central food market','food','Local snacks and produce'],['City museum','sight','The story of the city'],['Riverside park','nature','Green space for a slow afternoon'],['Street food night market','food','Best after dark'],['Sunset viewpoint','nature','Golden hour over the rooftops'],['Cooking class','workshop','Learn a local dish'],['Main cathedral','sight','Landmark at the old square'],['Neighbourhood café crawl','food','Coffee in three districts']];
+const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Central food market','food','Local snacks and produce'],['City museum','sight','The story of the city'],['Riverside park','nature','Green space for a slow afternoon'],['Street food night market','food','Best after dark'],['Sunset viewpoint','nature','Golden hour over the rooftops'],['Cooking class','workshop','Learn a local dish'],['Local design shops','shopping','Makers, crafts and souvenirs'],['Main cathedral','sight','Landmark at the old square'],['Neighbourhood café crawl','food','Coffee in three districts']];
 Object.entries(window.PLACES || {}).forEach(([id, p]) => { PL[id] = p.items.map(([n,k,la,lo,b,s]) => [n,k,la,lo,b,p.src[s]]); });
 // Claude version: ask Claude for picks once per city, when the trip starts, and keep them in this browser.
 let SAMPLE = null; if (window.claude && claude.use) claude.use('sample').then(s => { SAMPLE = s; }, () => {});
-const AI_KEY = id => 'traveller-picks-' + id, PLBY = {};
-try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(16), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; } }); } catch (x) {}
+const AI_KEY = id => 'traveller-picks2-' + id, PLBY = {};
+try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks2-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(17), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; } }); } catch (x) {}
 // Picks come from Claude in the Claude version, and from Foursquare and OpenStreetMap (via /api/places) on the live site.
 const apiSite = () => LIVE && !window.TRAVELLER_CONFIG.local;
 const canFetchPicks = () => !!SAMPLE || apiSite();
 async function fetchPicks(c) {
   if (SAMPLE) return { by:'claude', raw: await SAMPLE.json(picksPrompt(c)) };
-  const r = await fetch('/api/places?c=' + encodeURIComponent(c.id));
+  const r = await fetch('/api/places?v=2&c=' + encodeURIComponent(c.id));
   if (!r.ok) throw new Error('Places service ' + r.status);
   return { by:'api', raw: await r.json() };
 }
@@ -602,8 +602,8 @@ const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin
 const USERS = [['mia_travels','Mia','#ffc2cc'],['raj.k','Raj','#ffe08a'],['lena.w','Lena','#b5f0d3'],['tomo_t','Tomo','#d9d3ff'],['ade.o','Ade','#c9ebff'],['priya','Priya','#ffd6a8']].map(([h,n,c])=>({h,n,c}));
 const VIBES = ['Relaxed','Adventure','Foodie','Culture','Nightlife','Nature','Romantic','Family'], PREFS = ['Museums','Markets','Hidden gems','Shopping','Photo spots','Beaches','Live music','Hikes'], DIET = ['Vegetarian','Vegan','Halal','Kosher','Gluten-free','Nut allergy','Dairy-free'];
 const MODES = [['walk','Walking'],['cycle','Cycling'],['transit','Public transport'],['car','Car or taxi']];
-const KINDS = {food:'Food',sight:'Sights',nature:'Outdoors',activity:'Activities',workshop:'Workshops'};
-const KCOL = {food:'#f2994a',sight:'#9d8df1',nature:'#2a9d8f',activity:'#e9c46a',workshop:'#e76f8a'};
+const KINDS = {food:'Food',sight:'Sights',nature:'Outdoors',activity:'Activities',workshop:'Workshops',shopping:'Shopping'};
+const KCOL = {food:'#f2994a',sight:'#9d8df1',nature:'#2a9d8f',activity:'#e9c46a',workshop:'#e76f8a',shopping:'#5b8def'};
 const SKIES = {tokyo:'#ffe4cc',reykjavik:'#dcebf5',paris:'#e9e4fb',bali:'#d4efe9',seoul:'#dcebf5',mexico:'#ffe4cc',hanoi:'#d4efe9',marrakech:'#fbefc6'};
 const today = new Date(); today.setHours(0,0,0,0);
 const dayStr = d => d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
@@ -918,7 +918,7 @@ function renderOptions() { steps(); const t = trip;
   $('#optList').innerHTML = list.length ? list.map(optCard).join('') : q ? `<p class="meta">None of your trip’s options match “${E(actQuery)}”. Press Search to look further, or add it yourself.</p>` : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
   renderPicks(); }
 function optCard(o) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o);
-  const match = (trip.vibes.has('Foodie') && o.kind === 'food') || (trip.vibes.has('Nature') && o.kind === 'nature') || (trip.vibes.has('Culture') && o.kind === 'sight');
+  const match = (trip.vibes.has('Foodie') && o.kind === 'food') || (trip.vibes.has('Nature') && o.kind === 'nature') || (trip.vibes.has('Culture') && o.kind === 'sight') || ((trip.prefs.has('Shopping') || trip.prefs.has('Markets')) && o.kind === 'shopping');
   return `<article class="opt ${mine?'voted':''}"><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span><h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>${o.cost || o.where ? `<p class="meta">${[o.cost && 'Cost: ' + o.cost, o.where].filter(Boolean).map(E).join(' · ')}</p>` : ''}${placeLinks(o)}
    <p>${o.src==='list'?'<span class="pill">From your list</span> location to confirm':o.src==='community'?'<span class="pill">From travellers</span> location to confirm':o.src==='added'?'<span class="pill">Added by you</span>'+(o.exact?'':' location to confirm'):`${km.toFixed(1)} km from centre`}${match?' · <b>matches your vibe</b>':''}</p>
    <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
@@ -948,7 +948,7 @@ async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({len
 async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilter !== 'all' ? C(stopFilter) : trip.city; let tidied = false;
   $('#upReview').innerHTML = ''; review = null;
   if (!apiSite() && SAMPLE && raw) { msg.textContent = 'Claude is reading your list…';
-    try { const j = await SAMPLE.json(`This is a traveller's own list of places for ${city.name}, ${city.country}. Turn it into one card per real place, activity, class or restaurant. Put prices, addresses, areas, opening times and notes on the card of the place they belong to: never make them separate cards. Skip headings, dates and sentences that are not places. Keep the traveller's links exactly. Take kind, cost and area from the list; only add a detail that isn't in the list if you are sure of it, otherwise leave it empty. Reply with JSON only: {"places":[{"name":"","kind":"food|sight|nature|activity|workshop","cost":"","where":"","url":"","note":""}]}\n\nThe list:\n${raw.slice(0, 6000)}`);
+    try { const j = await SAMPLE.json(`This is a traveller's own list of places for ${city.name}, ${city.country}. Turn it into one card per real place, activity, class, shop or restaurant. Put prices, addresses, areas, opening times and notes on the card of the place they belong to: never make them separate cards. Skip headings, dates and sentences that are not places. Keep the traveller's links exactly. Take kind, cost and area from the list; only add a detail that isn't in the list if you are sure of it, otherwise leave it empty. Reply with JSON only: {"places":[{"name":"","kind":"food|sight|nature|activity|workshop|shopping","cost":"","where":"","url":"","note":""}]}\n\nThe list:\n${raw.slice(0, 6000)}`);
       const cards = ((j && j.places) || (Array.isArray(j) ? j : [])).map(TL.cleanCard).filter(Boolean).slice(0, 50);
       if (cards.length) { entries = cards; tidied = true; } } catch (x) { /* keep our own reading of the list */ } }
   if (!entries.length) { msg.textContent = 'We couldn’t find any places in that. Put one place or link on each line, or use a spreadsheet with a Name column.'; return; }
@@ -1016,7 +1016,7 @@ $('#actSearch').addEventListener('submit', async e => { e.preventDefault(); clea
   res.innerHTML = `<p class="meta">Searching ${E(c.name)}…</p>`;
   try { const r = await fetch(`/api/places?c=${encodeURIComponent(c.id)}&q=${encodeURIComponent(q.toLowerCase())}`); const j = r.ok ? await r.json() : { picks: [] };
     const have = new Set(trip.options.map(o => TL.placeKey(o.name)));
-    found = (j.picks || []).filter(p => !have.has(TL.placeKey(p.name)) && ['food','sight','nature','activity','workshop'].includes(p.kind));
+    found = (j.picks || []).filter(p => !have.has(TL.placeKey(p.name)) && Object.keys(KINDS).includes(p.kind));
   } catch (x) { found = []; }
   if (q !== actQuery) return;
   res.innerHTML = (found.length ? `<p class="meta">${found.length} more in ${E(c.name)} from Foursquare:</p><ul class="found">${found.map((p, i) => `<li><span><b>${E(p.name)}</b> <span class="pill k k-${p.kind}">${KINDS[p.kind]}</span></span><button class="btn sm" type="button" data-found="${i}" style="margin:0">Add<span class="sr"> ${E(p.name)}</span> to options</button></li>`).join('')}</ul>`

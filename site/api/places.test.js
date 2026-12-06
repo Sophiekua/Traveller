@@ -93,3 +93,11 @@ test('handler searches Foursquare by name near the city when q is given', async 
   assert.deepEqual(r.body.picks.map(p => [p.name, p.kind]), [['Pottery Lab', 'workshop']]);
   assert.match(r.h['Cache-Control'], /s-maxage=604800/);
 });
+
+test('kindOf puts shops, malls and flea markets under shopping', () => {
+  assert.equal(P.kindOf('Shopping Mall'), 'shopping');
+  assert.equal(P.kindOf('Clothing Store'), 'shopping');
+  assert.equal(P.kindOf('Flea Market'), 'shopping');
+  assert.equal(P.kindOf('Farmers Market'), 'food');
+  assert.equal(P.kindOf('Bookstore'), 'shopping');
+});

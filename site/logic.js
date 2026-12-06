@@ -54,6 +54,7 @@
   function guessKind(name) {
     const n = name.toLowerCase();
     if (/\bclass|workshop|course|lesson|masterclass|tasting|pottery|making\b/.test(n)) return 'workshop';
+    if (/shopping|\bmall\b|boutique|bazaar|\bsouk|flea market|department store|outlet|vintage|\bshops?\b|arcade|antique|design store|concept store/.test(n)) return 'shopping';
     if (/ramen|sushi|caf|restaurant|market|bar|bakery|pastel|food|eat|bistro|izakaya|tapas/.test(n)) return 'food';
     if (/park|garden|beach|hike|trail|lake|mountain|forest|gyoen/.test(n)) return 'nature';
     if (/temple|shrine|museum|castle|tower|palace|cathedral|monastery|-ji\b|gallery|church|mus[eé]e|museo|museu/.test(n)) return 'sight';
@@ -237,7 +238,7 @@
     return rows.filter(r => r.some(c => c.trim()));
   }
 
-  const KIND_WORDS = [[/food|eat|restaurant|drink|cafe|café|bar/, 'food'], [/workshop|class|course|lesson/, 'workshop'], [/sight|see|museum|landmark|culture/, 'sight'],
+  const KIND_WORDS = [[/food|eat|restaurant|drink|cafe|café|bar/, 'food'], [/workshop|class|course|lesson/, 'workshop'], [/shop|boutique|souvenir|market stall/, 'shopping'], [/sight|see|museum|landmark|culture/, 'sight'],
     [/nature|outdoor|park|garden|beach|hike/, 'nature'], [/activit|things to do|\bdo\b|experience/, 'activity']];
   const kindWord = s => { const v = String(s || '').toLowerCase().trim(); if (!v) return null; const m = KIND_WORDS.find(([re]) => re.test(v)); return m ? m[1] : null; };
   const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -250,13 +251,14 @@
     if (/\bfree\b/i.test(t)) return 'Free';
     const sym = /(?:^|[\s:])([£$€]{1,4})(?=\s|$)/.exec(t); return sym ? sym[1] : '';
   }
-  const WORD_KINDS = ['food', 'sight', 'nature', 'activity', 'workshop'];
+  const WORD_KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping'];
   // schema.org page types (from a website's structured data) to our kinds.
   function kindFromSchema(type) {
     const t = [].concat(type || []).join(' ').toLowerCase();
     if (/educationevent|course|workshop|class/.test(t)) return 'workshop';
     if (/restaurant|food|cafe|coffee|barorpub|\bbar\b|bakery|winery|brewery|distillery|icecream/.test(t)) return 'food';
     if (/museum|landmark|historical|touristattraction|church|placeofworship|monument|gallery|zoo|aquarium|theater|castle/.test(t)) return 'sight';
+    if (/store|shoppingcenter|shop\b|outletmall|market\b/.test(t)) return 'shopping';
     if (/park|beach|garden|mountain|lake|natural|campground/.test(t)) return 'nature';
     if (/event|sportsactivity|amusementpark|entertainment|tour/.test(t)) return 'activity';
     return null;

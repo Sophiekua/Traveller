@@ -74,10 +74,10 @@ test('cleanPicks only links https sources on trusted sites', () => {
   assert.ok(SOURCE_HOSTS.includes('guide.michelin.com'));
 });
 
-test('cleanPicks trims long text and caps the list at 12', () => {
+test('cleanPicks trims long text and caps the list at 15', () => {
   const many = Array.from({ length: 20 }, (_, i) => good(i, { note: 'n'.repeat(200), name: i + 'N'.repeat(100) }));
   const out = cleanPicks({ picks: many }, LIS);
-  assert.equal(out.length, 12);
+  assert.equal(out.length, 15);
   assert.ok(out.every(i => i[4].length <= 80 && i[0].length <= 60));
 });
 
@@ -85,4 +85,8 @@ test('cleanPicks accepts workshops and the prompt asks for them', () => {
   const c = { name: 'Rome', country: 'Italy', lat: 41.9, lon: 12.5 };
   assert.deepEqual(P.cleanPicks({ picks: [{ name: 'Pasta class', kind: 'workshop', lat: 41.9, lon: 12.49, note: 'Make fresh pasta' }] }, c)[0].slice(0, 2), ['Pasta class', 'workshop']);
   assert.match(P.picksPrompt(c), /workshop/);
+});
+
+test('Claude picks can include shopping', () => {
+  assert.match(picksPrompt({ name: 'Rome', country: 'Italy' }), /shopping/);
 });

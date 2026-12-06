@@ -533,3 +533,14 @@ test('parseFile gives a bare link to the place above it, but keeps a list of lin
   assert.equal(L.parseFile('a.txt', 'https://www.roscioli.com\nhttps://www.colosseo.it').length, 2);
   assert.deepEqual(L.parseFile('a.txt', 'Golden Gai\nhttps://www.google.com/maps/place/x/@35.694,139.704,17z')[0], { name: 'Golden Gai', kind: 'activity', url: 'https://www.google.com/maps/place/x/@35.694,139.704,17z', lat: 35.694, lon: 139.704 });
 });
+
+test('shopping is its own kind', () => {
+  assert.equal(L.guessKind('Shibuya 109 shopping mall'), 'shopping');
+  assert.equal(L.guessKind('Grand Bazaar'), 'shopping');
+  assert.equal(L.guessKind('Portobello Road vintage shops'), 'shopping');
+  assert.equal(L.guessKind('Borough Market'), 'food');
+  assert.equal(L.kindFromSchema('ShoppingCenter'), 'shopping');
+  assert.equal(L.kindFromSchema('ClothingStore'), 'shopping');
+  assert.deepEqual(L.parseFile('a.txt', 'Shopping:\nLe Bon Marché'), [{ name: 'Le Bon Marché', kind: 'shopping' }]);
+  assert.equal(L.cleanCard({ name: 'X', kind: 'shopping' }).kind, 'shopping');
+});
