@@ -465,3 +465,21 @@ test('shortName drops a repeated name in brackets', () => {
   assert.equal(L.shortName('Louvre Museum (Musée du Louvre)'), 'Louvre Museum');
   assert.equal(L.shortName('(Only brackets)'), '(Only brackets)');
 });
+
+test('legCost takes city fares when we have them', () => {
+  assert.equal(L.legCost(2, 'car', [3, 2, 1.5, 1]), 7);
+  assert.equal(L.legCost(2, 'transit', [3, 2, 1.5, 1]), 1.5);
+});
+
+test('cleanFares accepts sensible local fares in GBP only', () => {
+  assert.deepEqual(L.cleanFares({ taxiStart: 3.2, taxiPerKm: 1.9, transit: 2.8, bike: 1.65 }), [3.2, 1.9, 2.8, 1.65]);
+  assert.equal(L.cleanFares({ taxiStart: 3, taxiPerKm: 99, transit: 2, bike: 1 }), null);
+  assert.equal(L.cleanFares({ taxiStart: '3' }), null);
+  assert.equal(L.cleanFares(null), null);
+});
+
+test('realLegs puts routed times onto the right legs and keeps estimates elsewhere', () => {
+  const est = [{ km: 1, mins: 20, mode: 'walk' }, { km: 2, mins: 10, mode: 'car' }];
+  const out = L.realLegs(est, { walk: { legs: [{ km: 1.3, mins: 17 }, { km: 2.4, mins: 31 }] } });
+  assert.deepEqual(out, [{ km: 1.3, mins: 17, mode: 'walk', real: true }, { km: 2, mins: 10, mode: 'car', real: false }]);
+});
