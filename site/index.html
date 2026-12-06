@@ -561,7 +561,7 @@ const apiSite = () => LIVE && !window.TRAVELLER_CONFIG.local;
 const canFetchPicks = () => !!SAMPLE || apiSite();
 async function fetchPicks(c) {
   if (SAMPLE) return { by:'claude', raw: await SAMPLE.json(picksPrompt(c)) };
-  const r = await fetch('/api/places?v=2&c=' + encodeURIComponent(c.id));
+  const r = await fetch('/api/places?v=3&c=' + encodeURIComponent(c.id));
   if (!r.ok) throw new Error('Places service ' + r.status);
   return { by:'api', raw: await r.json() };
 }
