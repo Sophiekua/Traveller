@@ -42,7 +42,7 @@
   function cleanPicks(raw, c) {
     const list = raw && Array.isArray(raw.picks) ? raw.picks : [], seen = new Set(), out = [];
     for (const p of list) {
-      if (!p || typeof p !== 'object' || out.length >= 15) continue;
+      if (!p || typeof p !== 'object' || out.length >= 28) continue;
       const name = cut(p.name, 60), lat = Number(p.lat), lon = Number(p.lon);
       if (!name || seen.has(name.toLowerCase()) || !KINDS.includes(p.kind) || !isFinite(lat) || !isFinite(lon) || km(c, { lat, lon }) > 80) continue;
       seen.add(name.toLowerCase());

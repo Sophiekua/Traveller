@@ -163,7 +163,7 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .kicon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#fff;color:color-mix(in srgb,var(--kc) 70%,#1e2b2f);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .kicon .gi{width:22px;height:22px}
 .gi{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.vibe{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#5c4400;background:#fbefc6;border-radius:99px;padding:3px 9px}.vibe .gi{width:13px;height:13px}
+.gstay{display:grid;gap:8px;margin-bottom:12px}.gslist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.gslist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gslist .av{width:26px;height:26px;font-size:11px}.gsform .row{display:flex;gap:8px;flex-wrap:wrap}.gsform input{flex:1;min-width:180px}.gsmid{margin:0}.item .dist{margin:2px 0 0;font-size:12.5px;color:var(--soft)}.headr{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tsrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tsrow input,.tsrow select{width:100%}#tsDlg form{display:grid;gap:14px}.vibe.top{color:#fff;background:#8a5a00}.facts .why{color:#5c4400}.vibe{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#5c4400;background:#fbefc6;border-radius:99px;padding:3px 9px}.vibe .gi{width:13px;height:13px}
 .facts{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;color:var(--soft)}
 .facts li{display:flex;gap:7px;align-items:flex-start}.facts .gi{margin-top:2px;color:var(--soft)}
 .facts .fits .gi{color:#1f7a4d}.facts .pricey{color:#8a4b00}.facts .pricey .gi{color:#b25e00}
@@ -525,11 +525,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <!-- STEP 3: OPTIONS AND VOTES -->
 <section class="view" id="options" aria-labelledby="h-opt">
   <div class="wrap"><ol class="steps" data-step="3"></ol>
-    <div class="head"><div><h1 id="h-opt" tabindex="-1"></h1><p>Vote for the places you want. Top picks go into the itinerary.</p></div><div class="avs" id="optAv"></div></div>
+    <div class="head"><div><h1 id="h-opt" tabindex="-1"></h1><p>Vote for the places you want. Top picks go into the itinerary.</p></div><div class="headr"><button class="btn sm" type="button" data-ts-open aria-haspopup="dialog">Trip settings</button><div class="avs" id="optAv"></div></div></div>
     <div class="grid" style="margin-top:0">
       <div>
         <div class="tabs" role="tablist" aria-label="Where options come from"><button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="true">Recommended</button><button role="tab" id="t-up" aria-controls="p-up" aria-selected="false" tabindex="-1">Add your own list</button></div>
-        <div role="tabpanel" id="p-rec" aria-labelledby="t-rec"><p class="meta" id="aiNote" role="status" aria-live="polite"></p><form id="actSearch" class="actsearch" role="search" style="margin-bottom:12px"><label for="actQ">Search activities</label><div class="row"><input id="actQ" type="search" autocomplete="off" maxlength="60" placeholder="e.g. pottery class, Louvre, ramen"><button class="btn sm" type="submit" style="margin:0">Search</button></div><div id="actRes" role="status" aria-live="polite"></div></form><div id="actAdd" class="addact" role="group" aria-labelledby="aaH" hidden><h3 id="aaH">Add an activity</h3><label for="aaName">Name</label><input id="aaName" type="text" maxlength="80" autocomplete="off"><label for="aaKind">Type</label><select id="aaKind"></select><label for="aaUrl">Official website or map link <span class="meta">(optional)</span></label><input id="aaUrl" type="url" inputmode="url" maxlength="500" placeholder="https://" aria-describedby="aaHint"><p class="hint" id="aaHint">We check the link is secure, opens a real web page, and looks like the place’s own site. Map links also give us the exact location.</p><label class="share"><input type="checkbox" id="aaShare" checked> <span>Share with other travellers</span></label><div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn go" type="button" id="aaAdd" style="margin:0">Check and add</button><button class="btn sm" type="button" id="aaCancel" style="margin:0">Cancel</button></div><p class="err" id="aaMsg" role="status" aria-live="polite"></p></div><div class="chips" id="stopChips" aria-label="Filter by stop" style="margin-bottom:10px" hidden></div><div class="chips" id="kinds" aria-label="Filter options" style="margin-bottom:14px"></div><div class="opts" id="optList"></div></div>
+        <div role="tabpanel" id="p-rec" aria-labelledby="t-rec"><p class="meta" id="aiNote" role="status" aria-live="polite"></p><div id="gsAsk" aria-live="polite"></div><p class="hint" id="rankNote" hidden>Sorted so the best fit for everyone’s vibes, interests and budget comes first.</p><form id="actSearch" class="actsearch" role="search" style="margin-bottom:12px"><label for="actQ">Search activities</label><div class="row"><input id="actQ" type="search" autocomplete="off" maxlength="60" placeholder="e.g. pottery class, Louvre, ramen"><button class="btn sm" type="submit" style="margin:0">Search</button></div><div id="actRes" role="status" aria-live="polite"></div></form><div id="actAdd" class="addact" role="group" aria-labelledby="aaH" hidden><h3 id="aaH">Add an activity</h3><label for="aaName">Name</label><input id="aaName" type="text" maxlength="80" autocomplete="off"><label for="aaKind">Type</label><select id="aaKind"></select><label for="aaUrl">Official website or map link <span class="meta">(optional)</span></label><input id="aaUrl" type="url" inputmode="url" maxlength="500" placeholder="https://" aria-describedby="aaHint"><p class="hint" id="aaHint">We check the link is secure, opens a real web page, and looks like the place’s own site. Map links also give us the exact location.</p><label class="share"><input type="checkbox" id="aaShare" checked> <span>Share with other travellers</span></label><div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn go" type="button" id="aaAdd" style="margin:0">Check and add</button><button class="btn sm" type="button" id="aaCancel" style="margin:0">Cancel</button></div><p class="err" id="aaMsg" role="status" aria-live="polite"></p></div><div class="chips" id="stopChips" aria-label="Filter by stop" style="margin-bottom:10px" hidden></div><div class="chips" id="kinds" aria-label="Filter options" style="margin-bottom:14px"></div><div class="opts" id="optList"></div></div>
         <div role="tabpanel" id="p-up" aria-labelledby="t-up" hidden>
           <form id="lockBox" class="panel lockbox" aria-labelledby="lockH">
             <h3 id="lockH">Unlock your own lists</h3>
@@ -567,7 +567,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <section class="view" id="itinerary" aria-labelledby="h-it">
   <div class="wrap"><ol class="steps" data-step="4"></ol>
     <div class="head"><div><h1 id="h-it" tabindex="-1"></h1><p>Drag stops between days, or use each stop’s menu. Hops over your limit are flagged.</p></div>
-      <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button><button class="btn" type="button" id="itPeople">Add people</button><button class="btn" type="button" id="itDel">Delete</button><button class="btn" type="button" id="itLeave">Leave group</button></div></div>
+      <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button><button class="btn" type="button" data-ts-open aria-haspopup="dialog">Trip settings</button><button class="btn" type="button" id="itPeople">Add people</button><button class="btn" type="button" id="itDel">Delete</button><button class="btn" type="button" id="itLeave">Leave group</button></div></div>
     <div class="banner" id="itSave" role="status"></div>
     <div id="stayBox" aria-live="polite"></div><div id="budBar" aria-live="polite"></div><div class="days" id="days"></div><section id="backups" class="panel backups" aria-labelledby="bkH" hidden></section>
     <p class="sample">Sample places and approximate locations. Travel times are estimates.</p>
@@ -590,6 +590,16 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div><label for="edMode">Preferred transport</label><select id="edMode"></select></div>
   <div><label for="edKm">Most I’ll travel between places: <output id="edKmOut"></output></label><input id="edKm" type="range" min="1" max="30"></div>
   <div class="chips"><button class="btn go" type="submit">Save profile</button><button class="btn" type="button" id="edCancel">Cancel</button></div></form></dialog>
+<dialog id="tsDlg" aria-labelledby="tsTitle"><form id="tsForm" method="dialog" novalidate><h2 id="tsTitle">Trip settings</h2><p class="meta" id="tsSub"></p>
+  <fieldset id="tsBody" style="margin:0;border:0;padding:0;display:grid;gap:14px"><legend class="sr">Settings</legend>
+  <fieldset style="margin:0"><legend>Holiday vibe</legend><div class="chips" data-ts="vibes"></div></fieldset>
+  <fieldset style="margin:0"><legend>Things you love</legend><div class="chips" data-ts="prefs"></div></fieldset>
+  <fieldset style="margin:0"><legend>Dietary needs</legend><div class="chips" data-ts="diet"></div></fieldset>
+  <fieldset style="margin:0"><legend>Budget <span class="meta">(optional)</span></legend><div class="tsrow"><div><label for="tsCur">Currency</label><select id="tsCur"></select></div><div><label for="tsBud">Amount</label><input id="tsBud" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 400"></div></div>
+    <div class="seg" role="radiogroup" aria-label="Who the budget covers"><label><input type="radio" name="tsPer" value="person"> Per person</label><label><input type="radio" name="tsPer" value="group"> For the whole group</label></div></fieldset>
+  <div><label for="tsMode">Getting around</label><select id="tsMode"></select></div>
+  <div><label for="tsKm">Most I’ll travel between places: <output id="tsKmOut"></output></label><input id="tsKm" type="range" min="1" max="30"></div></fieldset>
+  <div class="chips"><button class="btn go" type="submit" id="tsSave">Save settings</button><button class="btn" type="button" id="tsCancel">Cancel</button></div></form></dialog>
 <dialog id="stkDlg" aria-labelledby="sTitle"><div id="sBody"></div><button class="btn go" type="button" id="sClose" style="margin-top:16px">Close</button></dialog>
 <dialog id="phDlg" aria-labelledby="phTitle" style="text-align:center"><h2 id="phTitle">Who can see this?</h2><p class="meta" id="phText"></p><div class="prv" id="phPrev"></div>
   <div class="lvls" role="group" aria-label="Who can see it">
@@ -677,31 +687,45 @@ const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Cent
 Object.entries(window.PLACES || {}).forEach(([id, p]) => { PL[id] = p.items.map(([n,k,la,lo,b,s]) => [n,k,la,lo,b,p.src[s]]); });
 // Claude version: ask Claude for picks once per city, when the trip starts, and keep them in this browser.
 let SAMPLE = null; if (window.claude && claude.use) claude.use('sample').then(s => { SAMPLE = s; }, () => {});
-const AI_KEY = id => 'traveller-picks2-' + id, PLBY = {};
-try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks2-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(17), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; } }); } catch (x) {}
+const AI_KEY = id => 'traveller-picks2-' + id, PLBY = {}, PLSIG = {};
+try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks2-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(17), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; PLSIG[id] = Array.isArray(v && v.sigs) ? v.sigs.filter(x => typeof x === 'string') : []; } }); } catch (x) {}
 // Picks come from Claude in the Claude version, and from Foursquare and OpenStreetMap (via /api/places) on the live site.
 const apiSite = () => LIVE && !window.TRAVELLER_CONFIG.local;
 const canFetchPicks = () => !!SAMPLE || apiSite();
-async function fetchPicks(c) {
+// Everyone's vibes and interests: the trip's settings, then each member's own style.
+function groupTastes(t) { const hs = t.friends.filter(f => f.h && f.st !== 'guest').map(f => f.h); if (isMember(t)) hs.push(keyOf(t.ownerId));
+  return {trip:[...t.vibes, ...t.prefs], people:[[...ME.vibes, ...ME.prefs], ...[...new Set(hs)].filter(h => h && h !== SELF).map(h => STY[h] || [])], diet:[...t.diet]}; }
+// Which interest searches and budget level the live picks were fetched for, e.g. "museums,spa|2".
+const pickSig = t => { const g = groupTastes(t); return TL.tasteKeys([g.trip, ...g.people], g.diet).join(',') + '|' + (t.budget ? budgetLevel(t) || '' : ''); };
+async function fetchPicks(c, sig) {
   if (SAMPLE) return { by:'claude', raw: await SAMPLE.json(picksPrompt(c, trip && trip.budget ? budgetLevel(trip) : undefined)) };
-  const r = await fetch('/api/places?v=3&c=' + encodeURIComponent(c.id));
+  const [i, p] = (sig || '|').split('|');
+  const r = await fetch('/api/places?v=4&c=' + encodeURIComponent(c.id) + (i ? '&i=' + encodeURIComponent(i) : '') + (p ? '&p=' + p : ''));
   if (!r.ok) throw new Error('Places service ' + r.status);
   return { by:'api', raw: await r.json() };
 }
-async function aiPicks(c) {
-  if (PL[c.id] || !canFetchPicks()) return false;
-  const got = await fetchPicks(c), items = cleanPicks(got.raw, c);
-  if (items.length < 6) return false;
-  PL[c.id] = items; PLBY[c.id] = got.by; try { localStorage.setItem(AI_KEY(c.id), JSON.stringify({by:got.by, items})); } catch (x) {}
+// Live picks are fetched again when the group's tastes or budget change, and new places join the list.
+const havePicks = (c, sig) => !!PL[c.id] && (!apiSite() || (PLSIG[c.id] || []).includes(sig));
+async function aiPicks(c, sig) {
+  if (havePicks(c, sig) || !canFetchPicks()) return false;
+  const got = await fetchPicks(c, sig), items = cleanPicks(got.raw, c);
+  if (items.length < (PL[c.id] ? 1 : 6)) return false;
+  const have = new Set((PL[c.id] || []).map(i => TL.placeKey(i[0])));
+  PL[c.id] = [...(PL[c.id] || []), ...items.filter(i => !have.has(TL.placeKey(i[0])))].slice(0, 60); PLBY[c.id] = got.by; PLSIG[c.id] = [...(PLSIG[c.id] || []), sig].slice(-6);
+  try { localStorage.setItem(AI_KEY(c.id), JSON.stringify({by:got.by, items:PL[c.id], sigs:PLSIG[c.id]})); } catch (x) {}
   return true;
 }
 function loadPicks(t, c) {
-  t.ai = t.ai || {};
-  if (PL[c.id] || !canFetchPicks() || t.ai[c.id]) return;
-  t.ai[c.id] = 'loading';
-  aiPicks(c).then(ok => { t.ai[c.id] = ok ? 'done' : 'failed';
-    if (ok && !stopOpts(t, c.id).some(o => (t.votes[o.id] || []).length) && t.stops.some(s => s.id === c.id)) {
-      t.options = t.options.filter(o => TL.stopOf(o) !== c.id).concat(placesFor(c)); if (LIVE && t.dbId) queueSave(t); }
+  t.ai = t.ai || {}; t.aiSig = t.aiSig || {};
+  const sig = apiSite() ? pickSig(t) : '';
+  if (havePicks(c, sig) || !canFetchPicks() || t.ai[c.id] === 'loading' || (t.ai[c.id] && t.aiSig[c.id] === sig)) return;
+  t.ai[c.id] = 'loading'; t.aiSig[c.id] = sig;
+  aiPicks(c, sig).then(ok => { t.ai[c.id] = ok ? 'done' : 'failed';
+    if (!ok || !t.stops.some(s => s.id === c.id)) return;
+    const fresh = placesFor(c);
+    if (!stopOpts(t, c.id).some(o => (t.votes[o.id] || []).length)) t.options = t.options.filter(o => TL.stopOf(o) !== c.id).concat(fresh);
+    else { const names = new Set(t.options.map(o => TL.placeKey(o.name))), ids = new Set(t.options.map(o => o.id)); t.options = t.options.concat(fresh.filter(o => !o.extra && !names.has(TL.placeKey(o.name)) && !ids.has(o.id))); }
+    if (LIVE && t.dbId) queueSave(t);
   }, e => { t.ai[c.id] = e && e.code === 'not_granted' ? 'off' : 'failed'; })
   .finally(() => { if (trip === t && location.hash === '#options') renderOptions(); });
 }
@@ -721,7 +745,7 @@ async function renderMine() { const box = $('#mineBox'); if (!LIVE || !DB.myShar
 $('#mineList').addEventListener('click', async e => { const b = e.target.closest('[data-unshare]'); if (!b) return; b.disabled = true;
   try { await DB.unsharePlace(isNaN(+b.dataset.unshare) ? b.dataset.unshare : +b.dataset.unshare); toast('No longer shared'); } catch (x) { toast('That didn’t work. Try again.'); }
   renderMine(); $('#paste').focus(); });
-const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb,source],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=8,...(source ? {source} : {})}));
+const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb,source],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=(PL[c.id] ? 24 : 8),...(source ? {source} : {})}));
 const USERS = [['mia_travels','Mia','#ffc2cc'],['raj.k','Raj','#ffe08a'],['lena.w','Lena','#b5f0d3'],['tomo_t','Tomo','#d9d3ff'],['ade.o','Ade','#c9ebff'],['priya','Priya','#ffd6a8']].map(([h,n,c])=>({h,n,c}));
 const VIBES = ['Relaxed','Adventure','Foodie','Culture','Nightlife','Nature','Romantic','Family'], PREFS = ['Museums','Markets','Hidden gems','Shopping','Spa & beauty','Photo spots','Beaches','Live music','Hikes'], DIET = ['Vegetarian','Vegan','Halal','Kosher','Gluten-free','Nut allergy','Dairy-free'];
 const MODES = [['walk','Walking'],['cycle','Cycling'],['transit','Public transport'],['car','Car or taxi']];
@@ -1081,6 +1105,7 @@ const members = () => [SELF, ...trip.friends.filter(f => f.st === 'in').map(f =>
 const dayCaps = t => TL.dayCaps(TL.planStops(t.stops).length, t.flights);
 const quota = () => Math.min(trip.options.length, Math.max(1, Math.round(dayCaps(trip).reduce((a, b) => a + b, 0) * 2)));
 function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPlaceInfo(s.id));
+  if (!isMember(t)) t.stops.forEach(s => loadPicks(t, C(s.id))); // fetched again only when the group's tastes or budget change
   $('#h-opt').textContent = t.stops.length > 1 ? `Things to do on your trip` : `Things to do in ${t.city.name}`;
   $('#optAv').innerHTML = av(ME.name,'#ffe4cc','You') + t.friends.map(f => { const u = user(f.h); return u ? av(u.n,u.c,u.n) : av(f.name,'#e3e8f2',f.name+' (no account)'); }).join('');
   $('#kinds').innerHTML = [['all','All'],...Object.entries(KINDS)].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${l}</button>`).join('');
@@ -1093,20 +1118,28 @@ function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPla
   $('#stopChips').hidden = ids.length < 2;
   $('#stopChips').innerHTML = ids.length < 2 ? '' : [['all','All stops'],...ids.map(id => [id, C(id).name])].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${stopFilter===k}" data-stopf="${k}">${E(l)}</button>`).join('');
   const q = TL.placeKey(actQuery), list = t.options.filter(o => !o.extra && (stopFilter === 'all' || TL.stopOf(o) === stopFilter) && (kindFilter === 'all' || o.kind === kindFilter) && (!q || TL.placeKey(o.name).includes(q)));
-  $('#optList').innerHTML = list.length ? list.map(optCard).join('') : q ? `<p class="meta">None of your trip’s options match “${E(actQuery)}”. Press Search to look further, or add it yourself.</p>` : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
+  $('#gsAsk').innerHTML = groupStayMode(t) ? t.stops.filter(s => s.nights > 0 && (!((t.mstays || {})[s.id] || {})[SELF] || gsEdit === s.id)).map(s => groupStayCard(t, s.id)).join('') : '';
+  const mids = {}; ids.forEach(id => { mids[id] = midFor(t, id); });
+  const g = groupTastes(t), ranked = TL.rankPlaces(list, g, o => { const m = mids[TL.stopOf(o)]; return {pricey:isPricey(o), rating:(placeInfoOf(o) || {}).rating, ...(m && typeof o.lat === 'number' ? {km:TL.km(m, o)} : {})}; }), size = g.people.length;
+  $('#rankNote').hidden = !ranked.some(r => r.top);
+  $('#optList').innerHTML = list.length ? ranked.map(r => optCard(r.o, r, size)).join('') : q ? `<p class="meta">None of your trip’s options match “${E(actQuery)}”. Press Search to look further, or add it yourself.</p>` : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
   renderPicks(); }
+function isPricey(o) { const b = TL.cleanBudget(trip.budget); if (!b) return false;
+  const day = TL.toGBP(b.per === 'group' ? b.amount / Math.max(1, trip.people) : b.amount, b.cur) / Math.max(1, tripDays(trip));
+  return TL.itemCost(o, TL.priceTier(cityOf(o).country)) > day * 0.4; }
 function budgetPill(o) { const b = TL.cleanBudget(trip.budget), tier = TL.priceTier(cityOf(o).country), c = TL.itemCost(o, tier), price = c === 0 ? 'Free' : `~${M(c)} each`;
   if (!b) return `<li>${ico('coin')}<span>${price}${o.cost ? '' : ' <span class="meta">(typical)</span>'}</span></li>`;
-  const day = TL.toGBP(b.per === 'group' ? b.amount / Math.max(1, trip.people) : b.amount, b.cur) / Math.max(1, tripDays(trip)), pricey = c > day * 0.4;
+  const pricey = isPricey(o);
   return `<li class="${pricey ? 'pricey' : 'fits'}">${ico(pricey ? 'warn' : 'ok')}<span>${price} · ${pricey ? '<b>pricey for your budget</b>' : 'fits your budget'}</span></li>`; }
-function optCard(o) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o);
-  const match = (trip.vibes.has('Foodie') && o.kind === 'food') || (trip.vibes.has('Nature') && o.kind === 'nature') || (trip.vibes.has('Culture') && o.kind === 'sight') || ((trip.prefs.has('Shopping') || trip.prefs.has('Markets')) && o.kind === 'shopping') || ((trip.prefs.has('Spa & beauty') || trip.vibes.has('Relaxed')) && o.kind === 'beauty');
+function optCard(o, r, size) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
+  r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; const match = r.tags.length > 0;
+  const why = match ? `Suits ${r.tags.slice(0, 3).map(E).join(', ')}${size > 1 && r.fans ? ` · ${r.fans} of ${size} of you` : ''}` : '';
   const from = o.src==='list' ? ['list','From your list'] : o.src==='community' ? ['people','From travellers'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
   const info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
-  return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${match ? `<span class="vibe">${ico('spark')}Your vibe</span>` : ''}</div>
+  return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${r.top ? `<span class="vibe top">${ico('star')}Top pick${size > 1 ? ' for your group' : ''}</span>` : match ? `<span class="vibe">${ico('spark')}Your vibe</span>` : ''}</div>
    <h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>
-   <ul class="facts">${info && info.n ? `<li class="rated">${ico('star')}<span><b>${info.rating.toFixed(1)}</b> from ${info.n} traveller${info.n > 1 ? 's' : ''}</span></li>` : ''}${o.cost ? `<li>${ico('coin')}<span>Cost: ${E(o.cost)}</span></li>` : ''}${budgetPill(o)}
-    <li>${ico('pin')}<span>${from && !o.exact ? 'Location to confirm' : `${km.toFixed(1)} km from centre`}${o.where ? ' · ' + E(o.where) : ''}</span></li>
+   <ul class="facts">${why ? `<li class="why">${ico('people')}<span>${why}</span></li>` : ''}${info && info.n ? `<li class="rated">${ico('star')}<span><b>${info.rating.toFixed(1)}</b> from ${info.n} traveller${info.n > 1 ? 's' : ''}</span></li>` : ''}${o.cost ? `<li>${ico('coin')}<span>Cost: ${E(o.cost)}</span></li>` : ''}${budgetPill(o)}
+    <li>${ico('pin')}<span>${from && !o.exact ? 'Location to confirm' : mid ? `${TL.km(mid, o).toFixed(1)} km from the middle of your stays` : `${km.toFixed(1)} km from centre`}${o.where ? ' · ' + E(o.where) : ''}</span></li>
     ${from ? `<li>${ico(from[0])}<span>${from[1]}</span></li>` : ''}</ul>${placeLinks(o)}
    <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
    <button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button></footer></article>`; }
@@ -1329,13 +1362,15 @@ $('#stayList').addEventListener('change', e => { const r = e.target.closest('[da
 $('#stayList').addEventListener('input', e => { const i = e.target.closest('[data-staytext]'); if (!i) return; const st = trip.stays[i.dataset.staytext];
   if (st) { st.text = i.value.slice(0, 120); delete st.lat; delete st.lon; delete st.label; delete st.miss; } });
 // Finds the stay on the map: a pasted map link, then the address search (live site) or Claude (Claude version). Must be within 40 km of the city.
-async function locateStay(t, id) { const st = (t.stays || {})[id], c = C(id); if (!st || st.kind === 'none' || !st.text || st.lat !== undefined) return false;
-  const link = TL.coordsFromUrl(st.text); let got = link && TL.km(c, link) <= 40 ? {...link, label:'From your map link'} : null;
+async function geocode(id, text) { const c = C(id), link = TL.coordsFromUrl(text); let got = link && TL.km(c, link) <= 40 ? {...link, label:'From your map link'} : null;
   try {
-    if (!got && apiSite()) { const r = await fetch(`/api/stay?c=${encodeURIComponent(id)}&q=${encodeURIComponent(st.text)}`); if (r.ok) got = (await r.json()).found[0] || null; }
-    else if (!got && SAMPLE) { const j = await SAMPLE.json(`Where is "${st.text}" in ${c.name}, ${c.country}? Reply with JSON only: {"lat":0,"lon":0,"label":"short name, area"}. If you are not sure where it is, reply {"lat":null}.`);
-      if (j && typeof j.lat === 'number' && typeof j.lon === 'number' && TL.km(c, j) <= 40) got = {lat:j.lat, lon:j.lon, label:String(j.label || st.text).slice(0, 100) + ' (approximate)'}; }
+    if (!got && apiSite()) { const r = await fetch(`/api/stay?c=${encodeURIComponent(id)}&q=${encodeURIComponent(text)}`); if (r.ok) got = (await r.json()).found[0] || null; }
+    else if (!got && SAMPLE) { const j = await SAMPLE.json(`Where is "${text}" in ${c.name}, ${c.country}? Reply with JSON only: {"lat":0,"lon":0,"label":"short name, area"}. If you are not sure where it is, reply {"lat":null}.`);
+      if (j && typeof j.lat === 'number' && typeof j.lon === 'number' && TL.km(c, j) <= 40) got = {lat:j.lat, lon:j.lon, label:String(j.label || text).slice(0, 100) + ' (approximate)'}; }
   } catch (x) { got = null; }
+  return got; }
+async function locateStay(t, id) { const st = (t.stays || {})[id]; if (!st || st.kind === 'none' || !st.text || st.lat !== undefined) return false;
+  const got = await geocode(id, st.text);
   if (t.stays[id] !== st) return false;
   if (got) { Object.assign(st, {lat:got.lat, lon:got.lon, label:got.label}); delete st.miss; } else st.miss = true;
   return !!got; }
@@ -1346,8 +1381,39 @@ const HOTELS = {};
 function hotelsNear(id, b) { const key = `${id}:${b.lat.toFixed(3)},${b.lon.toFixed(3)}`;
   if (!HOTELS[key]) HOTELS[key] = apiSite() ? fetch(`/api/stay?c=${encodeURIComponent(id)}&lat=${b.lat.toFixed(3)}&lon=${b.lon.toFixed(3)}`).then(r => r.ok ? r.json() : {hotels:[]}).catch(() => ({hotels:[]})) : Promise.resolve({hotels:[]});
   return HOTELS[key]; }
+// Group trips over a day: everyone says where they're staying. Shown only to people in the trip.
+const groupStayMode = t => !!(LIVE && t.dbId && members().length > 1 && tripDays(t) > 1);
+const whoName = h => { const u = USERS.find(x => x.h === h); return h === SELF ? 'You' : u ? u.n : trip && h === keyOf(trip.ownerId) ? 'The organiser' : 'A friend'; };
+function groupStay(t, id) { const rows = (t.mstays || {})[id] || {};
+  const g = TL.groupStays(members().map(h => { const r = rows[h]; return {h, who:whoName(h), text:r ? r.text : '', ...(r && typeof r.lat === 'number' ? {lat:r.lat, lon:r.lon} : {})}; }));
+  g.rows = members().map(h => ({h, who:whoName(h), row:rows[h]})); return g; }
+const midFor = (t, id) => { if (!groupStayMode(t)) return null; const g = groupStay(t, id); return g.known.length > 1 && g.spread ? g.mid : null; };
+function distBits(x, id) { const t = trip; if (!groupStayMode(t) || typeof x.lat !== 'number') return ''; const g = groupStay(t, id); if (g.known.length < 2 || !g.spread) return '';
+  return `<p class="dist" style="grid-column:2/4"><span class="sr">Distance from where each of you is staying: </span>${g.known.map(s => `${E(s.who)} ${TL.km(s, x).toFixed(1)} km`).join(' · ')}</p>`; }
+let gsEdit = null;
+function groupStayCard(t, id) { const c = C(id), g = groupStay(t, id), mine = (g.rows.find(r => r.h === SELF) || {}).row, editing = gsEdit === id || !mine, multi = t.stops.length > 1;
+  const items = (t.days || []).flat(), near = g.mid && items.length ? items.reduce((b, x) => TL.km(g.mid, x) < TL.km(g.mid, b) ? x : b) : null;
+  const gap = g.known.length > 1 ? Math.max(...g.known.flatMap(a => g.known.map(b => TL.km(a, b)))) : 0;
+  return `<div class="staycard gstay" data-gstay="${id}"><p class="eyebrow">Where everyone’s staying${multi ? ' in ' + E(c.name) : ''}</p>
+    <ul class="gslist">${g.rows.map(r => `<li>${av(r.who, r.h === SELF ? '#ffe4cc' : (user(r.h) || {}).c || '#e3e8f2')}<span>${E(r.who)}</span>${r.row ? `<b>${/^https?:/i.test(r.row.text) ? 'Map link' : E(TL.shortName(r.row.text))}</b>${typeof r.row.lat !== 'number' ? ' <span class="meta">(not on the map)</span>' : ''}` : '<span class="meta">Not added yet</span>'}${r.h === SELF && r.row && !editing ? `<button class="link" type="button" data-gsedit="${id}">Change<span class="sr"> where you’re staying</span></button>` : ''}</li>`).join('')}</ul>
+    ${editing ? `<form class="gsform" data-gsform="${id}"><label for="gs-${id}">Where are you staying in ${E(c.name)}?</label><div class="row"><input id="gs-${id}" type="text" maxlength="120" required value="${E(mine ? mine.text : '')}" placeholder="Hotel name, address or Google Maps link" aria-describedby="gsm-${id}"><button class="btn go" type="submit" style="margin:0">Save</button>${mine ? `<button class="btn sm" type="button" data-gscancel="${id}" style="margin:0">Cancel</button>` : ''}</div><p class="hint" id="gsm-${id}" role="status">Only people in this trip can see it.</p></form>` : ''}
+    ${g.known.length > 1 ? (g.spread ? `<p class="meta gsmid">You’re up to ${gap.toFixed(1)} km apart, so suggestions favour places near the middle${near ? `, around ${E(near.name)}` : ''}. Each stop shows how far it is for everyone.${t.isOwner ? ` <button class="link" type="button" data-gsmid="${id}">Start days from the middle</button>` : ''}</p>` : '<p class="meta gsmid">You’re all staying close together.</p>') : ''}</div>`; }
+$('#stayBox').addEventListener('submit', async e => { const f = e.target.closest('[data-gsform]'); if (!f) return; e.preventDefault(); const t = trip, id = f.dataset.gsform, inp = f.querySelector('input'), msg = f.querySelector('.hint'), text = inp.value.trim().slice(0, 120);
+  if (!text) { msg.textContent = 'Type where you’re staying.'; inp.focus(); return; }
+  f.querySelector('[type=submit]').disabled = true; msg.textContent = 'Finding it on the map…';
+  const got = await geocode(id, text), v = {text, ...(got ? {lat:got.lat, lon:got.lon, label:got.label} : {})};
+  try { const row = await DB.setStay(t.dbId, id, v); ((t.mstays = t.mstays || {})[id] = t.mstays[id] || {})[SELF] = row; }
+  catch (x) { f.querySelector('[type=submit]').disabled = false; msg.textContent = 'That didn’t save. Try again.'; return; }
+  if (t.isOwner && got && !((t.stays || {})[id] || {}).lat) { t.stays = t.stays || {}; t.stays[id] = {kind:'address', text, lat:got.lat, lon:got.lon, label:got.label}; if (t.days) t.days = routeDays(t, t.days); queueSave(t); }
+  gsEdit = null; location.hash === '#itinerary' ? renderDays() : renderOptions(); toast(got ? 'Saved. Your group can see where you’re staying.' : 'Saved, but we couldn’t find it on the map'); const n = $(`[data-gstay="${id}"]`); n && n.querySelector('button, input') && n.querySelector('button, input').focus(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-gsedit],[data-gscancel],[data-gsmid]'); if (!b || !trip) return; const t = trip;
+  if (b.dataset.gsedit) { gsEdit = b.dataset.gsedit; location.hash === '#itinerary' ? renderDays() : renderOptions(); const i = $('#gs-' + gsEdit); i && i.focus(); }
+  else if (b.dataset.gscancel) { const id = b.dataset.gscancel; gsEdit = null; location.hash === '#itinerary' ? renderDays() : renderOptions(); const n = $(`[data-gsedit="${id}"]`); n && n.focus(); }
+  else if (b.dataset.gsmid) { const id = b.dataset.gsmid, g = groupStay(t, id); if (!g.mid || !t.isOwner) return; t.stays = t.stays || {};
+    t.stays[id] = {kind:'area', text:'The middle of everyone’s stays', lat:g.mid.lat, lon:g.mid.lon}; setDays(routeDays(t, t.days)); toast('Days now start from the middle of everyone’s stays'); } });
 let stayEdit = null;
 function renderStayBox() { const t = trip, plan = TL.planStops(t.stops);
+  if (groupStayMode(t)) { $('#stayBox').innerHTML = t.stops.filter(s => s.nights > 0).map(s => groupStayCard(t, s.id)).join(''); return; }
   $('#stayBox').innerHTML = t.stops.filter(s => s.nights > 0 || (t.stays || {})[s.id]).map(s => { const id = s.id, c = C(id), st = (t.stays || {})[id] || {kind:'none'};
     if (stayEdit === id) return `<div class="staycard"><label for="se-${id}">Where are you staying in ${E(c.name)}?</label><input id="se-${id}" type="text" maxlength="120" value="${E(st.text||'')}" placeholder="Hotel name, address, area or Google Maps link">
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn go" type="button" data-staysave="${id}" style="margin:0">Save</button><button class="btn sm" type="button" data-staycancel style="margin:0">Cancel</button></div><p class="err" id="se-msg" role="status"></p></div>`;
@@ -1410,7 +1476,13 @@ function syncMajority(t, quiet) { if (!t.days || !t.days.length || isMember(t)) 
   const r = TL.addMissing(t.days, must, t.removed); if (!r.added.length) return false;
   t.hist = t.hist || []; t.hist.push(t.days); t.days = r.days; if (LIVE) queueSave(t);
   if (!quiet) toast(`Added ${r.added.map(o => o.name).join(', ')} to the itinerary. Half the group voted for ${r.added.length > 1 ? 'them' : 'it'}.`); return true; }
-function setDays(d) { if (LIVE && !trip.isOwner) { toast('Only the person who created the trip can change the itinerary'); return; } trip.hist.push(trip.days); trip.days = d; renderDays(); if (LIVE) queueSave(trip); }
+// Members can move stops (saved through member_move_days, which only accepts moves); adding or removing needs the organiser.
+let moveTimer = null;
+function memberMove(t) { clearTimeout(moveTimer); moveTimer = setTimeout(async () => { const order = t.days.map(d => d.map(x => x.id));
+  try { await DB.moveDays(t.dbId, order); } catch (x) { toast(/changed/.test(x.message || '') ? 'The itinerary changed. Reload to see the latest.' : 'That move didn’t save. Try again.'); } }, 700); }
+function setDays(d) { if (isMember(trip)) { if (!TL.movedOnly(trip.days, d)) { toast('Ask the organiser to add or remove stops'); return; }
+    trip.hist.push(trip.days); trip.days = d; renderDays(); memberMove(trip); return; }
+  if (LIVE && !trip.isOwner) { toast('Only the person who created the trip can change the itinerary'); return; } trip.hist.push(trip.days); trip.days = d; renderDays(); if (LIVE) queueSave(trip); }
 /* ---------- best source for each job: APIs first, Claude last ---------- */
 // Travel times: /api/route (Mapbox for walk, cycle, car; Geoapify for public transport). Estimates only while loading or if both fail.
 const ROUTES = {}, DETAILS = {}, FARES_CITY = {};
@@ -1490,9 +1562,9 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
       return (l ? `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}</span></li>` : '') +
       `<li class="item" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span><time>${time}</time>
        <details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
-       ${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
-       ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}<button type="button" data-rmv>Remove</button>`}</div></details>
-       <b style="grid-column:2/4">${E(x.name)}</b><span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${askBits(x, t)}${goingBits(x)}${started ? rateBits(x) : ''}</li>`; }).join('') +
+       ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
+       ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `<button type="button" data-rmv>Remove</button>`}</div></details>
+       <b style="grid-column:2/4">${E(x.name)}</b><span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${askBits(x, t)}${goingBits(x)}${started ? rateBits(x) : ''}</li>`; }).join('') +
      (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? `Leave for ${E(depA.name)} by ${hm(Math.max(0, Math.floor(leaveBy / 15) * 15))}` : `Fly from ${E(depA.name)}`} · flight ${fl.dep.time ? 'at ' + E(fl.dep.time) : ''}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
        : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Check in: ${E(base.name)}</span></li>`) : '') +
      `</ol>${d.length ? '' : inA || outA ? '<p class="meta">Travel day. Drag something here if you have time.</p>' : '<p class="meta">Free day. Drag something here or add a stop.</p>'}` +
@@ -1558,8 +1630,33 @@ $('#days').addEventListener('dragover', e => { const d = e.target.closest('.day'
 $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); if (!d || !dragId) return; e.preventDefault();
   const items = [...d.querySelectorAll('.item')].filter(x => x.dataset.id !== dragId); let idx = items.findIndex(x => e.clientY < x.getBoundingClientRect().top + x.offsetHeight/2); if (idx < 0) idx = items.length;
   setDays(TL.moveItem(trip.days, dragId, +d.dataset.day, idx)); toast(`Moved to day ${+d.dataset.day+1}`); });
-$('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (LIVE) queueSave(trip); toast('Undone'); };
+$('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (isMember(trip)) memberMove(trip); else if (LIVE) queueSave(trip); toast('Undone'); };
 $('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(routeDays(trip, TL.buildStops(all, trip.stops))); toast('Re-planned by distance'); };
+// Trip settings can change while voting or planning. Only the organiser can save them; members see them and shape picks through their own profile.
+let tsDraft = null;
+document.addEventListener('click', e => { if (!e.target.closest('[data-ts-open]') || !trip) return; const t = trip, b = TL.cleanBudget(t.budget), ro = isMember(t);
+  tsDraft = {vibes:new Set(t.vibes), prefs:new Set(t.prefs), diet:new Set(t.diet)};
+  $$('[data-ts]').forEach(el => chipSet(el, {vibes:VIBES,prefs:PREFS,diet:DIET}[el.dataset.ts], tsDraft[el.dataset.ts]));
+  $('#tsCur').innerHTML = $('#cur').innerHTML; $('#tsCur').value = CUR(); $('#tsBud').value = b ? b.amount : '';
+  $$('[name=tsPer]').forEach(r => { r.checked = r.value === (b ? b.per : 'person'); });
+  $('#tsMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}</option>`).join('');
+  $('#tsKm').value = t.maxKm; $('#tsKmOut').textContent = t.maxKm + ' km';
+  $('#tsBody').disabled = ro; $('#tsSave').hidden = ro; $('#tsCancel').textContent = ro ? 'Close' : 'Cancel';
+  $('#tsSub').innerHTML = ro ? `Only the organiser can change these. Your own vibes and interests also shape the suggestions: <a href="#profile" data-prof="${E(SELF)}">edit your profile</a>.`
+    : t.friends.some(f => f.h) ? 'Changes update suggestions and the plan for everyone in the group.' : 'Changes update your suggestions and plan.';
+  $('#tsDlg').showModal(); (ro ? $('#tsCancel') : $('#tsDlg [data-ts] .chip')).focus(); });
+$('#tsDlg').addEventListener('click', e => { if (e.target.closest('[data-prof]')) $('#tsDlg').close(); const b = e.target.closest('[data-v]'); if (!b || !tsDraft || $('#tsBody').disabled) return; const set = tsDraft[b.closest('[data-ts]').dataset.ts], v = b.dataset.v;
+  set.has(v) ? set.delete(v) : set.add(v); b.setAttribute('aria-pressed', set.has(v)); });
+$('#tsKm').addEventListener('input', e => { $('#tsKmOut').textContent = e.target.value + ' km'; });
+$('#tsCancel').onclick = () => $('#tsDlg').close();
+$('#tsDlg').addEventListener('close', () => { tsDraft = null; });
+$('#tsForm').addEventListener('submit', e => { e.preventDefault(); const t = trip; if (!t || !tsDraft || isMember(t)) return;
+  const cur = TL.cleanCur($('#tsCur').value), amt = $('#tsBud').value, per = ($('[name=tsPer]:checked') || {}).value || 'person', moved = t.mode !== $('#tsMode').value || t.maxKm !== +$('#tsKm').value;
+  Object.assign(t, tsDraft, {cur, budget:TL.cleanBudget({amount:amt, per, cur}) || undefined, mode:$('#tsMode').value, maxKm:Math.max(1, Math.min(30, +$('#tsKm').value || t.maxKm))});
+  if (moved) t.legModes = {};
+  $('#tsDlg').close(); if (LIVE && t.dbId) queueSave(t);
+  if (location.hash === '#options') renderOptions(); else if (location.hash === '#itinerary') renderDays();
+  toast('Trip settings saved'); });
 $('#itMode').onchange = e => { trip.mode = e.target.value; trip.legModes = {}; renderDays(); if (LIVE) queueSave(trip); };
 $('#share').onclick = () => { const guests = trip.friends.filter(f => f.st === 'guest').map(f => f.name), app = trip.friends.filter(f => f.st !== 'guest').map(f => user(f.h).n);
   $('#eGuests').textContent = (app.length ? `${app.join(', ')} ${app.length>1?'see':'sees'} this in the app. ` : '') + (guests.length ? `${guests.join(', ')} ${guests.length>1?'don’t':'doesn’t'} have an account, so copy this and send it to them.` : 'Copy this to send it anywhere, even to friends without an account.');
@@ -1902,6 +1999,7 @@ async function openTrip(id, view) {
     t.knownIds = new Set(t.options.map(o => o.id));
     t.votes = {}; (await DB.votes(t.dbId)).forEach(v => (t.votes[v.option_id] = t.votes[v.option_id] || []).push(keyOf(v.user_id)));
     t.removals = {}; if (t.days) try { (await DB.removals(t.dbId)).forEach(r => (t.removals[r.item_id] = t.removals[r.item_id] || []).push(keyOf(r.requested_by))); } catch (x) { /* requests show once they load */ }
+    t.mstays = {}; try { (await DB.stays(t.dbId)).forEach(r => { (t.mstays[r.stop_id] = t.mstays[r.stop_id] || {})[keyOf(r.user_id)] = r; }); } catch (x) { /* stays show once they load */ }
     t.going = {}; if (t.days) try { (await DB.attendance(t.dbId)).forEach(a => { (t.going[a.item_id] = t.going[a.item_id] || {})[keyOf(a.user_id)] = !!a.going; }); } catch (x) { /* answers show once they load */ } } catch (x) { toast('Couldn’t load that trip. Try again.'); return; }
   trip = t; if (!(await regenerate(t))) syncMajority(t); go(view || (t.days ? 'itinerary' : 'options'));
 }
@@ -1922,7 +2020,7 @@ async function syncMemberOptions(t) { const known = t.knownIds = t.knownIds || n
   try { await DB.addMemberOptions(t.dbId, rows); } catch (x) { rows.forEach(r => known.delete(r.id)); toast('Your new places didn’t save. Try again.'); } }
 function queueSave(t) { if (t && t.dbId && !t.isOwner) { syncMemberOptions(t); return; } if (!t || !t.dbId || !t.isOwner) return; pending.set(t.dbId, t); clearTimeout(saveTimer); saveTimer = setTimeout(flushSaves, 700); }
 async function flushSaves() { const list = [...pending.values()]; pending.clear();
-  for (const t of list) { try { await DB.updateTrip(t.dbId, {days:TL.packDays(t.days), options:packOpts(t.options), prefs:tripRow(t).prefs, saved:!!t.saved}); } catch (x) { toast('Some changes didn’t save. Check your connection.'); } } }
+  for (const t of list) { try { await DB.updateTrip(t.dbId, {days:TL.packDays(t.days), options:packOpts(t.options), prefs:tripRow(t).prefs, mode:t.mode, max_km:t.maxKm, saved:!!t.saved}); } catch (x) { toast('Some changes didn’t save. Check your connection.'); } } }
 async function saveNow(t) { if (t) { pending.set(t.dbId, t); clearTimeout(saveTimer); await flushSaves(); } }
 const tripOfItem = x => TRIPS.find(t => (t.days || []).some(d => d.includes(x))) || trip;
 async function liveRegister(t) {

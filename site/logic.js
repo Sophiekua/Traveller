@@ -696,6 +696,80 @@
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  // What each vibe, interest and diet looks for: kinds of place, words in its name or description, and the
+  // /api/places search key that finds more of them. Used to rank suggestions for the whole group.
+  const TASTES = {
+    Relaxed: { kinds: ['beauty', 'nature'], re: /\bspa\b|garden|park|beach|tea|bath/i },
+    Adventure: { kinds: ['activity'], re: /hike|trail|climb|kayak|surf|zip|bike|cycl|dive|adventure/i, key: 'adventure' },
+    Foodie: { kinds: ['food'], re: /market|food|restaurant|bistro|tasting/i },
+    Culture: { kinds: ['sight', 'workshop'], re: /museum|gallery|temple|church|palace|castle|theatre|theater|historic|heritage/i },
+    Nightlife: { re: /\bbar\b|pub|club|cocktail|night|brewery|wine|live music|jazz/i, key: 'nightlife' },
+    Nature: { kinds: ['nature'], re: /park|garden|lake|mountain|forest|reserve|beach|trail/i },
+    Romantic: { re: /rooftop|view|sunset|wine|garden|river|lookout|terrace/i, key: 'romantic' },
+    Family: { re: /zoo|aquarium|park|playground|science|theme|kids|children/i, key: 'family' },
+    Museums: { re: /museum|gallery|exhibit/i, key: 'museums' },
+    Markets: { re: /market|bazaar|souk|food hall/i, key: 'markets' },
+    'Hidden gems': { re: /hidden|local|secret|lesser|quiet|neighbourhood|neighborhood/i },
+    Shopping: { kinds: ['shopping'], re: /shop|boutique|mall|vintage|store/i, key: 'shopping' },
+    'Spa & beauty': { kinds: ['beauty'], re: /\bspa\b|massage|salon|beauty|hammam|onsen|sauna/i, key: 'spa' },
+    'Photo spots': { re: /view|lookout|tower|bridge|skyline|panoram|landmark/i, key: 'photo' },
+    Beaches: { re: /beach|coast|bay|seaside/i, key: 'beaches' },
+    'Live music': { re: /music|jazz|concert|gig|live|opera/i, key: 'music' },
+    Hikes: { re: /hike|trail|mountain|hill|walk|summit|ridge/i, key: 'hikes' },
+    Vegan: { food: true, re: /vegan|plant/i, key: 'vegan' },
+    Vegetarian: { food: true, re: /vegetarian|vegan|veggie|plant/i, key: 'vegetarian' },
+    Halal: { food: true, re: /halal/i, key: 'halal' },
+  };
+  const suits = (o, tag) => { const t = TASTES[tag]; if (!t) return false; const text = [o.name, o.blurb, o.note, o.where].filter(Boolean).join(' ');
+    if (t.food) return o.kind === 'food' && t.re.test(text); return (t.kinds || []).includes(o.kind) || t.re.test(text); };
+  // The four searches most of the group shares. people: each member's vibes and interests; diet: the trip's diet needs.
+  function tasteKeys(people, diet) {
+    const n = {};
+    (people || []).forEach(p => new Set(p || []).forEach(tag => { const k = TASTES[tag] && TASTES[tag].key; if (k) n[k] = (n[k] || 0) + 1; }));
+    (diet || []).forEach(tag => { const k = TASTES[tag] && TASTES[tag].key; if (k) n[k] = (n[k] || 0) + 1; });
+    return Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1)).slice(0, 4);
+  }
+  // How well a place suits the trip: trip settings count 2, each member it suits 1, a fitting diet 1,
+  // a traveller rating nudges it, and a place that's pricey for the budget drops.
+  function scorePlace(o, ctx) {
+    const c = ctx || {}, tags = new Set(); let score = 0, fans = 0;
+    (c.trip || []).forEach(tag => { if (suits(o, tag)) { score += 2; tags.add(tag); } });
+    (c.people || []).forEach(p => { const hit = (p || []).filter(tag => suits(o, tag)); if (hit.length) { fans++; score += 1; hit.forEach(h => tags.add(h)); } });
+    (c.diet || []).forEach(tag => { if (suits(o, tag)) { score += 1; tags.add(tag); } });
+    if (c.rating > 0) score += (c.rating - 3) * 0.5;
+    if (c.pricey) score -= 1.5;
+    if (c.km > 0) score -= Math.min(2, c.km / 4);
+    return { score, fans, tags: [...tags] };
+  }
+  // Best first; ties keep their order. The top three that suit someone are the group's top picks.
+  function rankPlaces(list, ctx, per) {
+    const r = (list || []).map((o, i) => ({ o, i, ...scorePlace(o, { ...ctx, ...(per ? per(o) : {}) }) }))
+      .sort((a, b) => b.score - a.score || a.i - b.i);
+    r.forEach((x, i) => { x.top = i < 3 && x.score > 0 && x.tags.length > 0; });
+    return r;
+  }
+
+  // Group trips: members may move stops but not add or remove them. Returns each day's item ids, or null.
+  function movedOnly(before, after) {
+    if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) return null;
+    const ids = d => d.flat().map(x => x.id).sort().join('\n');
+    return ids(before) === ids(after) ? after.map(d => d.map(x => x.id)) : null;
+  }
+  // Rebuilds days from the saved stops in a new order (the server's member_move_days does the same).
+  function arrangeDays(old, order) {
+    if (!Array.isArray(order) || order.length !== old.length || !order.every(Array.isArray)) throw new Error('The itinerary has changed. Reload to see the latest.');
+    const byId = new Map(old.flat().map(x => [x.id, x])), want = order.flat();
+    if (want.length !== byId.size || new Set(want).size !== want.length || !want.every(id => byId.has(id))) throw new Error('Stops can only be moved. Ask the organiser to add or remove one.');
+    return order.map(d => d.map(id => JSON.parse(JSON.stringify(byId.get(id)))));
+  }
+  // Where everyone's staying: the ones we know, who hasn't said, the middle point, and whether they're over 2 km apart.
+  function groupStays(list) {
+    const known = (list || []).filter(s => typeof s.lat === 'number' && typeof s.lon === 'number'), missing = (list || []).filter(s => !known.includes(s)).map(s => s.who);
+    if (!known.length) return { known, missing, mid: null, spread: false };
+    const mid = { lat: known.reduce((a, s) => a + s.lat, 0) / known.length, lon: known.reduce((a, s) => a + s.lon, 0) / known.length };
+    return { known, missing, mid, spread: known.some(s => km(s, mid) > 1) };
+  }
+
+  const api = { movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

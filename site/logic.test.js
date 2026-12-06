@@ -778,3 +778,66 @@ test('voteSig changes when votes or options change, not when order does', () => 
   assert.equal(L.voteSig([{ id: 'x', extra: true }], {}), L.voteSig([], {}), 'extras (spare ideas) do not count');
   assert.match(a, /^[a-z0-9]{1,16}$/);
 });
+
+test('tasteKeys turns the group’s styles into place searches, most shared first', () => {
+  const k = L.tasteKeys([['Foodie', 'Museums'], ['Museums', 'Spa & beauty'], ['Museums', 'Hikes']], ['Vegan']);
+  assert.equal(k[0], 'museums');
+  assert.ok(k.includes('vegan') && k.includes('spa'));
+  assert.ok(k.length <= 4);
+  assert.deepEqual(L.tasteKeys([[]], []), []);
+  assert.deepEqual(L.tasteKeys([['Made up']], []), []);
+});
+
+test('scorePlace rewards trip settings and each member it suits, and marks pricey places down', () => {
+  const people = [['Foodie'], ['Museums'], ['Museums', 'Relaxed']];
+  const museum = { name: 'Galleria Borghese', kind: 'sight', blurb: 'Art Museum, popular on Foursquare' };
+  const spa = { name: 'QC Terme', kind: 'beauty', blurb: 'Day Spa' };
+  const park = { name: 'Villa Ada', kind: 'nature', blurb: 'Park' };
+  const m = L.scorePlace(museum, { trip: ['Culture'], people });
+  assert.equal(m.fans, 2);
+  assert.ok(m.tags.includes('Museums') && m.tags.includes('Culture'));
+  assert.ok(m.score > L.scorePlace(spa, { trip: ['Culture'], people }).score);
+  assert.equal(L.scorePlace(park, { trip: [], people }).fans, 1, 'a park suits the relaxed member');
+  const cheap = L.scorePlace(museum, { trip: [], people, pricey: false }), dear = L.scorePlace(museum, { trip: [], people, pricey: true });
+  assert.ok(cheap.score > dear.score);
+  assert.ok(L.scorePlace(museum, { trip: [], people, rating: 4.8 }).score > cheap.score, 'well rated places rise');
+});
+
+test('rankPlaces sorts by score and keeps the original order for ties', () => {
+  const list = [{ id: 'a', name: 'A', kind: 'food' }, { id: 'b', name: 'B', kind: 'sight', blurb: 'Museum' }, { id: 'c', name: 'C', kind: 'food' }];
+  const r = L.rankPlaces(list, { trip: [], people: [['Museums']] });
+  assert.deepEqual(r.map(x => x.o.id), ['b', 'a', 'c']);
+  assert.equal(r[0].top, true);
+  assert.equal(r[1].top, false, 'places that suit nobody are never top picks');
+});
+
+test('movedOnly gives the new order when stops were only moved, and null when any were added or removed', () => {
+  const a = { id: 'a' }, b = { id: 'b' }, c = { id: 'c' };
+  assert.deepEqual(L.movedOnly([[a, b], [c]], [[b], [c, a]]), [['b'], ['c', 'a']]);
+  assert.equal(L.movedOnly([[a, b], [c]], [[b], [c]]), null, 'removed');
+  assert.equal(L.movedOnly([[a], [c]], [[a, b], [c]]), null, 'added');
+  assert.equal(L.movedOnly([[a], [c]], [[a, c]]), null, 'a day dropped');
+});
+
+test('arrangeDays rebuilds days from the saved stops in a new order', () => {
+  const old = [[{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], [{ id: 'c', name: 'C' }]];
+  assert.deepEqual(L.arrangeDays(old, [['c'], ['b', 'a']]), [[{ id: 'c', name: 'C' }], [{ id: 'b', name: 'B' }, { id: 'a', name: 'A' }]]);
+  assert.throws(() => L.arrangeDays(old, [['c'], ['a']]), /only be moved/);
+  assert.throws(() => L.arrangeDays(old, [['c', 'a', 'b']]), /changed/);
+  assert.throws(() => L.arrangeDays(old, [['c', 'x'], ['a']]), /only be moved/);
+});
+
+test('groupStays finds everyone’s stays, the middle of them and whether they are spread out', () => {
+  const g = L.groupStays([{ who: 'You', lat: 41.9, lon: 12.45 }, { who: 'Mia', lat: 41.9, lon: 12.55 }, { who: 'Raj' }]);
+  assert.equal(g.known.length, 2);
+  assert.deepEqual(g.missing, ['Raj']);
+  assert.ok(Math.abs(g.mid.lon - 12.5) < 1e-9);
+  assert.equal(g.spread, true, 'about 8 km apart');
+  assert.equal(L.groupStays([{ who: 'You', lat: 41.9, lon: 12.5 }, { who: 'Mia', lat: 41.901, lon: 12.5 }]).spread, false);
+  assert.equal(L.groupStays([{ who: 'You' }]).mid, null);
+});
+
+test('scorePlace prefers places near the group’s middle when stays are known', () => {
+  const near = L.scorePlace({ name: 'X', kind: 'food' }, { people: [], km: 0.5 }), far = L.scorePlace({ name: 'X', kind: 'food' }, { people: [], km: 9 });
+  assert.ok(near.score > far.score);
+});

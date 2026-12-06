@@ -236,3 +236,31 @@ test('members can save a rebuilt itinerary and leave a group; outsiders cannot',
   await db.leave(t.id);
   row = R(); assert.equal(row.members.some(m => m.user_id === memberId), false); assert.equal(row.votes.some(v => v.user_id === memberId), false, 'their votes go too');
 });
+
+test('members can move stops but not add or remove them, and share where they are staying', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp({ ...ACCT, email: 'c@example.com', username: 'outsider.c' }); await db.signOut();
+  await db.signUp(ACCT); const ownerId = db.user.id;
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: [[{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], [{ id: 'c', name: 'C' }]], guests: [], saved: false });
+  await db.setStay(t.id, 'rome', { text: 'Hotel Roma', lat: 41.9, lon: 12.5, label: 'Via Roma' });
+  await db.invite(t.id, [memberId]); await db.signOut();
+  await db.signIn('c@example.com', ACCT.password);
+  await assert.rejects(db.moveDays(t.id, [['a', 'b'], ['c']]), /Only people/);
+  await assert.rejects(db.setStay(t.id, 'rome', { text: 'Hi' }), /Only people/);
+  assert.deepEqual(await db.stays(t.id), []);
+  await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); await db.join(t.id);
+  const moved = await db.moveDays(t.id, [['c'], ['b', 'a']]);
+  assert.deepEqual(moved, [[{ id: 'c', name: 'C' }], [{ id: 'b', name: 'B' }, { id: 'a', name: 'A' }]]);
+  await assert.rejects(db.moveDays(t.id, [['c'], ['b']]), /only be moved/);
+  await db.setStay(t.id, 'rome', { text: 'Trastevere flat', lat: 41.88, lon: 12.47 });
+  await db.setStay(t.id, 'rome', { text: 'Trastevere flat', lat: 41.881, lon: 12.47 });
+  await assert.rejects(db.setStay(t.id, 'rome', { text: '' }), /Type where/);
+  await assert.rejects(db.setStay(t.id, '../x', { text: 'x' }), /not valid/);
+  const all = await db.stays(t.id);
+  assert.equal(all.length, 2);
+  assert.deepEqual(all.find(s => s.user_id === memberId), { trip_id: t.id, user_id: memberId, stop_id: 'rome', text: 'Trastevere flat', lat: 41.881, lon: 12.47, label: null });
+  assert.equal(all.find(s => s.user_id === ownerId).text, 'Hotel Roma');
+  await db.clearStay(t.id, 'rome'); assert.equal((await db.stays(t.id)).length, 1);
+});
