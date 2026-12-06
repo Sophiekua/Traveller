@@ -1,0 +1,58 @@
+/* Traveller data layer: thin wrapper over Supabase. All access is limited by row level security. */
+(function () {
+  const cfg = window.TRAVELLER_CONFIG;
+  if (!cfg || !window.supabase) return;
+  const sb = window.supabase.createClient(cfg.url, cfg.key);
+  const ok = ({ data, error }) => { if (error) throw error; return data; };
+  const BUCKET = 'photos';
+
+  const DB = {
+    sb, user: null,
+    async session() { const { data } = await sb.auth.getSession(); this.user = data.session ? data.session.user : null; return this.user; },
+    onAuth(cb) { sb.auth.onAuthStateChange((event, s) => { this.user = s ? s.user : null; cb(event); }); },
+    async usernameFree(u) { return ok(await sb.rpc('username_available', { u })); },
+    async signUp({ email, password, username, display }) {
+      return ok(await sb.auth.signUp({ email, password, options: { data: { username, display_name: display }, emailRedirectTo: location.origin } }));
+    },
+    async signIn(email, password) { return ok(await sb.auth.signInWithPassword({ email, password })); },
+    async signOut() { await sb.auth.signOut(); this.user = null; },
+    async resetPassword(email) { return ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin })); },
+    async setPassword(password) { return ok(await sb.auth.updateUser({ password })); },
+
+    async myProfile() { return ok(await sb.from('profiles').select('*').eq('id', this.user.id).single()); },
+    async updateProfile(patch) { return ok(await sb.from('profiles').update(patch).eq('id', this.user.id).select().single()); },
+    async profiles(ids) { return ids.length ? ok(await sb.from('profiles').select('id,username,display_name,location,style,avatar_path').in('id', ids)) : []; },
+
+    async connections() { return ok(await sb.rpc('my_connections')); },
+    async searchUsers(q) { return ok(await sb.rpc('search_users', { q })); },
+    async request(addressee) { return ok(await sb.from('friendships').insert({ requester: this.user.id, addressee })); },
+    async accept(id) { return ok(await sb.from('friendships').update({ status: 'accepted' }).eq('id', id)); },
+    async unfriend(id) { return ok(await sb.from('friendships').delete().eq('id', id)); },
+
+    async trips() { return ok(await sb.from('trips').select('*').order('start_date', { ascending: false })); },
+    async members(tripIds) { return tripIds.length ? ok(await sb.from('trip_members').select('*').in('trip_id', tripIds)) : []; },
+    async insertTrip(row) { return ok(await sb.from('trips').insert(row).select().single()); },
+    async updateTrip(id, patch) { return ok(await sb.from('trips').update(patch).eq('id', id).select().single()); },
+    async deleteTrips(ids) { return ids.length ? ok(await sb.from('trips').delete().in('id', ids)) : null; },
+    async invite(tripId, userIds) { return userIds.length ? ok(await sb.from('trip_members').upsert(userIds.map(user_id => ({ trip_id: tripId, user_id })), { ignoreDuplicates: true })) : null; },
+    async uninvite(tripId, userId) { return ok(await sb.from('trip_members').delete().eq('trip_id', tripId).eq('user_id', userId)); },
+    async join(tripId) { return ok(await sb.from('trip_members').update({ status: 'joined' }).eq('trip_id', tripId).eq('user_id', this.user.id)); },
+    async votes(tripId) { return ok(await sb.from('votes').select('option_id,user_id').eq('trip_id', tripId)); },
+    async vote(tripId, optionId, on) {
+      return on ? ok(await sb.from('votes').insert({ trip_id: tripId, option_id: optionId, user_id: this.user.id }))
+        : ok(await sb.from('votes').delete().eq('trip_id', tripId).eq('option_id', optionId).eq('user_id', this.user.id));
+    },
+
+    // Photos live in <user id>/<public|private|avatar>/<random>.<ext>; friends can only read public and avatar.
+    photoPath(folder, ext) { return `${this.user.id}/${folder}/${crypto.randomUUID()}.${ext}`; },
+    async upload(path, file) { return ok(await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false })); },
+    async move(from, to) { return ok(await sb.storage.from(BUCKET).move(from, to)); },
+    async remove(paths) { return paths.length ? ok(await sb.storage.from(BUCKET).remove(paths)) : null; },
+    async sign(paths) {
+      if (!paths.length) return {};
+      const data = ok(await sb.storage.from(BUCKET).createSignedUrls(paths, 3600));
+      return Object.fromEntries(data.filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
+    },
+  };
+  window.DB = DB;
+})();
