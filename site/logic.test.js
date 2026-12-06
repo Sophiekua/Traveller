@@ -613,16 +613,16 @@ test('buildItinerary puts fewer places on short days', () => {
 test('itemCost uses the price people gave, else a rough figure for the kind of place and country', () => {
   assert.equal(L.itemCost({ kind: 'food', cost: '£25 per person' }, 3), 25);
   assert.equal(L.itemCost({ kind: 'sight', cost: 'Free' }, 3), 0);
-  assert.equal(L.itemCost({ kind: 'food', cost: '€20' }, 3), L.itemCost({ kind: 'food' }, 3), 'other currencies fall back to the estimate');
+  assert.equal(L.itemCost({ kind: 'food', cost: '££' }, 3), L.itemCost({ kind: 'food' }, 3), 'no amount falls back to the estimate');
   assert.ok(L.itemCost({ kind: 'food' }, 1) < L.itemCost({ kind: 'food' }, 4));
   assert.equal(L.itemCost({ kind: 'nature' }, 1), 0);
   assert.ok(L.itemCost({ kind: 'workshop' }, 3) > L.itemCost({ kind: 'sight' }, 3));
 });
 
 test('cleanBudget keeps a whole amount and who it covers', () => {
-  assert.deepEqual(L.cleanBudget({ amount: '850.6', per: 'person' }), { amount: 851, per: 'person' });
-  assert.deepEqual(L.cleanBudget({ amount: 2000, per: 'group' }), { amount: 2000, per: 'group' });
-  assert.deepEqual(L.cleanBudget({ amount: 300, per: 'x' }), { amount: 300, per: 'person' });
+  assert.deepEqual(L.cleanBudget({ amount: '850.6', per: 'person' }), { amount: 851, per: 'person', cur: 'GBP' });
+  assert.deepEqual(L.cleanBudget({ amount: 2000, per: 'group' }), { amount: 2000, per: 'group', cur: 'GBP' });
+  assert.deepEqual(L.cleanBudget({ amount: 300, per: 'x' }), { amount: 300, per: 'person', cur: 'GBP' });
   assert.equal(L.cleanBudget({ amount: 0 }), null);
   assert.equal(L.cleanBudget({ amount: -5 }), null);
   assert.equal(L.cleanBudget({ amount: 'lots' }), null);
@@ -643,4 +643,49 @@ test('dailyBudgetLevel turns a budget into a price level for picks', () => {
   assert.equal(L.dailyBudgetLevel({ amount: 800, per: 'person' }, 1, 5, 3), 3);
   assert.equal(L.dailyBudgetLevel({ amount: 2000, per: 'person' }, 1, 5, 3), 4);
   assert.equal(L.dailyBudgetLevel(null, 1, 5, 3), null);
+});
+
+test('beauty: spas, salons and massages are their own kind', () => {
+  assert.equal(L.guessKind('Aire Ancient Baths spa'), 'beauty');
+  assert.equal(L.guessKind('Nail salon on Rue X'), 'beauty');
+  assert.equal(L.guessKind('Thai massage'), 'beauty');
+  assert.equal(L.guessKind('Turkish hammam'), 'beauty');
+  assert.equal(L.guessKind('Old barber shop'), 'beauty');
+  assert.equal(L.guessKind('Wine bar'), 'food', 'bar is still food');
+  assert.equal(L.kindFromSchema('DaySpa'), 'beauty');
+  assert.equal(L.kindFromSchema(['HealthAndBeautyBusiness']), 'beauty');
+  assert.equal(L.cleanCard({ name: 'Glow Studio', kind: 'beauty' }).kind, 'beauty');
+  assert.ok(L.itemCost({ kind: 'beauty' }, 2) > 0);
+});
+
+test('currency: clean code, format and convert to and from pounds', () => {
+  assert.equal(L.cleanCur('EUR'), 'EUR');
+  assert.equal(L.cleanCur('xxx'), 'GBP');
+  assert.equal(L.cleanCur(undefined), 'GBP');
+  assert.equal(L.money(10, 'GBP'), '£10');
+  assert.equal(L.money(10, 'EUR'), '€' + Math.round(10 * L.CURRENCIES.EUR.r));
+  assert.equal(L.money(10, 'nope'), '£10');
+  assert.equal(L.toGBP(L.CURRENCIES.USD.r * 50, 'USD'), 50);
+  assert.equal(L.costText(0, 'EUR'), 'Free');
+  assert.equal(L.costText(0.5, 'GBP'), 'under £1');
+  assert.equal(L.costText(4, 'EUR'), '~€' + Math.round(4 * L.CURRENCIES.EUR.r));
+  assert.equal(L.costText(4), '~£4');
+});
+
+test('currency: prices people add in any currency become pounds', () => {
+  assert.equal(L.priceGBP('£25 pp'), 25);
+  assert.equal(L.priceGBP('€' + L.CURRENCIES.EUR.r * 20), 20);
+  assert.equal(L.priceGBP(Math.round(L.CURRENCIES.JPY.r * 10) + ' JPY'), 10);
+  assert.equal(L.priceGBP('¥' + Math.round(L.CURRENCIES.JPY.r * 10).toLocaleString('en')), 10);
+  assert.equal(L.priceGBP('Free'), 0);
+  assert.equal(L.priceGBP('££'), null);
+  assert.equal(L.itemCost({ kind: 'food', cost: '€' + L.CURRENCIES.EUR.r * 30 }, 2), 30);
+});
+
+test('currency: budgets keep their currency and are checked in pounds', () => {
+  assert.deepEqual(L.cleanBudget({ amount: 500, per: 'person', cur: 'EUR' }), { amount: 500, per: 'person', cur: 'EUR' });
+  assert.deepEqual(L.cleanBudget({ amount: 500, per: 'person', cur: 'bad' }), { amount: 500, per: 'person', cur: 'GBP' });
+  const r = L.CURRENCIES.EUR.r, c = L.spendCheck(100, { amount: Math.round(200 * r), per: 'person', cur: 'EUR' }, 1);
+  assert.equal(c.budget, 200); assert.equal(c.over, false);
+  assert.equal(L.dailyBudgetLevel({ amount: Math.round(800 * r), per: 'person', cur: 'EUR' }, 1, 5, 3), 3);
 });

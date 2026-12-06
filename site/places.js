@@ -25,7 +25,7 @@
   const PLACES = {};
 
   // Picks are asked from Claude once a city is chosen (Claude version only), then checked here before use.
-  const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping'];
+  const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping', 'beauty'];
   const SOURCE_HOSTS = ['guide.michelin.com', 'lonelyplanet.com', 'roughguides.com', 'timeout.com', 'cntraveler.com',
     'nationalgeographic.com', 'theguardian.com', 'eater.com', 'atlasobscura.com', 'worlds50best.com', 'theinfatuation.com', 'fodors.com', 'frommers.com', 'foursquare.com', 'openstreetmap.org'];
   const trusted = url => { try { const u = new URL(url); return u.protocol === 'https:' && SOURCE_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h)); } catch (x) { return false; } };
@@ -34,9 +34,9 @@
 
   const BUDGET_WORDS = { 1: 'The travellers are on a tight budget: favour free and low-cost places, street food and casual restaurants. ', 2: 'The travellers are on a modest budget: favour good-value places and mid-priced restaurants. ', 3: 'The travellers have a mid-range budget. ', 4: 'The travellers have a generous budget, so special restaurants and premium experiences are welcome. ' };
   const picksPrompt = (c, level) => `Suggest 12 things to do in ${c.name}, ${c.country} for a holiday itinerary. ${BUDGET_WORDS[level] || ''}Include at least 3 places to eat, ` +
-    `preferring Michelin Guide Bib Gourmand or recommended restaurants, plus sights, nature, activities and 1 or 2 hands-on workshops or classes (cooking, crafts, tastings) and 1 or 2 places to shop (local markets, design or craft shops, shopping streets) recommended by Lonely Planet, ` +
+    `preferring Michelin Guide Bib Gourmand or recommended restaurants, plus sights, nature, activities and 1 or 2 hands-on workshops or classes (cooking, crafts, tastings) and 1 or 2 places to shop (local markets, design or craft shops, shopping streets) and 1 spa, hammam or beauty treatment if the city is known for one, recommended by Lonely Planet, ` +
     `Rough Guides, Time Out, Condé Nast Traveler or well-known travel writers. Only include real places that are open and that you are confident about. ` +
-    `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity|workshop|shopping","lat":0,"lon":0,"note":"under 80 characters",` +
+    `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"note":"under 80 characters",` +
     `"source":"publication name","url":"https link to that publication's page about the place or city"}]}`;
 
   function cleanPicks(raw, c) {

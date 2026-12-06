@@ -40,7 +40,8 @@ function mix(a, b) {
 }
 
 const cleanQuery = q => { const s = String(q || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase(); return /^[\p{L}\p{N} '&.,-]{2,60}$/u.test(s) ? s : null; };
-const kindOf = cat => /shopping|mall|boutique|clothing|\bstore\b|bookstore|flea market|department|souvenir|antique|gift shop|\bshop\b|vintage|outlet|bazaar|souk/i.test(cat) && !/food|grocery|supermarket|convenience|farmers/i.test(cat) ? 'shopping'
+const kindOf = cat => /\bspa\b|salon|massage|beauty|nail|barber|hammam|sauna|wellness|day spa|bathhouse|onsen/i.test(cat) ? 'beauty'
+  : /shopping|mall|boutique|clothing|\bstore\b|bookstore|flea market|department|souvenir|antique|gift shop|\bshop\b|vintage|outlet|bazaar|souk/i.test(cat) && !/food|grocery|supermarket|convenience|farmers/i.test(cat) ? 'shopping'
   : /restaurant|caf|bar\b|food|bakery|\bpub\b|bistro|diner|eatery|market/i.test(cat) ? 'food'
   : /school|class|workshop|studio|course|lesson|craft/i.test(cat) ? 'workshop'
   : /museum|exhibit|public art|monument|landmark|church|temple|shrine|castle|palace|gallery|historic|memorial|cathedral|mosque/i.test(cat) ? 'sight'

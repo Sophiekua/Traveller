@@ -54,6 +54,7 @@
   function guessKind(name) {
     const n = name.toLowerCase();
     if (/\bclass|workshop|course|lesson|masterclass|tasting|pottery|making\b/.test(n)) return 'workshop';
+    if (/\bspas?\b|salon|massage|hammam|onsen|\bnails?\b|manicure|pedicure|beauty|barber|facial|wellness|sauna|bathhouse|thermal bath|ancient baths/.test(n)) return 'beauty';
     if (/shopping|\bmall\b|boutique|bazaar|\bsouk|flea market|department store|outlet|vintage|\bshops?\b|arcade|antique|design store|concept store/.test(n)) return 'shopping';
     if (/ramen|sushi|caf|restaurant|market|bar|bakery|pastel|food|eat|bistro|izakaya|tapas/.test(n)) return 'food';
     if (/park|garden|beach|hike|trail|lake|mountain|forest|gyoen/.test(n)) return 'nature';
@@ -317,7 +318,7 @@
     return rows.filter(r => r.some(c => c.trim()));
   }
 
-  const KIND_WORDS = [[/food|eat|restaurant|drink|cafe|café|bar/, 'food'], [/workshop|class|course|lesson/, 'workshop'], [/shop|boutique|souvenir|market stall/, 'shopping'], [/sight|see|museum|landmark|culture/, 'sight'],
+  const KIND_WORDS = [[/food|eat|restaurant|drink|cafe|café|bar/, 'food'], [/workshop|class|course|lesson/, 'workshop'], [/beauty|\bspa\b|salon|wellness|pamper|massage/, 'beauty'], [/shop|boutique|souvenir|market stall/, 'shopping'], [/sight|see|museum|landmark|culture/, 'sight'],
     [/nature|outdoor|park|garden|beach|hike/, 'nature'], [/activit|things to do|\bdo\b|experience/, 'activity']];
   const kindWord = s => { const v = String(s || '').toLowerCase().trim(); if (!v) return null; const m = KIND_WORDS.find(([re]) => re.test(v)); return m ? m[1] : null; };
   const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -330,11 +331,12 @@
     if (/\bfree\b/i.test(t)) return 'Free';
     const sym = /(?:^|[\s:])([£$€]{1,4})(?=\s|$)/.exec(t); return sym ? sym[1] : '';
   }
-  const WORD_KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping'];
+  const WORD_KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping', 'beauty'];
   // schema.org page types (from a website's structured data) to our kinds.
   function kindFromSchema(type) {
     const t = [].concat(type || []).join(' ').toLowerCase();
     if (/educationevent|course|workshop|class/.test(t)) return 'workshop';
+    if (/dayspa|healthandbeauty|beautysalon|hairsalon|nailsalon|\bspa\b/.test(t)) return 'beauty';
     if (/restaurant|food|cafe|coffee|barorpub|\bbar\b|bakery|winery|brewery|distillery|icecream/.test(t)) return 'food';
     if (/museum|landmark|historical|touristattraction|church|placeofworship|monument|gallery|zoo|aquarium|theater|castle/.test(t)) return 'sight';
     if (/store|shoppingcenter|shop\b|outletmall|market\b/.test(t)) return 'shopping';
@@ -525,34 +527,51 @@
   }
   // Rough spend per person (GBP) by kind of place and country price level 1 to 4, for budget checks only.
   // Meals not in the plan are counted per day. People's own prices in £ always win.
-  const SPEND = { food: [5, 12, 25, 40], sight: [3, 8, 15, 22], activity: [8, 20, 35, 50], workshop: [15, 35, 60, 85], nature: [0, 2, 4, 6], shopping: [0, 0, 0, 0] };
+  const SPEND = { food: [5, 12, 25, 40], sight: [3, 8, 15, 22], activity: [8, 20, 35, 50], workshop: [15, 35, 60, 85], nature: [0, 2, 4, 6], shopping: [0, 0, 0, 0], beauty: [10, 25, 45, 70] };
+  // Rough rates per £1 (December 2026), for showing estimates in the traveller's currency only.
+  const CURRENCIES = { GBP: { s: '£', r: 1 }, EUR: { s: '€', r: 1.15 }, USD: { s: '$', r: 1.33 }, CAD: { s: 'C$', r: 1.85 }, AUD: { s: 'A$', r: 2.02 },
+    NZD: { s: 'NZ$', r: 2.3 }, JPY: { s: '¥', r: 200 }, CNY: { s: 'CN¥', r: 9.6 }, HKD: { s: 'HK$', r: 10.4 }, SGD: { s: 'S$', r: 1.72 }, INR: { s: '₹', r: 115 },
+    KRW: { s: '₩', r: 1850 }, THB: { s: '฿', r: 43 }, AED: { s: 'AED ', r: 4.9 }, CHF: { s: 'CHF ', r: 1.07 }, SEK: { s: 'SEK ', r: 12.7 }, NOK: { s: 'NOK ', r: 13.5 },
+    DKK: { s: 'DKK ', r: 8.6 }, MXN: { s: 'MX$', r: 24.5 }, ZAR: { s: 'R', r: 24 } };
+  const SYMBOL_CUR = { '£': 'GBP', '€': 'EUR', '$': 'USD', '¥': 'JPY', '₹': 'INR', '₩': 'KRW', '฿': 'THB' };
+  const cleanCur = c => Object.prototype.hasOwnProperty.call(CURRENCIES, c) ? c : 'GBP';
+  const money = (gbp, cur) => { const c = CURRENCIES[cleanCur(cur)]; return c.s + Math.round((Number(gbp) || 0) * c.r).toLocaleString('en-GB'); };
+  const toGBP = (n, cur) => (Number(n) || 0) / CURRENCIES[cleanCur(cur)].r;
+  // A price someone typed, in any currency we know, as pounds. null when there's no amount.
+  function priceGBP(text) {
+    const t = String(text || '').trim(); if (/^free\b/i.test(t)) return 0;
+    const num = x => parseFloat(x.replace(/,/g, ''));
+    let m = /([£€$¥₹₩฿])\s?(\d[\d,]*(?:\.\d+)?)/.exec(t);
+    if (m) return Math.round(num(m[2]) / CURRENCIES[SYMBOL_CUR[m[1]]].r);
+    m = /(\d[\d,]*(?:\.\d+)?)\s?([A-Z]{3})\b|\b([A-Z]{3})\s?(\d[\d,]*(?:\.\d+)?)/.exec(t);
+    if (m) { const code = m[2] || m[3]; if (CURRENCIES[code]) return Math.round(num(m[1] || m[4]) / CURRENCIES[code].r); }
+    return null;
+  }
   const MEALS = [6, 15, 30, 45];
   const tierIx = t => Math.max(1, Math.min(4, Math.round(Number(t) || 2))) - 1;
   function itemCost(o, tier) {
-    const c = String((o && o.cost) || '').trim();
-    if (/^free\b/i.test(c)) return 0;
-    const m = /£\s?(\d[\d,]*(?:\.\d+)?)/.exec(c); if (m) return Math.round(parseFloat(m[1].replace(/,/g, '')));
+    const p = priceGBP(o && o.cost); if (p != null) return p;
     return (SPEND[o && o.kind] || SPEND.activity)[tierIx(tier)];
   }
   const mealsPerDay = tier => MEALS[tierIx(tier)];
   function cleanBudget(b) {
     if (!b || typeof b !== 'object') return null; const n = Math.round(Number(b.amount));
     if (!isFinite(n) || n <= 0 || n > 1e6) return null;
-    return { amount: n, per: b.per === 'group' ? 'group' : 'person' };
+    return { amount: n, per: b.per === 'group' ? 'group' : 'person', cur: cleanCur(b.cur) };
   }
   // Spend and budget per person. "way" over means more than 20% over.
   function spendCheck(spend, b, people) {
     const c = cleanBudget(b); if (!c) return null;
-    const budget = Math.round(c.per === 'group' ? c.amount / Math.max(1, people || 1) : c.amount), s = Math.round(spend);
+    const budget = Math.round(toGBP(c.per === 'group' ? c.amount / Math.max(1, people || 1) : c.amount, c.cur)), s = Math.round(spend);
     return { budget, spend: s, left: budget - s, over: s > budget, way: s > budget * 1.2 };
   }
   // 1 (shoestring) to 4 (splurge): what a day's budget buys against a normal day in that country (meals, two paid stops, getting around).
   function dailyBudgetLevel(b, people, days, tier) {
     const c = cleanBudget(b); if (!c) return null; const i = tierIx(tier);
-    const perDay = (c.per === 'group' ? c.amount / Math.max(1, people || 1) : c.amount) / Math.max(1, days || 1), normal = MEALS[i] + SPEND.food[i] + SPEND.activity[i] + FARES[i + 1][2] * 4;
+    const perDay = toGBP(c.per === 'group' ? c.amount / Math.max(1, people || 1) : c.amount, c.cur) / Math.max(1, days || 1), normal = MEALS[i] + SPEND.food[i] + SPEND.activity[i] + FARES[i + 1][2] * 4;
     const r = perDay / normal; return r < 0.6 ? 1 : r < 1.2 ? 2 : r < 2.2 ? 3 : 4;
   }
-  const costText = n => !(n > 0) ? 'Free' : n < 1 ? 'under £1' : '~£' + Math.round(n);
+  const costText = (n, cur) => !(n > 0) ? 'Free' : n * CURRENCIES[cleanCur(cur)].r < 1 ? 'under ' + CURRENCIES[cleanCur(cur)].s.trim() + '1' : '~' + money(n, cur);
   const leg = (a, b, mode, tier) => { const d = km(a, b); return { km: d, mins: travelMins(d, mode), cost: legCost(d, mode, tier) }; };
 
   // Order a day's places as a nearest-next walk starting at the base (where you're staying).
@@ -617,6 +636,6 @@
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
