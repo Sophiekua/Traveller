@@ -74,10 +74,10 @@ test('cleanPicks only links https sources on trusted sites', () => {
   assert.ok(SOURCE_HOSTS.includes('guide.michelin.com'));
 });
 
-test('cleanPicks trims long text and caps the list at 15', () => {
-  const many = Array.from({ length: 20 }, (_, i) => good(i, { note: 'n'.repeat(200), name: i + 'N'.repeat(100) }));
+test('cleanPicks trims long text and caps the list at 28', () => {
+  const many = Array.from({ length: 35 }, (_, i) => good(i, { note: 'n'.repeat(200), name: i + 'N'.repeat(100) }));
   const out = cleanPicks({ picks: many }, LIS);
-  assert.equal(out.length, 15);
+  assert.equal(out.length, 28);
   assert.ok(out.every(i => i[4].length <= 80 && i[0].length <= 60));
 });
 

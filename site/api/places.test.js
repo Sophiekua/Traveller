@@ -105,3 +105,35 @@ test('kindOf puts shops, malls and flea markets under shopping', () => {
   assert.equal(P.kindOf('Farmers Market'), 'food');
   assert.equal(P.kindOf('Bookstore'), 'shopping');
 });
+
+test('cleanInterests keeps known interest keys only, sorted, four at most', () => {
+  assert.deepEqual(P.cleanInterests('museums,spa,zzz,../x,museums'), ['museums', 'spa']);
+  assert.deepEqual(P.cleanInterests('music,beaches,hikes,markets,vegan'), ['beaches', 'hikes', 'markets', 'music']);
+  assert.deepEqual(P.cleanInterests(undefined), []);
+  assert.deepEqual(P.cleanInterests(['spa']), [], 'only a plain string');
+});
+
+test('handler adds places for the group’s interests and keeps food within a low budget', async () => {
+  const saved = global.fetch, key = process.env.FOURSQUARE_KEY, asked = [];
+  process.env.FOURSQUARE_KEY = 'k';
+  global.fetch = async u => { asked.push(u); const q = /query=([^&]+)/.exec(u)[1];
+    return { ok: true, json: async () => ({ results: [{ fsq_place_id: 'a' + asked.length, name: 'Place ' + decodeURIComponent(q), latitude: 41.9, longitude: 12.5, categories: [{ name: q === 'spa' ? 'Day Spa' : q === 'museum' ? 'Art Museum' : 'Restaurant' }] }] }) }; };
+  const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } };
+  try { await P({ query: { c: 'rome', i: 'spa,museums', p: '1' } }, r); } finally { global.fetch = saved; if (key === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = key; }
+  assert.ok(asked.some(u => /query=spa&/.test(u)), 'asks for spas');
+  assert.ok(asked.some(u => /query=museum&/.test(u)), 'asks for museums');
+  assert.ok(asked.some(u => /query=restaurant&.*max_price=1/.test(u)), 'cheap food for a shoestring budget');
+  const names = r.body.picks.map(p => p.name);
+  assert.ok(names.includes('Place spa') && names.includes('Place museum'));
+  assert.equal(r.body.picks.find(p => p.name === 'Place spa').kind, 'beauty');
+  assert.equal(r.code, 200);
+});
+
+test('handler ignores a budget level outside 1 to 4', async () => {
+  const saved = global.fetch, key = process.env.FOURSQUARE_KEY, asked = [];
+  process.env.FOURSQUARE_KEY = 'k';
+  global.fetch = async u => { asked.push(u); return { ok: true, json: async () => ({ results: [] }) }; };
+  const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } };
+  try { await P({ query: { c: 'rome', p: '9&x=1' } }, r); } finally { global.fetch = saved; if (key === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = key; }
+  assert.ok(asked.every(u => !/price/.test(u)));
+});

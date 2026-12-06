@@ -19,6 +19,9 @@
     const emit = ev => listeners.forEach(cb => cb(ev));
     const nextId = p => `${p}-${Date.now().toString(36)}-${++s.seq}`;
     const me = () => DB.user || fail('Not signed in');
+    // The trip, if you own it or were invited (joined only, when 'joined' is true). Anyone else gets an error.
+    const inTrip = (tripId, joined) => { const t = s.trips.find(x => x.id === tripId), u = me().id;
+      if (!t || (t.owner !== u && !s.members.some(m => m.trip_id === tripId && m.user_id === u && (!joined || m.status === 'joined')))) fail('Only people in this trip can do that'); return t; };
     const everyone = () => [...s.profiles, ...SAMPLE];
     const canSee = t => t.owner === me().id || s.members.some(m => m.trip_id === t.id && m.user_id === me().id);
     const objectURL = opts.objectURL || (f => (root.URL && root.URL.createObjectURL ? root.URL.createObjectURL(f) : ''));
@@ -105,6 +108,20 @@
       async setDays(tripId, days, sig) { const t = s.trips.find(x => x.id === tripId), u = me().id; if (!t) throw new Error('Trip not found');
         if (t.owner !== u && !s.members.some(m => m.trip_id === tripId && m.user_id === u && m.status === 'joined')) throw new Error('Only people in this trip can update its itinerary');
         t.days = copy(days); t.prefs = { ...(t.prefs || {}), sig }; save(); },
+      async moveDays(tripId, order) { const t = inTrip(tripId, true), old = t.days || [];
+        if (!Array.isArray(order) || order.length !== old.length || !order.every(Array.isArray)) fail('The itinerary has changed. Reload to see the latest.');
+        const byId = new Map(old.flat().map(x => [x.id, x])), want = order.flat();
+        if (want.length !== byId.size || new Set(want).size !== want.length || !want.every(id => byId.has(id))) fail('Stops can only be moved. Ask the organiser to add or remove one.');
+        t.days = order.map(d => d.map(id => copy(byId.get(id)))); t.updated_at = new Date().toISOString(); save(); return copy(t.days); },
+      async stays(tripId) { const u = me().id, t = s.trips.find(x => x.id === tripId);
+        if (!t || (t.owner !== u && !s.members.some(m => m.trip_id === tripId && m.user_id === u))) return [];
+        return copy((s.stays || []).filter(x => x.trip_id === tripId)); },
+      async setStay(tripId, stopId, v) { inTrip(tripId, false); if (!/^[a-z]{2,20}$/.test(String(stopId))) fail('That stay is not valid');
+        const text = String((v && v.text) || '').trim().slice(0, 120); if (!text) fail('Type where you’re staying');
+        const ok = typeof v.lat === 'number' && typeof v.lon === 'number' && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180;
+        const row = { trip_id: tripId, user_id: me().id, stop_id: stopId, text, lat: ok ? v.lat : null, lon: ok ? v.lon : null, label: v.label ? String(v.label).slice(0, 120) : null };
+        s.stays = (s.stays || []).filter(x => !(x.trip_id === tripId && x.user_id === row.user_id && x.stop_id === stopId)).concat([row]); save(); return copy(row); },
+      async clearStay(tripId, stopId) { const u = me().id; s.stays = (s.stays || []).filter(x => !(x.trip_id === tripId && x.user_id === u && x.stop_id === stopId)); save(); },
       async leave(tripId) { const u = me().id; s.votes = s.votes.filter(v => !(v.trip_id === tripId && v.user_id === u)); s.attendance = (s.attendance || []).filter(a => !(a.trip_id === tripId && a.user_id === u));
         s.removals = (s.removals || []).filter(r => !(r.trip_id === tripId && r.requested_by === u)); s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === u)); save(); },
       async notices() { return copy((s.notices || []).filter(n => n.user_id === me().id && !n.read_at).reverse().slice(0, 20)); },
