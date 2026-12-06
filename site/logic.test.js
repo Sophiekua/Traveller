@@ -387,3 +387,60 @@ test('docxText turns Word headings into section headings, not places', () => {
   assert.equal(L.docxText(xml), 'Paris ideas:\nFood:\nSeptime');
   assert.deepEqual(L.parseFile('d.txt', L.docxText(xml)), [{ name: 'Septime', kind: 'food' }]);
 });
+
+test('priceTier groups countries by typical local fares', () => {
+  assert.equal(L.priceTier('India'), 1);
+  assert.equal(L.priceTier('Spain'), 2);
+  assert.equal(L.priceTier('United Kingdom'), 3);
+  assert.equal(L.priceTier('Switzerland'), 4);
+  assert.equal(L.priceTier('Atlantis'), 2);
+});
+
+test('legCost: walking is free, taxis cost more with distance and price level', () => {
+  assert.equal(L.legCost(2, 'walk', 3), 0);
+  assert.ok(L.legCost(3, 'car', 3) > L.legCost(3, 'car', 1));
+  assert.ok(L.legCost(8, 'car', 3) > L.legCost(3, 'car', 3));
+  assert.ok(L.legCost(3, 'transit', 3) < L.legCost(3, 'car', 3));
+  assert.equal(L.legCost(0, 'car', 3), 0);
+});
+
+test('costText is short and honest', () => {
+  assert.equal(L.costText(0), 'Free');
+  assert.equal(L.costText(0.3), 'under £1');
+  assert.equal(L.costText(2.6), '~£3');
+  assert.equal(L.costText(12.2), '~£12');
+});
+
+test('leg gives distance, minutes and cost for a mode', () => {
+  const a = { lat: 48.85, lon: 2.35 }, b = { lat: 48.86, lon: 2.36 };
+  const w = L.leg(a, b, 'walk', 3), c = L.leg(a, b, 'car', 3);
+  assert.equal(w.cost, 0);
+  assert.ok(w.mins > c.mins);
+  assert.ok(c.cost > 0);
+  assert.equal(w.km, L.km(a, b));
+});
+
+test('routeFrom orders a day as a walk from the base to the nearest next stop', () => {
+  const base = { lat: 0, lon: 0 }, p = (id, lon) => ({ id, lat: 0, lon });
+  assert.deepEqual(L.routeFrom(base, [p('far', 0.3), p('near', 0.01), p('mid', 0.1)]).map(x => x.id), ['near', 'mid', 'far']);
+  assert.deepEqual(L.routeFrom(null, [p('a', 1), p('b', 2)]).map(x => x.id), ['a', 'b']);
+  assert.deepEqual(L.routeFrom(base, []), []);
+});
+
+test('bestBase sits in the middle of the plan, near the closest place', () => {
+  const r = L.bestBase([{ name: 'A', lat: 0, lon: 0 }, { name: 'B', lat: 0, lon: 0.02 }, { name: 'C', lat: 0.01, lon: 0.01 }]);
+  assert.ok(Math.abs(r.lat - 0.00333) < 1e-3 && Math.abs(r.lon - 0.01) < 1e-3);
+  assert.equal(r.near, 'C');
+  assert.equal(L.bestBase([]), null);
+});
+
+test('cleanStays keeps only valid stays for the trip stops', () => {
+  const out = L.cleanStays({ paris: { kind: 'area', text: ' Le Marais ', lat: 48.86, lon: 2.36, label: 'Le Marais, Paris' }, rome: { kind: 'bad' }, x: 1,
+    lyon: { kind: 'none' }, nice: { kind: 'address', text: 'x'.repeat(300), lat: 999, lon: 0 } }, ['paris', 'rome', 'lyon', 'nice']);
+  assert.deepEqual(out, { paris: { kind: 'area', text: 'Le Marais', lat: 48.86, lon: 2.36, label: 'Le Marais, Paris' }, lyon: { kind: 'none', text: '' }, nice: { kind: 'address', text: 'x'.repeat(120) } });
+});
+
+test('cleanLegModes keeps valid modes for sensible keys', () => {
+  assert.deepEqual(L.cleanLegModes({ 'a>b': 'car', 'base>c': 'walk', 'x>y': 'jet', ['k'.repeat(300)]: 'walk' }), { 'a>b': 'car', 'base>c': 'walk' });
+  assert.deepEqual(L.cleanLegModes(null), {});
+});

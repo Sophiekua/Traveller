@@ -153,7 +153,7 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .item.dragging{opacity:.4}
 .item time{font:600 15px 'Plus Jakarta Sans',sans-serif;white-space:nowrap}
 .item .dot{grid-row:span 2;width:12px;height:36px;border-radius:6px}
-.leg{font-size:13px;color:var(--soft);padding:4px 0 4px 26px;margin:2px 0;border-left:3px dotted var(--line);margin-left:14px}
+.leg{font-size:13px;color:var(--soft);padding:2px 0 2px 18px;margin:2px 0 2px 14px;border-left:2px dashed var(--line);display:flex;align-items:center;gap:4px;flex-wrap:wrap}.leg select.lm{width:auto;min-height:32px;padding:2px 26px 2px 8px;border:0;border-radius:10px;background-color:transparent;font-weight:700;font-size:13px;color:var(--ink);cursor:pointer}.leg select.lm:hover{background-color:var(--tint)}.base{font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center;padding:4px 0;min-width:0}.base .bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stay{border:0;padding:0;margin:0 0 12px}.seg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px}.seg label{display:flex;gap:6px;align-items:center;font-weight:600;min-height:32px}.staycard{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;background:var(--card)}.staycard p{margin:0 0 6px}.staycard ul{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}.staycard li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
 .leg.over{color:var(--warn);font-weight:800}
 details.menu{position:relative}
 details.menu summary{list-style:none;cursor:pointer;min-height:36px;min-width:36px;display:grid;place-items:center;border-radius:10px;font-weight:800;padding:0 8px}
@@ -421,6 +421,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
           <ol class="stops" id="stopList" aria-labelledby="sLbl"></ol>
           <label for="sq" style="margin-top:10px">Add a stop</label><input id="sq" type="search" autocomplete="off" placeholder="City or country" aria-describedby="sqMsg">
           <p class="hint" id="sqMsg" role="status"></p><div class="cities" id="sqRes"></div></div></fieldset>
+        <fieldset><legend>Where you’re staying</legend><p class="hint" style="margin-top:0">Each day starts from here. You can change it later.</p><div id="stayList"></div></fieldset>
         <fieldset><legend>Who’s going</legend>
           <div class="stepper" role="group" aria-label="Number of travellers"><button type="button" data-step-p="-1" aria-label="One fewer traveller">−</button><output id="people" aria-live="polite"></output><button type="button" data-step-p="1" aria-label="One more traveller">+</button></div>
           <div id="friendBox" class="panel" style="margin-top:14px" hidden>
@@ -483,7 +484,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
     <div class="head"><div><h1 id="h-it" tabindex="-1"></h1><p>Drag stops between days, or use each stop’s menu. Hops over your limit are flagged.</p></div>
       <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button></div></div>
     <div class="banner" id="itSave" role="status"></div>
-    <div class="days" id="days"></div>
+    <div id="stayBox" aria-live="polite"></div><div class="days" id="days"></div>
     <p class="sample">Sample places and approximate locations. Travel times are estimates.</p>
   </div>
 </section>
@@ -493,6 +494,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div class="chips" style="margin-top:18px"><button class="btn go" type="button" id="cYes">Yes, plan here</button><button class="btn" type="button" id="cNo">Pick again</button></div></dialog>
 <dialog id="editDlg" aria-labelledby="edTitle"><form id="edForm" method="dialog" novalidate><h2 id="edTitle">Edit profile</h2>
   <div><p class="lbl">Profile photo</p><div style="display:flex;gap:12px;align-items:center"><span id="edAv"></span><label class="btn sm" for="edPhoto" style="margin:0">Choose photo</label><input id="edPhoto" class="sr" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><button class="link" type="button" id="edPhotoRm">Remove</button></div><p class="err" id="edErr" role="status"></p></div>
+  <div id="edUserBox" hidden><label for="edUser">Username</label><input id="edUser" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="edUserHint"><p class="hint" id="edUserHint">Friends find you by this. 3 to 20 letters, numbers, dots or underscores.</p></div>
   <div><label for="edName">Display name</label><input id="edName" type="text" maxlength="30" required></div>
   <div><label for="edLoc">Current location</label><input id="edLoc" type="text" maxlength="60" list="locList" autocomplete="off"><datalist id="locList"></datalist><p class="hint">Used to suggest trips nearby. Only friends can see it.</p></div>
   <fieldset style="margin:0"><legend>Holiday vibe</legend><div class="chips" data-ed="vibes"></div></fieldset>
@@ -611,7 +613,7 @@ $('#tripKind').addEventListener('keydown', e => { const d = {ArrowRight:1,ArrowD
 function newTrip(city) {
   const fr = planWith ? [{h:planWith, st:LIVE ? 'pending' : 'in'}] : []; planWith = null;
   const nights = tripKind === 'day' ? 0 : tripKind === 'multi' ? 3 : 5;
-  return {people:fr.length + 1, friends:fr, city, stops:[{id:city.id, nights}], multi:tripKind === 'multi', start:isoLocal(addDays(today,60)), nights, vibes:new Set(ME.vibes), prefs:new Set(ME.prefs), diet:new Set(ME.diet), mode:ME.mode, maxKm:ME.maxKm, options:placesFor(city), votes:{}, days:null, hist:[]};
+  return {people:fr.length + 1, friends:fr, city, stops:[{id:city.id, nights}], multi:tripKind === 'multi', start:isoLocal(addDays(today,60)), nights, vibes:new Set(ME.vibes), prefs:new Set(ME.prefs), diet:new Set(ME.diet), mode:ME.mode, maxKm:ME.maxKm, options:placesFor(city), votes:{}, days:null, hist:[], stays:{}, legModes:{}};
 }
 function seedTokyo() {
   const t = newTrip(C('tokyo')); t.start = isoLocal(addDays(today,98)); t.people = 4;
@@ -819,7 +821,7 @@ function renderDetails() { steps(); const t = trip;
   $('#nights').textContent = TL.lengthText(t.nights); $('#people').textContent = t.people === 1 ? 'Just me' : `${t.people} people`;
   $$('[data-set]').forEach(el => chipSet(el, {vibes:VIBES,prefs:PREFS,diet:DIET}[el.dataset.set], t[el.dataset.set]));
   $('#modes').innerHTML = MODES.map(([k,l]) => `<button type="button" class="chip" role="radio" aria-checked="${t.mode===k}" data-mode="${k}">${l}</button>`).join('');
-  $('#range').value = t.maxKm; rangeText(); renderFriends(); }
+  $('#range').value = t.maxKm; rangeText(); renderFriends(); renderStays(); }
 function rangeText() { const k = trip.maxKm; $('#rangeOut').textContent = `${k} km`;
   $('#rangeHint').textContent = `About ${TL.travelMins(k, trip.mode)} min by ${MODES.find(m=>m[0]===trip.mode)[1].toLowerCase()} at most between stops.`; }
 $('#detForm').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !trip) return;
@@ -881,7 +883,7 @@ $('#gAdd').onclick = () => { const n = $('#gName').value.trim().slice(0,40);
 $('#detForm').addEventListener('submit', async e => { e.preventDefault();
   if (!trip.start || parseDate(trip.start) < today) { toast('Pick a start date from today on'); $('#start').focus(); return; }
   if (LIVE) { const b = e.submitter; b && (b.disabled = true); try { await liveSaveTrip(trip); } catch (x) { toast('Couldn’t save the trip. Try again.'); return; } finally { b && (b.disabled = false); } }
-  go('options'); });
+  t_locateAll(trip); go('options'); });
 
 /* ---------- options and voting ---------- */
 const members = () => [SELF, ...trip.friends.filter(f => f.st === 'in').map(f => f.h)];
@@ -1017,21 +1019,98 @@ const drop = $('#drop');
 ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); if (ev === 'drop') readFile(e.dataTransfer.files[0]); }));
 $('#submitVotes').onclick = async () => { if (LIVE && !trip.isOwner) { toast('Only the person who created the trip can build the itinerary'); return; } build(); if (LIVE) await liveRegister(trip); else registerIt(); go('itinerary'); toast('Itinerary ready'); };
 
+/* ---------- where you're staying ---------- */
+const STAY_OPTS = [['address','I have an address'],['area','I know the area'],['none','Not booked yet']];
+const stayName = st => st.text && !/^https?:/i.test(st.text) ? st.text : 'where you’re staying';
+const baseFor = (t, id) => { const st = (t.stays || {})[id]; return st && st.lat !== undefined ? {id:'base', lat:st.lat, lon:st.lon, name:stayName(st)} : null; };
+const routeDays = (t, days) => { const plan = TL.planStops(t.stops); return days.map((d, di) => TL.routeFrom(baseFor(t, plan[di] || t.stops[0].id), d)); };
+function renderStays() { const t = trip; t.stays = t.stays || {};
+  $('#stayList').innerHTML = t.stops.map(s => { const c = C(s.id), id = s.id, st = t.stays[id] || {kind:'none', text:''}, k = st.kind;
+    return `<fieldset class="stay"><legend class="lbl">${t.stops.length > 1 ? E(c.name) : 'In ' + E(c.name)}</legend><div class="seg">` +
+      STAY_OPTS.map(([v,l]) => `<label><input type="radio" name="sk-${id}" value="${v}" data-stayk="${id}" ${k===v?'checked':''}> ${l}</label>`).join('') + '</div>' +
+      (k === 'none' ? '<p class="hint">Once you’ve picked what to do, we’ll suggest the most central area for your plan and popular hotels there.</p>'
+       : `<label for="sq-${id}" class="sr">${k==='address'?'Address or hotel name':'Area or neighbourhood'} in ${E(c.name)}</label><input id="sq-${id}" type="text" maxlength="120" data-staytext="${id}" value="${E(st.text||'')}" aria-describedby="sh-${id}" placeholder="${k==='address'?'Hotel name, street address or Google Maps link':'e.g. old town, or near the main station'}">` +
+         `<p class="hint" id="sh-${id}">${st.label ? 'On the map: ' + E(st.label) : st.miss ? 'We couldn’t find that on the map. Try a fuller address or paste a Google Maps link.' : 'Only used to plan your days. It isn’t shown to other travellers.'}</p>`) + '</fieldset>'; }).join(''); }
+$('#stayList').addEventListener('change', e => { const r = e.target.closest('[data-stayk]'); if (!r) return; const id = r.dataset.stayk, old = trip.stays[id] || {};
+  trip.stays[id] = {kind:r.value, text: r.value === 'none' ? '' : old.text || ''}; if (r.value !== 'none' && old.lat !== undefined && old.kind !== 'none') Object.assign(trip.stays[id], {lat:old.lat, lon:old.lon, label:old.label});
+  renderStays(); const inp = $('#sq-' + id); (inp || $(`[data-stayk="${id}"][value="${r.value}"]`)).focus(); });
+$('#stayList').addEventListener('input', e => { const i = e.target.closest('[data-staytext]'); if (!i) return; const st = trip.stays[i.dataset.staytext];
+  if (st) { st.text = i.value.slice(0, 120); delete st.lat; delete st.lon; delete st.label; delete st.miss; } });
+// Finds the stay on the map: a pasted map link, then the address search (live site) or Claude (Claude version). Must be within 40 km of the city.
+async function locateStay(t, id) { const st = (t.stays || {})[id], c = C(id); if (!st || st.kind === 'none' || !st.text || st.lat !== undefined) return false;
+  const link = TL.coordsFromUrl(st.text); let got = link && TL.km(c, link) <= 40 ? {...link, label:'From your map link'} : null;
+  try {
+    if (!got && apiSite()) { const r = await fetch(`/api/stay?c=${encodeURIComponent(id)}&q=${encodeURIComponent(st.text)}`); if (r.ok) got = (await r.json()).found[0] || null; }
+    else if (!got && SAMPLE) { const j = await SAMPLE.json(`Where is "${st.text}" in ${c.name}, ${c.country}? Reply with JSON only: {"lat":0,"lon":0,"label":"short name, area"}. If you are not sure where it is, reply {"lat":null}.`);
+      if (j && typeof j.lat === 'number' && typeof j.lon === 'number' && TL.km(c, j) <= 40) got = {lat:j.lat, lon:j.lon, label:String(j.label || st.text).slice(0, 100) + ' (approximate)'}; }
+  } catch (x) { got = null; }
+  if (t.stays[id] !== st) return false;
+  if (got) { Object.assign(st, {lat:got.lat, lon:got.lon, label:got.label}); delete st.miss; } else st.miss = true;
+  return !!got; }
+function t_locateAll(t) { (t.stops || []).forEach(s => locateStay(t, s.id).then(ok => { if (!ok) return;
+  if (t.days) t.days = routeDays(t, t.days); if (LIVE && t.dbId) queueSave(t);
+  if (trip === t && location.hash === '#itinerary') renderDays(); if (trip === t && location.hash === '#new-details') renderStays(); })); }
+const HOTELS = {};
+function hotelsNear(id, b) { const key = `${id}:${b.lat.toFixed(3)},${b.lon.toFixed(3)}`;
+  if (!HOTELS[key]) HOTELS[key] = apiSite() ? fetch(`/api/stay?c=${encodeURIComponent(id)}&lat=${b.lat.toFixed(3)}&lon=${b.lon.toFixed(3)}`).then(r => r.ok ? r.json() : {hotels:[]}).catch(() => ({hotels:[]})) : Promise.resolve({hotels:[]});
+  return HOTELS[key]; }
+let stayEdit = null;
+function renderStayBox() { const t = trip, plan = TL.planStops(t.stops);
+  $('#stayBox').innerHTML = t.stops.filter(s => s.nights > 0 || (t.stays || {})[s.id]).map(s => { const id = s.id, c = C(id), st = (t.stays || {})[id] || {kind:'none'};
+    if (stayEdit === id) return `<div class="staycard"><label for="se-${id}">Where are you staying in ${E(c.name)}?</label><input id="se-${id}" type="text" maxlength="120" value="${E(st.text||'')}" placeholder="Hotel name, address, area or Google Maps link">
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn go" type="button" data-staysave="${id}" style="margin:0">Save</button><button class="btn sm" type="button" data-staycancel style="margin:0">Cancel</button></div><p class="err" id="se-msg" role="status"></p></div>`;
+    if (st.lat !== undefined) return `<div class="staycard"><p><span aria-hidden="true">⌂</span> <b>Staying in ${E(c.name)}:</b> ${E(/^https?:/i.test(st.text || '') ? 'your map link' : st.text || st.label)}${st.label && st.label !== st.text ? ` <span class="meta">(${E(st.label)})</span>` : ''} <button class="link" type="button" data-staych="${id}">Change<span class="sr"> where you’re staying in ${E(c.name)}</span></button></p></div>`;
+    const items = t.days.filter((d, di) => (plan[di] || t.stops[0].id) === id).flat(), best = TL.bestBase(items);
+    if (!best) return '';
+    const missed = st.kind !== 'none' && st.text ? `<p class="err" style="margin:0 0 6px">We couldn’t find “${E(st.text)}” on the map.</p>` : '';
+    return `<div class="staycard" data-best="${id}">${missed}<p><b>${st.kind === 'none' ? `Not booked in ${E(c.name)} yet?` : 'Best area for your plan'}</b> The most central spot for your plan is near <b>${E(best.near)}</b><span data-area></span>.</p>
+      <p class="plinks"><a href="https://www.google.com/maps/search/hotels/@${best.lat.toFixed(4)},${best.lon.toFixed(4)},15z" target="_blank" rel="noopener noreferrer">Hotels near here on Google Maps${NEWTAB}</a></p><ul data-hotels></ul>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-stayuse="${id}" style="margin:0">Plan from this area</button><button class="btn sm" type="button" data-staych="${id}" style="margin:0">I’ve booked somewhere</button></div></div>`; }).join('');
+  $$('#stayBox [data-best]').forEach(card => { const id = card.dataset.best, items = trip.days.filter((d, di) => (plan[di] || trip.stops[0].id) === id).flat(), best = TL.bestBase(items);
+    hotelsNear(id, best).then(j => { if (!card.isConnected) return;
+      if (j.area) card.querySelector('[data-area]').textContent = `, in ${j.area}`;
+      card.querySelector('[data-hotels]').innerHTML = (j.hotels || []).slice(0, 5).map((h, i) => `<li><b>${E(h.name)}</b><span class="plinks"><a href="${E(TL.mapsUrl(h.name, C(id).name))}" target="_blank" rel="noopener noreferrer">Map<span class="sr"> of ${E(h.name)}</span>${NEWTAB}</a></span><button class="link" type="button" data-hotel="${id}:${i}">I’m staying here<span class="sr">: ${E(h.name)}</span></button></li>`).join('');
+      card._hotels = j.hotels || []; }); }); }
+$('#stayBox').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const t = trip;
+  const replan = (id, msg) => { setDays(routeDays(t, t.days)); toast(msg); };
+  if (b.dataset.staych) { stayEdit = b.dataset.staych; renderStayBox(); $('#se-' + stayEdit).focus(); return; }
+  if (b.dataset.staycancel !== undefined) { const id = stayEdit; stayEdit = null; renderStayBox(); const f = $(`[data-staych="${id}"]`); f && f.focus(); return; }
+  if (b.dataset.staysave) { const id = b.dataset.staysave, text = $('#se-' + id).value.trim().slice(0, 120);
+    if (!text) { $('#se-msg').textContent = 'Type where you’re staying, or press Cancel.'; return; }
+    t.stays[id] = {kind:'address', text}; b.disabled = true; $('#se-msg').textContent = 'Finding it on the map…';
+    const ok = await locateStay(t, id); stayEdit = null;
+    if (ok) replan(id, 'Days now start from where you’re staying'); else { renderDays(); toast('Couldn’t find that on the map'); }
+    if (LIVE) queueSave(t); return; }
+  if (b.dataset.stayuse) { const id = b.dataset.stayuse, plan = TL.planStops(t.stops), best = TL.bestBase(t.days.filter((d, di) => (plan[di] || t.stops[0].id) === id).flat()),
+      area = (b.closest('.staycard').querySelector('[data-area]').textContent || '').replace(/^, in /, '');
+    t.stays[id] = {kind:'area', text:`Near ${best.near}${area ? ', ' + area : ''}`, lat:best.lat, lon:best.lon}; replan(id, 'Planning from the most central area'); return; }
+  if (b.dataset.hotel) { const [id, i] = b.dataset.hotel.split(':'), h = (b.closest('.staycard')._hotels || [])[+i]; if (!h) return;
+    t.stays[id] = {kind:'address', text:h.name, lat:h.lat, lon:h.lon, label:h.note || h.name}; replan(id, `Days now start from ${h.name}`); } });
+
 /* ---------- itinerary ---------- */
 function build() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id);
   const top = TL.tally(ids, t.votes).filter(r => r.count > 0).slice(0, quota()).map(r => t.options.find(o => o.id === r.id));
-  t.hist = []; t.days = TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops); }
+  t.hist = []; t.days = routeDays(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops)); }
 function setDays(d) { if (LIVE && !trip.isOwner) { toast('Only the person who created the trip can change the itinerary'); return; } trip.hist.push(trip.days); trip.days = d; renderDays(); if (LIVE) queueSave(trip); }
+const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car','Taxi']];
+$('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
+  trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
+  const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
 function renderDays() { steps(); itBanner(); const started = parseDate(trip.start) <= today && (!LIVE || trip.isOwner); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
   $('#undo').disabled = !t.hist.length;
   const spare = t.options.filter(o => !o.extra && !used.has(o.id));
-  $('#days').innerHTML = t.days.map((d,di) => { const lg = TL.legs(d, t.maxKm, t.mode); let mins = 9*60 + 30;
-    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span></h3><ol>` +
-     d.map((x,i) => { if (i) mins = Math.ceil((mins + 90 + lg[i-1].mins)/15)*15; const time = `${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`;
-      return (i ? `<li class="leg ${lg[i-1].over?'over':''}">${lg[i-1].km.toFixed(1)} km · ${lg[i-1].mins} min${lg[i-1].over?' · over your limit':''}</li>` : '') +
+  renderStayBox();
+  $('#days').innerHTML = t.days.map((d,di) => { const cid = plan[di] || t.stops[0].id, base = baseFor(t, cid), tier = TL.priceTier(C(cid).country); let mins = 9*60 + 30, tMins = 0, tCost = 0;
+    const lg = d.map((x, i) => { const from = i ? d[i-1] : base; if (!from) return null; const key = `${i ? from.id : 'base'}>${x.id}`, mode = (t.legModes || {})[key] || t.mode;
+      const l = TL.leg(from, x, mode, tier); tMins += l.mins; tCost += l.cost; return {...l, key, mode, over: l.km > t.maxKm, from: i ? from.name : base.name}; });
+    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span></h3>` +
+     (d.length > 1 || base ? `<p class="meta" style="margin:-4px 0 8px">Travel: ${tMins} min · ${TL.costText(tCost)}${tCost ? ' (estimate)' : ''}</p>` : '') + '<ol>' +
+     (base && d.length ? `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Start: ${E(base.name)}</span></li>` : '') +
+     d.map((x,i) => { const l = lg[i]; if (l) mins = Math.ceil((mins + (i ? 90 : 0) + l.mins)/15)*15; const time = `${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`;
+      return (l ? `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.mins} min · ${TL.costText(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}</span></li>` : '') +
       `<li class="item" draggable="true" data-id="${E(x.id)}"><span class="dot" style="background:${KCOL[x.kind]}" aria-hidden="true"></span><time>${time}</time>
        <details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
@@ -1053,8 +1132,8 @@ $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); i
   const items = [...d.querySelectorAll('.item')].filter(x => x.dataset.id !== dragId); let idx = items.findIndex(x => e.clientY < x.getBoundingClientRect().top + x.offsetHeight/2); if (idx < 0) idx = items.length;
   setDays(TL.moveItem(trip.days, dragId, +d.dataset.day, idx)); toast(`Moved to day ${+d.dataset.day+1}`); });
 $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (LIVE) queueSave(trip); toast('Undone'); };
-$('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(TL.buildStops(all, trip.stops)); toast('Re-planned by distance'); };
-$('#itMode').onchange = e => { trip.mode = e.target.value; renderDays(); };
+$('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(routeDays(trip, TL.buildStops(all, trip.stops))); toast('Re-planned by distance'); };
+$('#itMode').onchange = e => { trip.mode = e.target.value; trip.legModes = {}; renderDays(); if (LIVE) queueSave(trip); };
 $('#share').onclick = () => { const guests = trip.friends.filter(f => f.st === 'guest').map(f => f.name), app = trip.friends.filter(f => f.st !== 'guest').map(f => user(f.h).n);
   $('#eGuests').textContent = (app.length ? `${app.join(', ')} ${app.length>1?'see':'sees'} this in the app. ` : '') + (guests.length ? `${guests.join(', ')} ${guests.length>1?'don’t':'doesn’t'} have an account, so copy this and send it to them.` : 'Copy this to send it anywhere, even to friends without an account.');
   $('#eText').value = TL.shareText(trip.city.name, trip.days); $('#exportDlg').showModal(); };
@@ -1096,7 +1175,7 @@ function renderProfile() {
   $('#prAv').innerHTML = avOf(h).replace('class="av"', 'class="av xl"');
   $('#h-pr').textContent = mine ? 'My profile' : u.n;
   $('#prLocked').hidden = ok; $('#prBody').hidden = !ok;
-  $('#prActs').innerHTML = mine ? '<button class="btn go" type="button" id="edOpen">Edit profile</button>' + (LIVE ? '<button class="btn" type="button" id="signOut">Sign out</button>' : '') : `<a class="btn" href="#friends">Back to friends</a>${ok?`<button class="btn go" type="button" data-fr="plan" data-h="${E(h)}">Plan a trip together</button>`:''}`;
+  $('#prActs').innerHTML = mine ? '<button class="btn go" type="button" id="edOpen">Edit profile</button>' + (LIVE && !window.TRAVELLER_CONFIG.local ? '<button class="btn" type="button" id="signOut">Sign out</button>' : '') : `<a class="btn" href="#friends">Back to friends</a>${ok?`<button class="btn go" type="button" data-fr="plan" data-h="${E(h)}">Plan a trip together</button>`:''}`;
   if (!ok) { $('#prSub').textContent = '@' + h; return; }
   const loc = mine ? ME.loc : LOCS[h] || '';
   $('#prSub').textContent = `@${mine ? ME.handle : h}${loc ? ' · Based in ' + loc : ''}`;
@@ -1240,10 +1319,11 @@ function edPaint() { $('#edAv').innerHTML = draft.photo ? `<span class="av xl" a
   $$('[data-ed]').forEach(el => chipSet(el, {vibes:VIBES,prefs:PREFS,diet:DIET}[el.dataset.ed], draft[el.dataset.ed])); $('#edKmOut').textContent = draft.maxKm + ' km'; }
 $('#profile').addEventListener('click', e => { if (!e.target.closest('#edOpen')) return;
   draft = {...ME, file:null, vibes:new Set(ME.vibes), prefs:new Set(ME.prefs), diet:new Set(ME.diet)};
-  $('#edName').value = ME.name; $('#edLoc').value = ME.loc; $('#edErr').textContent = '';
+  const own = LIVE && window.TRAVELLER_CONFIG.local; $('#edUserBox').hidden = !own; $('#edUser').value = ME.handle || '';
+  $('#edName').value = own && ME.name === ME.handle ? '' : ME.name; $('#edLoc').value = ME.loc; $('#edErr').textContent = '';
   $('#locList').innerHTML = CITIES.map(c => `<option value="${E(c.name)}, ${E(c.country)}">`).join('');
   $('#edMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===ME.mode?'selected':''}>${l}</option>`).join('');
-  $('#edKm').value = ME.maxKm; edPaint(); $('#edTitle').textContent = 'Edit profile'; $('#editDlg').showModal(); $('#edName').focus(); });
+  $('#edKm').value = ME.maxKm; edPaint(); $('#edTitle').textContent = 'Edit profile'; $('#editDlg').showModal(); (own ? $('#edUser') : $('#edName')).focus(); if (own) $('#edUser').select(); });
 // first sign-in: ask for location and travel style straight away
 function setupIfNew() { if (!ME.isNew) return; ME.isNew = false; location.hash = 'profile'; show();
   setTimeout(() => { const b = $('#edOpen'); if (!b) return; b.click(); $('#edTitle').textContent = 'Set up your profile'; }, 60); }
@@ -1258,6 +1338,8 @@ $('#edKm').addEventListener('input', e => { draft.maxKm = +e.target.value; $('#e
 $('#edCancel').onclick = () => $('#editDlg').close();
 $('#edForm').addEventListener('submit', async e => { e.preventDefault(); const name = $('#edName').value.trim();
   if (!name) { $('#edErr').textContent = 'Add a display name.'; $('#edName').focus(); return; }
+  if (!$('#edUserBox').hidden && $('#edUser').value.trim().toLowerCase() !== ME.handle) {
+    try { const p = await DB.setUsername($('#edUser').value); ME.handle = draft.handle = p.username; } catch (x) { $('#edErr').textContent = x.message + '.'; $('#edUser').focus(); return; } }
   if (LIVE) { try { await liveSaveProfile(name); } catch (x) { $('#edErr').textContent = 'Couldn’t save your profile. Try again.'; return; } }
   delete draft.file; Object.assign(ME, draft, {name, loc:$('#edLoc').value.trim().slice(0,60), mode:$('#edMode').value}); $('#editDlg').close(); paintMe(); renderProfile(); toast('Profile saved'); });
 /* ---------- live mode: Supabase-backed data ---------- */
@@ -1265,16 +1347,17 @@ let TRIPS = [];
 const ID2H = {};
 const keyOf = id => id === DB.user.id ? SELF : ID2H[id] || 'id:' + id;
 const idOf = h => h === SELF ? DB.user.id : (USERS.find(u => u.h === h) || {}).id;
-const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {})}));
+const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
-    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet]}, options:packOpts(t.options), days:TL.packDays(t.days),
+    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}}, options:packOpts(t.options), days:TL.packDays(t.days),
     guests:t.friends.filter(f => f.st === 'guest').map(f => f.name), saved:!!t.saved};
 }
 function rowToTrip(r, mem) {
   const t = {dbId:r.id, ownerId:r.owner, isOwner:r.owner === DB.user.id, city:C(r.city_id), stops:Array.isArray(r.stops) && r.stops.length ? r.stops.filter(s => s && CITIES.some(c => c.id === s.id)) : [{id:r.city_id, nights:r.nights}], start:r.start_date, nights:r.nights, people:r.people,
     vibes:new Set(r.prefs.vibes || []), prefs:new Set(r.prefs.prefs || []), diet:new Set(r.prefs.diet || []), mode:r.mode, maxKm:r.max_km,
     options:r.options && r.options.length ? r.options : placesFor(C(r.city_id)), votes:{}, days:r.days, hist:[], saved:r.saved, myStatus:null};
+  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes);
   t.phase = TL.tripPhase(t.start, t.nights, today);
   const others = mem.filter(m => m.trip_id === r.id && m.user_id !== DB.user.id).map(m => ({h:keyOf(m.user_id), st:m.status === 'joined' ? 'in' : 'pending'}));
   if (!t.isOwner) others.unshift({h:keyOf(r.owner), st:'in'});
@@ -1415,8 +1498,6 @@ async function startLive() {
   try { if (local) await loadScript('localdb.js'); else { await loadScript(...SUPA_JS); await loadScript('db.js'); } } catch (x) { show(); return; }
   if (!window.DB) { show(); return; }
   LIVE = true; $('#demoNote').textContent = local ? 'This version keeps your account and trips in this browser only. Use the full site to share plans with real friends.' : '';
-  if (local) $('#t-up2').click();
-  if (local) $('#authSub').textContent = 'Create an account to start planning. In this version everything stays in your browser, and sample people like @mia_travels can be added as friends.';
   // clear demo data
   [HIST, FRPH, LOCS, STY, INFO].forEach(o => Object.keys(o).forEach(k => delete o[k])); ITS = []; LIS = null; USERS.length = 0;
   FR.friends.length = FR.incoming.length = FR.sent.length = 0;
@@ -1426,7 +1507,8 @@ async function startLive() {
     if (ev === 'SIGNED_IN' && !loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } if (location.hash === '#auth' || !location.hash) location.hash = 'home'; show(); setupIfNew(); }
     if (ev === 'SIGNED_OUT') { loaded = false; }
   });
-  if (await DB.session()) { if (!loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } } }
+  if (local) await DB.start();
+  else if (await DB.session()) { if (!loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } } }
   show(); setupIfNew();
 }
 

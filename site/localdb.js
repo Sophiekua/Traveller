@@ -38,6 +38,19 @@
         emit('SIGNED_IN');
         return { session: { user: { id } } };
       },
+      // Claude version: no sign-in page. A browser-only account is made on first visit; the person picks a username during profile set-up.
+      async start() {
+        if (await this.session()) { emit('SIGNED_IN'); return this.user; }
+        let u; do { u = 'traveller' + String(Math.floor(1000 + Math.random() * 9000)); } while (!(await this.usernameFree(u)));
+        await this.signUp({ email: u + '@browser.local', password: Math.random().toString(36).slice(2) + Date.now(), username: u, display: '' });
+        return this.user;
+      },
+      async setUsername(raw) {
+        const u = String(raw || '').trim().toLowerCase(), p = s.profiles.find(x => x.id === me().id);
+        if (!/^[a-z0-9._]{3,20}$/.test(u)) fail('Use 3 to 20 letters, numbers, dots or underscores');
+        if (u !== p.username && !(await this.usernameFree(u))) fail('That username is taken');
+        p.username = u; save(); return copy(p);
+      },
       async signIn(email, password) {
         const a = s.accounts.find(x => x.email === String(email).toLowerCase() && x.password === password);
         if (!a) fail('Invalid login credentials');
