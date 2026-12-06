@@ -61,3 +61,25 @@ test('handler validates input and caches answers', async () => {
   const r3 = res(); await K.handler({ method: 'POST', query: {} }, r3);
   assert.equal(r3.code, 405);
 });
+
+test('pageInfo reads name, type, cost, area and location from schema.org data', () => {
+  const html = '<title>Da Enzo | Rome</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"Da Enzo al 29","priceRange":"££","address":{"streetAddress":"Via dei Vascellari 29","addressLocality":"Roma"},"geo":{"latitude":41.888,"longitude":12.477}}</script>';
+  assert.deepEqual(K.pageInfo(html), { site: '', title: 'Da Enzo | Rome', name: 'Da Enzo al 29', kind: 'food', cost: '££', where: 'Via dei Vascellari 29, Roma', lat: 41.888, lon: 12.477 });
+  const ev = '<meta property="og:title" content="Pasta class"><script type="application/ld+json">[{"@graph":[{"@type":"EducationEvent","name":"Pasta making class","offers":{"price":"45","priceCurrency":"EUR"},"location":{"name":"Monti"}}]}]</script>';
+  assert.deepEqual(K.pageInfo(ev), { site: '', title: '', name: 'Pasta making class', kind: 'workshop', cost: '45 EUR', where: 'Monti' });
+  assert.deepEqual(K.pageInfo('<script type="application/ld+json">{bad</script><meta property="og:title" content="Pantheon">'), { site: '', title: '', name: 'Pantheon' });
+});
+
+test('check reads a place card from a link given on its own', async () => {
+  const html = '<title>Da Enzo</title><script type="application/ld+json">{"@type":"Restaurant","name":"Da Enzo al 29","priceRange":"££","address":"Via dei Vascellari 29"}</script>';
+  const r = await K.check('https://www.daenzoal29.com/', '', { fetchPage: async () => page(200, { 'content-type': 'text/html' }, html) });
+  assert.deepEqual(r, { ok: true, url: 'https://www.daenzoal29.com/', host: 'www.daenzoal29.com', official: true, listing: false, title: 'Da Enzo', safe: null,
+    name: 'Da Enzo al 29', kind: 'food', cost: '££', where: 'Via dei Vascellari 29' });
+  const l = await K.check('https://www.tripadvisor.com/x', '', { fetchPage: async () => page(200, { 'content-type': 'text/html' }, '<meta property="og:title" content="Roscioli, Rome">') });
+  assert.equal(l.official, false); assert.equal(l.name, 'Roscioli, Rome');
+});
+
+test('handler takes a link without a name', async () => {
+  let code = 0; const res = { setHeader() {}, status(c) { code = c; return { json() {} }; } };
+  await K.handler({ method: 'GET', query: { u: '' } }, res); assert.equal(code, 400);
+});

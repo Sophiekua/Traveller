@@ -70,6 +70,13 @@ section.blk{margin-bottom:32px}
 .post>.meta,.post>span:last-child{padding:0 4px}
 .post .pic{height:96px;border-radius:12px;margin-bottom:4px;display:grid;place-items:end start;padding:10px 12px;font:700 20px 'Plus Jakarta Sans',sans-serif;color:#1e2b2f;overflow:hidden;position:relative}
 .post .pic>b{position:relative;z-index:1}
+.review{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card)}.review h3{margin:0 0 4px}
+.rvlist{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px;max-height:60vh;overflow:auto}
+.rv{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px}.rv>input[type=checkbox]{width:22px;height:22px;margin-top:10px;flex:none;accent-color:var(--act)}
+.rv.off{opacity:.55}.rvb{flex:1;min-width:0;display:grid;gap:6px}.rvb .meta{margin:0;font-size:13px}
+.rvname{font-weight:700}.rvrow{display:grid;grid-template-columns:minmax(110px,1fr) minmax(80px,.7fr) minmax(120px,1.4fr);gap:6px}
+@media (max-width:560px){.rvrow{grid-template-columns:1fr 1fr}.rvrow>:last-child{grid-column:1/-1}}
+.rvbtns{display:flex;gap:8px;flex-wrap:wrap}
 .pwrap{position:relative;display:flex}.pwrap>.post{flex:1}
 .pdel{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,#fff 85%,transparent);color:var(--ink);cursor:pointer;opacity:.75}
 .pdel:hover,.pdel:focus-visible{opacity:1;color:#b3261e;border-color:#b3261e}
@@ -465,10 +472,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
           <div class="drop" id="drop"><p><b>Drop a file here</b> or</p><label class="btn" for="file" style="margin:8px auto 0;display:inline-flex">Choose a file</label><input id="file" type="file" class="sr" accept=".txt,.md,.csv,.tsv,.xlsx,.docx,.json,.geojson,.kml,.gpx,.pdf">
             <p class="hint" style="margin-top:8px">Spreadsheets (.csv, .xlsx), Word (.docx) and text notes, Google Maps saved lists (Google Takeout .csv or .json), and map files (.kml, .gpx). Columns like Name, Website, Type, Notes, Latitude and Longitude are picked up automatically.</p></div>
           <label for="paste" style="margin-top:16px">Or paste places and links</label>
-          <textarea id="paste" placeholder="One per line, e.g.&#10;Ichiran Ramen&#10;https://maps.google.com/?q=Golden+Gai"></textarea>
+          <textarea id="paste" placeholder="One per line, with prices and notes under each, e.g.&#10;Ichiran Ramen&#10;Cost: ¥1,200&#10;https://www.example-restaurant.com"></textarea>
           <label class="share" style="margin-top:12px"><input type="checkbox" id="shareList" checked> <span>Share these places with other travellers. Your name isn’t shown, and others only see a place once 2 travellers have added it.</span></label>
-          <button class="btn go" type="button" id="pasteBtn" style="margin-top:10px">Add to options</button>
-          <p class="err" id="upMsg" role="status"></p>
+          <button class="btn go" type="button" id="pasteBtn" style="margin-top:10px">Read list</button>
+          <p class="err" id="upMsg" role="status" aria-live="polite"></p>
+          <div id="upReview"></div>
           <div id="mineBox" hidden><h3 style="margin-top:18px">Places you’ve shared in <span id="mineCity"></span></h3><ul class="mine" id="mineList"></ul></div>
         </div>
       </div>
@@ -911,7 +919,7 @@ function renderOptions() { steps(); const t = trip;
   renderPicks(); }
 function optCard(o) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o);
   const match = (trip.vibes.has('Foodie') && o.kind === 'food') || (trip.vibes.has('Nature') && o.kind === 'nature') || (trip.vibes.has('Culture') && o.kind === 'sight');
-  return `<article class="opt ${mine?'voted':''}"><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span><h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>${placeLinks(o)}
+  return `<article class="opt ${mine?'voted':''}"><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span><h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>${o.cost || o.where ? `<p class="meta">${[o.cost && 'Cost: ' + o.cost, o.where].filter(Boolean).map(E).join(' · ')}</p>` : ''}${placeLinks(o)}
    <p>${o.src==='list'?'<span class="pill">From your list</span> location to confirm':o.src==='community'?'<span class="pill">From travellers</span> location to confirm':o.src==='added'?'<span class="pill">Added by you</span>'+(o.exact?'':' location to confirm'):`${km.toFixed(1)} km from centre`}${match?' · <b>matches your vibe</b>':''}</p>
    <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
    <button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button></footer></article>`; }
@@ -930,16 +938,64 @@ $('#options').addEventListener('click', e => { const b = e.target.closest('[data
   const id = b.dataset.vote; renderOptions(); const nb = $(`[data-vote="${CSS.escape(id)}"]`); nb && nb.focus(); });
 $$('[role=tab]').forEach((tab, i, all) => { tab.onclick = () => { all.forEach(x => { const on = x === tab; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#'+x.getAttribute('aria-controls')).hidden = !on; }); tab.focus(); };
   tab.onkeydown = e => { const d = {ArrowRight:1,ArrowLeft:-1}[e.key]; if (d) all[(i+d+all.length)%all.length].click(); }; });
-function addList(text) { addEntries(TL.parseFile('pasted.txt', text)); }
-// Adds imported places as options. Real coordinates are kept when they are near the city; otherwise the spot is marked "location to confirm".
-function addEntries(entries) { const msg = $('#upMsg'), shared = [];
-  const listCity = stopFilter !== 'all' ? C(stopFilter) : trip.city;
+function addList(text) { const t = String(text || '').trim(); if (t) prepare(TL.parseFile('pasted.txt', t), t); }
+/* ---------- imports: read, tidy, enrich, then the person confirms before anything is added ---------- */
+// Best source first: the file itself, then each link's own page (name, type, price, address), then a map search for the address.
+// Claude is only used in the Claude version, where the server APIs can't be reached, to group a messy list into one card per place.
+let review = null;
+const fromLinkName = e => { try { const h = new URL(e.url).hostname.replace(/[^a-z0-9]/gi, '').toLowerCase(), n = TL.placeKey(e.name).replace(/[^a-z0-9]/g, ''); return !!n && h.includes(n); } catch (x) { return false; } };
+async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => { while (i < items.length) { const x = items[i++]; try { await fn(x); } catch (e) { /* that one keeps what it had */ } } })); }
+async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilter !== 'all' ? C(stopFilter) : trip.city; let tidied = false;
+  $('#upReview').innerHTML = ''; review = null;
+  if (!apiSite() && SAMPLE && raw) { msg.textContent = 'Claude is reading your list…';
+    try { const j = await SAMPLE.json(`This is a traveller's own list of places for ${city.name}, ${city.country}. Turn it into one card per real place, activity, class or restaurant. Put prices, addresses, areas, opening times and notes on the card of the place they belong to: never make them separate cards. Skip headings, dates and sentences that are not places. Keep the traveller's links exactly. Take kind, cost and area from the list; only add a detail that isn't in the list if you are sure of it, otherwise leave it empty. Reply with JSON only: {"places":[{"name":"","kind":"food|sight|nature|activity|workshop","cost":"","where":"","url":"","note":""}]}\n\nThe list:\n${raw.slice(0, 6000)}`);
+      const cards = ((j && j.places) || (Array.isArray(j) ? j : [])).map(TL.cleanCard).filter(Boolean).slice(0, 50);
+      if (cards.length) { entries = cards; tidied = true; } } catch (x) { /* keep our own reading of the list */ } }
   if (!entries.length) { msg.textContent = 'We couldn’t find any places in that. Put one place or link on each line, or use a spreadsheet with a Name column.'; return; }
+  const items = entries.map(e => ({...e, on: true}));
+  if (apiSite()) {
+    const linked = items.filter(e => e.url && !TL.coordsFromUrl(e.url)).slice(0, 10), lookup = () => items.filter(e => e.where && e.lat === undefined).slice(0, 10);
+    if (linked.length) { msg.textContent = `Reading ${linked.length} link${linked.length === 1 ? '' : 's'}…`;
+      await pool(linked, 4, async e => { const r = await fetch(`/api/check-link?u=${encodeURIComponent(e.url)}&n=${encodeURIComponent(fromLinkName(e) ? '' : e.name)}`), j = r.ok ? await r.json() : null; if (!j) return;
+        if (!j.ok) { e.linkNote = `Link left out: ${j.reason}`; delete e.url; return; }
+        const c = TL.cleanCard(j) || {}; e.url = j.url; e.official = !!j.official;
+        if (c.name && fromLinkName(e)) e.name = c.name;
+        if (j.kind) e.kind = c.kind; ['cost', 'where'].forEach(k => { if (c[k] && !e[k]) e[k] = c[k]; });
+        if (c.lat !== undefined && e.lat === undefined) { e.lat = c.lat; e.lon = c.lon; } }); }
+    const find = lookup();
+    if (find.length) { msg.textContent = 'Finding locations…';
+      await pool(find, 4, async e => { const r = await fetch(`/api/stay?c=${encodeURIComponent(city.id)}&q=${encodeURIComponent(`${e.name}, ${e.where}`.slice(0, 120))}`), j = r.ok ? await r.json() : null, f = j && j.found && j.found[0];
+        if (f) { e.lat = f.lat; e.lon = f.lon; } }); } }
+  review = {items, city, tidied}; msg.textContent = ''; renderReview(); const h = $('#rvH'); h && h.focus(); }
+const rvCount = () => review ? review.items.filter(e => e.on && e.name.trim()).length : 0;
+function renderReview() { const box = $('#upReview'); if (!review) { box.innerHTML = ''; return; } const r = review, n = rvCount();
+  box.innerHTML = `<section class="review" aria-labelledby="rvH"><h3 id="rvH" tabindex="-1">Check ${r.items.length} place${r.items.length === 1 ? '' : 's'} before adding</h3>
+    <p class="meta">${r.tidied ? 'Claude grouped prices, areas and notes with their places. ' : ''}Untick anything that isn’t a place and fix any details. Nothing is added until you confirm.</p>
+    <ul class="rvlist">${r.items.map((e, i) => `<li class="rv${e.on ? '' : ' off'}"><input type="checkbox" id="rv${i}" data-rvon="${i}" ${e.on ? 'checked' : ''}><label class="sr" for="rv${i}">Include ${E(e.name)}</label>
+      <div class="rvb"><input type="text" class="rvname" data-rv="name" data-i="${i}" value="${E(e.name)}" maxlength="80" aria-label="Name" ${e.on ? '' : 'disabled'}>
+        <div class="rvrow"><select data-rv="kind" data-i="${i}" aria-label="Type of ${E(e.name)}" ${e.on ? '' : 'disabled'}>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${k === e.kind ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <input type="text" data-rv="cost" data-i="${i}" value="${E(e.cost || '')}" maxlength="30" placeholder="Cost" aria-label="Cost of ${E(e.name)}" ${e.on ? '' : 'disabled'}>
+        <input type="text" data-rv="where" data-i="${i}" value="${E(e.where || '')}" maxlength="80" placeholder="Area or address" aria-label="Area or address of ${E(e.name)}" ${e.on ? '' : 'disabled'}></div>
+        <p class="meta">${[e.lat !== undefined && TL.km(r.city, e) <= 150 ? '📍 Location found' : 'Location to confirm', e.url ? `${e.official ? 'Official site' : 'Link'}: ${E((() => { try { return new URL(e.url).hostname.replace(/^www\./, ''); } catch (x) { return ''; } })())}` : '', e.linkNote ? E(e.linkNote) : '', e.note ? E(e.note) : ''].filter(Boolean).join(' · ')}</p></div></li>`).join('')}</ul>
+    <div class="row rvbtns"><button class="btn go" type="button" id="rvAdd" ${n ? '' : 'disabled'}>Add ${n} place${n === 1 ? '' : 's'}</button><button class="btn sm" type="button" id="rvCancel">Cancel</button></div></section>`; }
+$('#upReview').addEventListener('input', e => { const t = e.target, i = +t.dataset.i; if (!review || !t.dataset.rv || !review.items[i]) return;
+  review.items[i][t.dataset.rv] = t.value; if (t.dataset.rv === 'name') { const b = $('#rvAdd'), n = rvCount(); b.textContent = `Add ${n} place${n === 1 ? '' : 's'}`; b.disabled = !n; } });
+$('#upReview').addEventListener('change', e => { const t = e.target; if (!review || t.dataset.rvon === undefined) return; const i = +t.dataset.rvon;
+  review.items[i].on = t.checked; renderReview(); const c = $(`#rv${i}`); c && c.focus(); });
+$('#upReview').addEventListener('click', e => { const b = e.target.closest('#rvAdd,#rvCancel'); if (!b || !review) return;
+  if (b.id === 'rvCancel') { review = null; renderReview(); $('#upMsg').textContent = 'Nothing was added.'; $('#paste').focus(); return; }
+  const pick = review.items.filter(x => x.on && x.name.trim()).map(x => { const c = TL.cleanCard({...x, name: x.name.trim()}); return c && x.official ? {...c, official: true} : c; }).filter(Boolean);
+  const city = review.city; review = null; renderReview(); addEntries(pick, city); $('#paste').value = ''; const m = $('#upMsg'); m.setAttribute('tabindex', '-1'); m.focus(); });
+// Adds confirmed places as options. Real coordinates are kept when they are near the city; otherwise the spot is marked "location to confirm".
+function addEntries(entries, listCity) { const msg = $('#upMsg'), shared = [];
+  listCity = listCity || (stopFilter !== 'all' ? C(stopFilter) : trip.city);
+  if (!entries.length) { msg.textContent = 'Nothing was added.'; return; }
   const have = new Set(trip.options.map(o => TL.placeKey(o.name))); let added = 0, exact = 0, links = 0;
   entries.forEach(e => { const k = TL.placeKey(e.name); if (!k || have.has(k)) return; have.add(k); const h = [...e.name].reduce((a,c) => a*31 + c.charCodeAt(0) >>> 0, 7);
     const near = e.lat !== undefined && TL.km(listCity, e) <= 150, o = {id:'u'+h+'-'+added, name:e.name, kind:e.kind || TL.guessKind(e.name),
       lat: near ? e.lat : listCity.lat+((h%100)-50)/2500, lon: near ? e.lon : listCity.lon+(((h>>8)%100)-50)/2000,
-      blurb: e.note || 'Added from your list', src: near ? 'added' : 'list', ...(near ? {exact:true} : {}), ...(e.url ? {source:['Your link', e.url]} : {})};
+      blurb: e.note || 'Added from your list', src: near ? 'added' : 'list', ...(near ? {exact:true} : {}), ...(e.url ? {source:[e.official ? 'Official site' : 'Your link', e.url]} : {}),
+      ...(e.cost ? {cost:e.cost} : {}), ...(e.where ? {where:e.where} : {})};
     trip.options.push(o); added++; exact += near ? 1 : 0; links += e.url ? 1 : 0;
     shared.push({city_id:listCity.id, name:o.name, name_key:(k || 'u' + h).slice(0, 80), kind:o.kind, lat:o.lat, lon:o.lon, url:e.url || null}); });
   if (LIVE && shared.length && $('#shareList').checked) DB.sharePlaces(shared).then(() => { toast('Shared with other travellers'); renderMine(); }, () => toast('Your places are in this trip, but sharing them didn’t work. Try again later.'));
@@ -1001,7 +1057,7 @@ async function addActivity() { const name = $('#aaName').value.trim().slice(0, 8
 $('#aaAdd').onclick = addActivity;
 $('#aaUrl').addEventListener('input', () => { aaForce = ''; });
 $('#t-up').addEventListener('click', renderMine);
-$('#pasteBtn').onclick = () => { addList($('#paste').value); $('#paste').value = ''; };
+$('#pasteBtn').onclick = () => addList($('#paste').value);
 // Word and Excel files are zips: unpack just the XML we need, with a size cap so a crafted file can't fill memory.
 async function inflateRaw(u8) { if (!window.DecompressionStream) throw new Error('This browser can’t open zip files');
   const rd = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = []; let n = 0;
@@ -1014,10 +1070,10 @@ async function readFile(f) { const msg = $('#upMsg');
   if (f.size > (/^(xlsx|docx)$/.test(ext) ? 5e6 : 1e6)) { msg.textContent = 'That file is too big. Try a shorter list (up to 1 MB, or 5 MB for Word and Excel).'; return; }
   msg.textContent = `Reading ${f.name}…`;
   try {
-    if (ext === 'docx') { const x = await TL.unzip(new Uint8Array(await f.arrayBuffer()), ['word/document.xml'], inflateRaw); return addEntries(TL.parseFile('doc.txt', TL.docxText(x['word/document.xml'] || ''))); }
-    if (ext === 'xlsx') { const x = await TL.unzip(new Uint8Array(await f.arrayBuffer()), ['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml'], inflateRaw);
-      return addEntries(TL.parseRows(TL.xlsxRows(x['xl/sharedStrings.xml'], x['xl/worksheets/sheet1.xml'] || ''))); }
-    addEntries(TL.parseFile(f.name, await f.text()));
+    if (ext === 'docx') { const x = await TL.unzip(new Uint8Array(await f.arrayBuffer()), ['word/document.xml'], inflateRaw), t = TL.docxText(x['word/document.xml'] || ''); return prepare(TL.parseFile('doc.txt', t), t); }
+    if (ext === 'xlsx') { const x = await TL.unzip(new Uint8Array(await f.arrayBuffer()), ['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml'], inflateRaw), rows = TL.xlsxRows(x['xl/sharedStrings.xml'], x['xl/worksheets/sheet1.xml'] || '');
+      return prepare(TL.parseRows(rows), rows.map(r => r.join('\t')).join('\n')); }
+    const t = await f.text(); prepare(TL.parseFile(f.name, t), /^(json|geojson|kml|gpx|xml)$/.test(ext) ? '' : t);
   } catch (x) { msg.textContent = `We couldn’t read ${f.name}. Save it as .csv and try again, or paste the list below.`; } }
 $('#file').addEventListener('change', e => readFile(e.target.files[0]));
 const drop = $('#drop');
@@ -1420,7 +1476,7 @@ let TRIPS = [];
 const ID2H = {};
 const keyOf = id => id === DB.user.id ? SELF : ID2H[id] || 'id:' + id;
 const idOf = h => h === SELF ? DB.user.id : (USERS.find(u => u.h === h) || {}).id;
-const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {})}));
+const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
     prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}}, options:packOpts(t.options), days:TL.packDays(t.days),

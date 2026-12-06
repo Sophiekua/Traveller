@@ -153,7 +153,7 @@
   const profilePhotos = items => items.flatMap(({ x, city }) => (x.photos || []).filter(p => p.pub)
     .map(p => ({ src: p.src, place: x.name, city, kind: x.kind, rating: x.rating || 0 })));
 
-  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating'];
+  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact'];
   const packDays = days => days && days.map(d => d.map(x => {
     const o = {};
     ITEM_KEYS.forEach(k => { if (x[k] !== undefined) o[k] = x[k]; });
@@ -242,12 +242,45 @@
   const kindWord = s => { const v = String(s || '').toLowerCase().trim(); if (!v) return null; const m = KIND_WORDS.find(([re]) => re.test(v)); return m ? m[1] : null; };
   const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 
-  // One tidy entry: name, plus a safe https link, a kind, a short note and real coordinates when the file has them.
+  // A price in a line of text: "£25 per person", "15 EUR", "$10-20", "££" or "Free". Empty when there is none.
+  const CUR = '(?:GBP|USD|EUR|JPY|AUD|CAD|CHF|THB|IDR|INR|MYR|SGD|HKD|NZD|KRW|CNY|VND|MXN|ZAR|AED|DKK|SEK|NOK|CZK|HUF|PLN|TRY)';
+  const MONEY = new RegExp(`(?:[£$€¥₹₩฿]\\s?\\d[\\d.,]*(?:\\s?[-–]\\s?[£$€¥₹₩฿]?\\d[\\d.,]*)?|\\d[\\d.,]*(?:\\s?[-–]\\s?\\d[\\d.,]*)?\\s?${CUR}\\b|${CUR}\\s?\\d[\\d.,]*)(?:\\s(?:per|a|each)\\s(?:person|head|adult|night|ticket|hour|day|class)|\\s?pp\\b)?`, 'i');
+  function costOf(text) {
+    const t = String(text || ''), m = MONEY.exec(t); if (m) return clip(m[0], 30);
+    if (/\bfree\b/i.test(t)) return 'Free';
+    const sym = /(?:^|[\s:])([£$€]{1,4})(?=\s|$)/.exec(t); return sym ? sym[1] : '';
+  }
+  const WORD_KINDS = ['food', 'sight', 'nature', 'activity', 'workshop'];
+  // schema.org page types (from a website's structured data) to our kinds.
+  function kindFromSchema(type) {
+    const t = [].concat(type || []).join(' ').toLowerCase();
+    if (/educationevent|course|workshop|class/.test(t)) return 'workshop';
+    if (/restaurant|food|cafe|coffee|barorpub|\bbar\b|bakery|winery|brewery|distillery|icecream/.test(t)) return 'food';
+    if (/museum|landmark|historical|touristattraction|church|placeofworship|monument|gallery|zoo|aquarium|theater|castle/.test(t)) return 'sight';
+    if (/park|beach|garden|mountain|lake|natural|campground/.test(t)) return 'nature';
+    if (/event|sportsactivity|amusementpark|entertainment|tour/.test(t)) return 'activity';
+    return null;
+  }
+  // A place card from Claude or a web page: keep only known, short, safe fields.
+  function cleanCard(o) {
+    if (!o || typeof o !== 'object') return null; const name = clip(o.name, 80); if (!name) return null;
+    const c = { name, kind: WORD_KINDS.includes(o.kind) ? o.kind : guessKind(name) }, url = clip(o.url, 500);
+    [['cost', 30], ['where', 80]].forEach(([k, n]) => { const v = clip(o[k], n); if (v) c[k] = v; });
+    if (/^https:\/\//i.test(url)) c.url = url;
+    const note = clip(o.note, 80); if (note) c.note = note;
+    const lat = Number(o.lat), lon = Number(o.lon);
+    if (o.lat != null && o.lon != null && isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) { c.lat = lat; c.lon = lon; }
+    return c;
+  }
+
+  // One tidy entry: name, plus a safe https link, a kind, a short note, cost, area and real coordinates when the file has them.
   function entry(o) {
     const name = clip(o.name, 80); if (!name) return null;
-    const e = { name }, url = clip(o.url, 500), note = clip(o.note, 80);
+    const e = { name }, url = clip(o.url, 500), note = clip(o.note, 80), cost = costOf(o.cost) || clip(o.cost, 30), where = clip(o.where, 80);
     if (/^https:\/\//i.test(url)) e.url = url;
     if (note) e.note = note;
+    if (cost) e.cost = cost;
+    if (where) e.where = where;
     let lat = parseFloat(o.lat), lon = parseFloat(o.lon);
     if (!(isFinite(lat) && isFinite(lon)) && e.url) { const c = coordsFromUrl(e.url); if (c) { lat = c.lat; lon = c.lon; } }
     if (isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) { e.lat = lat; e.lon = lon; }
@@ -257,14 +290,25 @@
   const uniq = (list, max = 50) => { const seen = new Set(), out = [];
     list.forEach(e => { if (!e || out.length >= max) return; const k = e.name.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(e); } }); return out; };
 
-  const HEADS = [['name', /^(name|title|place|place ?name|location|venue|activity|attraction|what)$/], ['url', /url|link|website|web ?site|^web$/],
-    ['kind', /^(type|kind|category|categories)$/], ['note', /note|description|comment|details|why/], ['lat', /^(lat|latitude)$/], ['lon', /^(lon|lng|long|longitude)$/]];
+  const HEADS = [['name', /^(name|title|place|place ?name|venue|activity|attraction|what)$/], ['url', /url|link|website|web ?site|^web$/],
+    ['kind', /^(type|kind|category|categories)$/], ['cost', /^(cost|costs|price|prices|fee|fees|budget|entry|tickets?)\b/], ['where', /^(address|location|area|where|neighbou?rhood|district)$/],
+    ['note', /note|description|comment|details|why|tip/], ['lat', /^(lat|latitude)$/], ['lon', /^(lon|lng|long|longitude)$/]];
+  const joinNote = (a, b) => [a, b].map(x => clip(x, 80)).filter(Boolean).join(' · ');
+  // Rows with no name (a second line of notes, a price, an area) belong to the place above, not a new place.
+  function foldInto(prev, o) {
+    if (o.note) prev.note = joinNote(prev.note, o.note);
+    ['cost', 'where', 'url', 'kind'].forEach(k => { if (o[k] && !clip(prev[k], 500)) prev[k] = o[k]; });
+  }
   function parseRows(rows) {
     if (!rows.length) return [];
     const head = rows[0].map(c => String(c).toLowerCase().trim()), col = {};
     head.forEach((h, i) => { const f = HEADS.find(([k, re]) => col[k] === undefined && re.test(h)); if (f) col[f[0]] = i; });
+    if (col.name === undefined && col.where !== undefined) { col.name = col.where; delete col.where; }
     if (col.name === undefined) return uniq(rows.map(r => entry({ name: r.find(c => String(c).trim()) })));
-    return uniq(rows.slice(1).map(r => { const o = {}; Object.keys(col).forEach(k => { o[k] = r[col[k]]; }); return entry(o); }));
+    const raw = [];
+    rows.slice(1).forEach(r => { const o = {}; Object.keys(col).forEach(k => { o[k] = clip(r[col[k]], 500); });
+      if (o.name) raw.push(o); else if (raw.length) foldInto(raw[raw.length - 1], o); });
+    return uniq(raw.map(entry));
   }
 
   const unxml = s => String(s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ')
@@ -293,10 +337,27 @@
   }
 
   // Notes and documents: one place per line, "Name - note" splits, "Food:" headings set the kind, sentences are skipped.
+  // "Cost: £25", "Address - 12 Via X", "Note: book ahead", "Website: https://…" or a bare "€8" add to the place above.
+  const LABELS = [['cost', /^(cost|costs|price|prices|fee|fees|entry|tickets?|budget)\b\s*[:\-–—]?\s*(.+)$/i], ['where', /^(address|location|area|where|neighbou?rhood|district)\b\s*[:\-–—]\s*(.+)$/i],
+    ['note', /^(notes?|tips?|comments?|why|hours|opening hours|open)\b\s*[:\-–—]\s*(.+)$/i], ['url', /^(website|web|site|link|url|booking|book)\b\s*[:\-–—]?\s*(https:\/\/\S+)$/i]];
+  function detail(s, prev) {
+    if (!prev) return false;
+    for (const [k, re] of LABELS) { const m = re.exec(s); if (!m || !/\w/.test(m[2])) continue;
+      if (k === 'cost' && !/[:\-–—]/.test(s.slice(m[1].length, m[1].length + 3)) && !costOf(m[2])) continue;
+      const v = k === 'cost' ? (costOf(m[2]) || clip(m[2], 30)) : k === 'note' && /^(hours|opening|open)/i.test(m[1]) ? 'Open ' + m[2] : m[2];
+      if (k === 'note') prev.note = joinNote(prev.note, v); else if (k === 'url') { if (!prev.url) prev.url = clip(v, 500).replace(/[.,;]+$/, ''); } else prev[k] = clip(v, k === 'cost' ? 30 : 80);
+      return true; }
+    // A bare link straight under a place is that place's link.
+    if (/^https:\/\/\S+$/i.test(s) && !prev.url) { prev.url = clip(s, 500).replace(/[.,;]+$/, ''); const at = coordsFromUrl(prev.url); if (at && prev.lat === undefined) { prev.lat = at.lat; prev.lon = at.lon; } return true; }
+    const c = costOf(s);
+    if (c && /^([£$€¥₹₩฿]|\d|free\b)/i.test(s) && s.split(/\s+/).length <= 5) { prev.cost = c; return true; }
+    return false;
+  }
   function fromText(text) {
     const out = []; let section = null;
     String(text).split(/\r?\n/).forEach(line => {
       let s = line.trim().replace(/^([-•*▪◦]|\d+[.)])\s*/, ''); if (!s) return;
+      if (detail(s, out[out.length - 1])) return;
       const link = /https:\/\/[^\s<>"')]+/i.exec(s);
       if (link) {
         const url = link[0].replace(/[.,;]+$/, ''), rest = s.replace(link[0], '').replace(/^(see|visit|book|website|link|at)\b:?/i, '').replace(/\b(for|to)\b.*$/i, '').replace(/[\s:–—-]+$/, '').trim();
@@ -446,6 +507,6 @@
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
