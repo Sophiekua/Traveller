@@ -419,12 +419,25 @@
   const keyTags = (tags, mine, max = 3) => { const t = [...new Set(tags || [])], m = new Set(mine || []);
     const sorted = t.filter(x => m.has(x)).concat(t.filter(x => !m.has(x))); return { shown: sorted.slice(0, max), more: Math.max(0, sorted.length - max) }; };
 
+  // Small plan map: fit places into a w x h box with padding, scaling longitude by latitude so shapes stay true.
+  function project(points, w, h, pad) {
+    if (!points.length) return [];
+    const k = Math.cos(points.reduce((a, p) => a + p.lat, 0) / points.length * Math.PI / 180);
+    const xs = points.map(p => p.lon * k), ys = points.map(p => p.lat);
+    const minX = Math.min(...xs), minY = Math.min(...ys), sx = Math.max(...xs) - minX, sy = Math.max(...ys) - minY;
+    const s = Math.min((w - 2 * pad) / (sx || 1e-9), (h - 2 * pad) / (sy || 1e-9));
+    if (!sx && !sy) return points.map(() => ({ x: w / 2, y: h / 2 }));
+    const ox = (w - sx * s) / 2, oy = (h - sy * s) / 2;
+    return points.map((p, i) => ({ x: Math.round((ox + (xs[i] - minX) * s) * 10) / 10, y: Math.round((h - oy - (ys[i] - minY) * s) * 10) / 10 }));
+  }
+  const shortName = n => { const t = String(n).replace(/\s*\([^)]*\)\s*$/, '').trim(); return t || String(n); };
+
   const PASTELS = ['#ffc2cc', '#ffe08a', '#b5f0d3', '#d9d3ff', '#c9ebff', '#ffd6a8'];
   const colorFor = u => PASTELS[[...String(u)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
   const extOf = f => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' })[f.type] || 'img';
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
