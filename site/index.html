@@ -567,7 +567,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <section class="view" id="itinerary" aria-labelledby="h-it">
   <div class="wrap"><ol class="steps" data-step="4"></ol>
     <div class="head"><div><h1 id="h-it" tabindex="-1"></h1><p>Drag stops between days, or use each stop’s menu. Hops over your limit are flagged.</p></div>
-      <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button><button class="btn" type="button" id="itDel">Delete</button></div></div>
+      <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button><button class="btn" type="button" id="itPeople">Add people</button><button class="btn" type="button" id="itDel">Delete</button><button class="btn" type="button" id="itLeave">Leave group</button></div></div>
     <div class="banner" id="itSave" role="status"></div>
     <div id="stayBox" aria-live="polite"></div><div id="budBar" aria-live="polite"></div><div class="days" id="days"></div><section id="backups" class="panel backups" aria-labelledby="bkH" hidden></section>
     <p class="sample">Sample places and approximate locations. Travel times are estimates.</p>
@@ -603,6 +603,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <dialog id="exportDlg" aria-labelledby="eTitle"><h2 id="eTitle">Share your itinerary</h2>
   <p class="meta" id="eGuests"></p><label for="eText" style="margin-top:12px">Itinerary text</label><textarea id="eText" readonly rows="9"></textarea>
   <div class="chips" style="margin-top:14px"><button class="btn go" type="button" id="eCopy">Copy itinerary</button><button class="btn" type="button" id="eClose">Done</button></div></dialog>
+<dialog id="leaveDlg" aria-labelledby="lvTitle"><h2 id="lvTitle">Leave this group trip?</h2><p class="meta" id="lvText"></p>
+  <div class="chips" style="margin-top:12px"><button class="btn" type="button" id="lvYes">Leave group</button><button class="btn go" type="button" id="lvNo">Stay</button></div></dialog>
+<dialog id="pplDlg" aria-labelledby="pplTitle"><h2 id="pplTitle">Add people</h2><p class="meta">Friends with an account get a request and can vote. Their picks rebuild the itinerary for everyone.</p>
+  <fieldset style="border:0;padding:0;margin:10px 0"><legend class="lbl">Your friends</legend><div id="pplList"></div></fieldset>
+  <label for="pplGuest">Friend not on Traveller? <span class="meta">(optional)</span></label><input id="pplGuest" type="text" maxlength="40" placeholder="Their name" autocomplete="off">
+  <p class="err" id="pplMsg" role="status" aria-live="polite"></p>
+  <div class="chips" style="margin-top:12px"><button class="btn go" type="button" id="pplAdd">Add</button><button class="btn" type="button" id="pplNo">Cancel</button></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="land.js"></script>
@@ -1295,7 +1302,7 @@ $('#lockBox').addEventListener('submit', async e => { e.preventDefault(); const 
 restoreLock();
 ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); if (ev === 'drop') readFile(e.dataTransfer.files[0]); }));
-$('#backIt').onclick = () => go('itinerary');
+$('#backIt').onclick = async () => { await regenerate(trip); go('itinerary'); };
 $('#submitVotes').onclick = async () => { const t = trip;
   if (LIVE && t.dbId && !t.isOwner) { const b = $('#submitVotes'); b.disabled = true;
     try { await syncMemberOptions(t); await DB.markPicked(t.dbId, true); t.myPicked = true; try { await DB.notify(t.dbId, [t.ownerId], 'picked'); } catch (x) { /* their list still shows you're done */ }
@@ -1384,10 +1391,19 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
     t.stays[id] = {kind:'address', text:h.name, lat:h.lat, lon:h.lon, label:h.note || h.name}; replan(id, `Days now start from ${h.name}`); } });
 
 /* ---------- itinerary ---------- */
-function build() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id);
-  const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(Boolean);
-  t.hist = []; t.removed = []; t.days = routeDays(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))); }
+function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), removed = keepRemoved ? (t.removed || []) : [];
+  const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id));
+  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = routeDays(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))); }
 const isMember = t => !!(LIVE && t.dbId && !t.isOwner);
+// Group trips: when anyone has changed the options or votes since the itinerary was made, rebuild it from the latest picks,
+// save it for everyone (members through member_set_days), and tell the rest of the group.
+const otherMemberIds = t => [t.ownerId, ...t.friends.filter(f => f.st === 'in' && f.h).map(f => idOf(f.h))].filter(id => id && id !== (DB.user || {}).id);
+async function regenerate(t) { if (!t || !t.days || !t.days.length || !t.dbId || members().length < 2) return false;
+  if (TL.voteSig(t.options, t.votes) === t.sig) return false;
+  build(true);
+  try { if (isMember(t)) await DB.setDays(t.dbId, TL.packDays(t.days), t.sig); else await saveNow(t); await DB.notify(t.dbId, otherMemberIds(t), 'updated'); }
+  catch (x) { toast('The itinerary was rebuilt here but didn’t save. Try again.'); return true; }
+  toast('Itinerary rebuilt with the group’s latest picks. Everyone has been told.'); return true; }
 // Group trips: anything at least half the group voted for joins the itinerary (unless the owner took it out).
 function syncMajority(t, quiet) { if (!t.days || !t.days.length || isMember(t)) return false; const size = members().length; if (size < 2) return false;
   const must = TL.tally(t.options.filter(o => !o.extra).map(o => o.id), t.votes).filter(r => TL.majority(r.count, size)).map(r => t.options.find(o => o.id === r.id)).filter(Boolean);
@@ -1444,7 +1460,7 @@ const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
-function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); const started = parseDate(trip.start) <= today && (!LIVE || trip.isOwner); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
+function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || trip.isOwner); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
@@ -1516,6 +1532,25 @@ async function askRemove(id, on) { const t = trip, o = t.options.find(x => x.id 
   catch (x) { toast('That didn’t save. Try again.'); return; }
   const w = (t.removals[id] || []).filter(h => h !== SELF); t.removals[id] = on ? [...w, SELF] : w; renderDays();
   toast(on ? `Asked the organiser to remove ${o.name || 'this stop'}` : 'Request cancelled'); }
+// Members can leave a group trip: their votes and answers go, and the organiser is told.
+$('#itLeave').onclick = () => { $('#lvText').textContent = `Your votes and Going answers for ${trip.city.name} will be removed, and ${(user(keyOf(trip.ownerId)) || {}).n || 'the organiser'} will be told. You’ll need a new invite to rejoin.`; $('#leaveDlg').showModal(); $('#lvNo').focus(); };
+$('#lvNo').onclick = () => $('#leaveDlg').close();
+$('#lvYes').onclick = async () => { const t = trip; $('#leaveDlg').close();
+  try { await DB.notify(t.dbId, [t.ownerId], 'left'); } catch (x) { /* leaving matters more than the notice */ }
+  try { await DB.leave(t.dbId); } catch (x) { toast('Couldn’t leave just now. Try again.'); return; }
+  TRIPS = TRIPS.filter(x => x !== t); rebuildDerived(); trip = null; location.hash = 'home'; toast(`You left the ${t.city.name} trip`); };
+// Owners can add people at any time, even after the itinerary is made.
+$('#itPeople').onclick = () => { const t = trip, inTrip = new Set(t.friends.map(f => f.h).filter(Boolean)), list = FR.friends.filter(h => !inTrip.has(h) && h !== SELF);
+  $('#pplList').innerHTML = list.length ? list.map((h, i) => `<label class="share"><input type="checkbox" value="${E(h)}" id="ppl${i}"> <span>${E((user(h) || {}).n || h)} <span class="meta">@${E(h)}</span></span></label>`).join('') : '<p class="meta">All your friends are already on this trip. Add friends from your profile first.</p>';
+  $('#pplGuest').value = ''; $('#pplMsg').textContent = ''; $('#pplDlg').showModal(); ($('#pplList input') || $('#pplGuest')).focus(); };
+$('#pplNo').onclick = () => $('#pplDlg').close();
+$('#pplAdd').onclick = async () => { const t = trip, hs = $$('#pplList input:checked').map(c => c.value), guest = $('#pplGuest').value.trim().slice(0, 40);
+  if (!hs.length && !guest) { $('#pplMsg').textContent = 'Choose a friend or type a name.'; return; }
+  try { const ids = hs.map(idOf).filter(Boolean); if (ids.length) await DB.invite(t.dbId, ids);
+    hs.forEach(h => t.friends.push({h, st:'pending'})); if (guest) t.friends.push({name:guest, st:'guest'});
+    t.people = Math.min(12, Math.max(t.people || 1, t.friends.length + 1));
+    await liveSaveTrip(t); } catch (x) { $('#pplMsg').textContent = 'Couldn’t add them just now. Try again.'; return; }
+  const n = hs.length + (guest ? 1 : 0); $('#pplDlg').close(); renderDays(); toast(`Added ${n} ${n > 1 ? 'people' : 'person'}${hs.length ? '. Friends get a request to join and vote' : ''}`); };
 let dragId = null;
 $('#days').addEventListener('dragstart', e => { const it = e.target.closest('.item'); if (!it) return; dragId = it.dataset.id; it.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
 $('#days').addEventListener('dragend', () => { dragId = null; $$('.dragging,.day.over').forEach(x => x.classList.remove('dragging','over')); });
@@ -1780,14 +1815,14 @@ const idOf = h => h === SELF ? DB.user.id : /^id:/.test(h) ? h.slice(3) : (USERS
 const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
-    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed)}, options:packOpts(t.options), days:TL.packDays(t.days),
+    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed), ...(t.sig ? {sig:t.sig} : {})}, options:packOpts(t.options), days:TL.packDays(t.days),
     guests:t.friends.filter(f => f.st === 'guest').map(f => f.name), saved:!!t.saved};
 }
 function rowToTrip(r, mem) {
   const t = {dbId:r.id, ownerId:r.owner, isOwner:r.owner === DB.user.id, city:C(r.city_id), stops:Array.isArray(r.stops) && r.stops.length ? r.stops.filter(s => s && CITIES.some(c => c.id === s.id)) : [{id:r.city_id, nights:r.nights}], start:r.start_date, nights:r.nights, people:r.people,
     vibes:new Set(r.prefs.vibes || []), prefs:new Set(r.prefs.prefs || []), diet:new Set(r.prefs.diet || []), mode:r.mode, maxKm:r.max_km,
     options:r.options && r.options.length ? r.options : placesFor(C(r.city_id)), votes:{}, days:r.days, hist:[], saved:r.saved, myStatus:null};
-  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes); t.flights = TL.cleanFlights(r.prefs.flights) || undefined; t.budget = TL.cleanBudget(r.prefs.budget) || undefined; t.cur = r.prefs.cur ? TL.cleanCur(r.prefs.cur) : undefined; t.removed = TL.cleanRemoved(r.prefs.removed);
+  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes); t.flights = TL.cleanFlights(r.prefs.flights) || undefined; t.budget = TL.cleanBudget(r.prefs.budget) || undefined; t.cur = r.prefs.cur ? TL.cleanCur(r.prefs.cur) : undefined; t.removed = TL.cleanRemoved(r.prefs.removed); t.sig = typeof r.prefs.sig === 'string' && /^[a-z0-9]{1,16}$/.test(r.prefs.sig) ? r.prefs.sig : undefined;
   t.phase = TL.tripPhase(t.start, t.nights, today);
   const others = mem.filter(m => m.trip_id === r.id && m.user_id !== DB.user.id).map(m => ({h:keyOf(m.user_id), st:m.status === 'joined' ? 'in' : 'pending', picked:!!m.picked_at}));
   if (!t.isOwner) others.unshift({h:keyOf(r.owner), st:'in'});
@@ -1834,8 +1869,8 @@ async function refreshNotices(force) { if (!LIVE || (!force && Date.now() - noti
   try { NOTICES = await DB.notices(); } catch (x) { NOTICES = []; } paintNotices(); }
 function paintNotices() { const box = $('#notices'); if (!box) return;
   box.innerHTML = NOTICES.map(n => { const t = TRIPS.find(x => x.dbId === n.trip_id), h = keyOf(n.actor), u = user(h) || {n:'Someone', c:'#e3e8f2'}; if (!t) return '';
-    const what = n.kind === 'built' ? `made the ${E(t.city.name)} itinerary` : n.kind === 'remove' ? `asked to remove a stop from the ${E(t.city.name)} itinerary` : `finished choosing for ${E(t.city.name)}`;
-    return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' ? 'See it' : n.kind === 'remove' ? 'Review' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss">✕</button></span></div>`; }).join('');
+    const what = n.kind === 'built' ? `made the ${E(t.city.name)} itinerary` : n.kind === 'updated' ? `rebuilt the ${E(t.city.name)} itinerary with new picks` : n.kind === 'left' ? `left your ${E(t.city.name)} trip` : n.kind === 'remove' ? `asked to remove a stop from the ${E(t.city.name)} itinerary` : `finished choosing for ${E(t.city.name)}`;
+    return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' || n.kind === 'updated' ? 'See it' : n.kind === 'remove' ? 'Review' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss">✕</button></span></div>`; }).join('');
   $('#waitEmpty').hidden = !LIVE || !!($('#waitTrips').children.length + FR.incoming.length + box.children.length); }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-notice],[data-notice-x]'); if (!b) return; const id = String(b.dataset.notice || b.dataset.noticeX), n = NOTICES.find(x => String(x.id) === id); if (!n) return;
   NOTICES = NOTICES.filter(x => x !== n); try { await DB.readNotices([n.id]); } catch (x) { /* shows again next time */ }
@@ -1868,7 +1903,7 @@ async function openTrip(id, view) {
     t.votes = {}; (await DB.votes(t.dbId)).forEach(v => (t.votes[v.option_id] = t.votes[v.option_id] || []).push(keyOf(v.user_id)));
     t.removals = {}; if (t.days) try { (await DB.removals(t.dbId)).forEach(r => (t.removals[r.item_id] = t.removals[r.item_id] || []).push(keyOf(r.requested_by))); } catch (x) { /* requests show once they load */ }
     t.going = {}; if (t.days) try { (await DB.attendance(t.dbId)).forEach(a => { (t.going[a.item_id] = t.going[a.item_id] || {})[keyOf(a.user_id)] = !!a.going; }); } catch (x) { /* answers show once they load */ } } catch (x) { toast('Couldn’t load that trip. Try again.'); return; }
-  trip = t; syncMajority(t); go(view || (t.days ? 'itinerary' : 'options'));
+  trip = t; if (!(await regenerate(t))) syncMajority(t); go(view || (t.days ? 'itinerary' : 'options'));
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-trip]'); if (b && LIVE) openTrip(b.dataset.trip); });
 async function liveVote(optionId, on) { try { await DB.vote(trip.dbId, optionId, on); } catch (x) { toast('Your vote didn’t save. Try again.'); const v = trip.votes[optionId] || [], i = v.indexOf(SELF); on ? i > -1 && v.splice(i,1) : v.push(SELF); renderOptions(); } }

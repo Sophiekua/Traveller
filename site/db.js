@@ -43,6 +43,10 @@
     async removals(tripId) { return ok(await sb.from('removal_requests').select('item_id,requested_by').eq('trip_id', tripId)); },
     async askRemove(tripId, itemId) { return ok(await sb.from('removal_requests').upsert({ trip_id: tripId, item_id: itemId, requested_by: this.user.id }, { onConflict: 'trip_id,item_id,requested_by', ignoreDuplicates: true })); },
     async clearRemoval(tripId, itemId) { return ok(await sb.from('removal_requests').delete().eq('trip_id', tripId).eq('item_id', itemId)); },
+    async setDays(tripId, days, sig) { return ok(await sb.rpc('member_set_days', { t: tripId, d: days, sig })); },
+    async leave(tripId) { const u = this.user.id;
+      for (const tb of ['votes', 'attendance', 'removal_requests']) ok(await sb.from(tb).delete().eq('trip_id', tripId).eq(tb === 'removal_requests' ? 'requested_by' : 'user_id', u));
+      return ok(await sb.from('trip_members').delete().eq('trip_id', tripId).eq('user_id', u)); },
     async notices() { return ok(await sb.from('notices').select('id,actor,trip_id,kind,created_at').is('read_at', null).order('created_at', { ascending: false }).limit(20)); },
     async readNotices(ids) { return ids.length ? ok(await sb.from('notices').update({ read_at: new Date().toISOString() }).in('id', ids)) : null; },
     async join(tripId) { return ok(await sb.from('trip_members').update({ status: 'joined' }).eq('trip_id', tripId).eq('user_id', this.user.id)); },
