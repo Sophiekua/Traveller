@@ -6,13 +6,14 @@
     ['lena.w', 'Lena', 'Berlin, Germany', ['Nature']], ['tomo_t', 'Tomo', 'Osaka, Japan', ['Nightlife', 'Live music']], ['ade.o', 'Ade', 'Lagos, Nigeria', ['Museums', 'Relaxed']],
     ['priya', 'Priya', 'Bristol, United Kingdom', ['Beaches']]]
     .map(([username, display_name, location, vibes], i) => ({ id: 'sample-' + i, username, display_name, location, avatar_path: null, style: { vibes } }));
-  const empty = () => ({ accounts: [], profiles: [], friendships: [], trips: [], members: [], votes: [], sessionId: null, seq: 0 });
+  const empty = () => ({ accounts: [], profiles: [], friendships: [], trips: [], members: [], votes: [], shared: [], sessionId: null, seq: 0 });
   const fail = message => { throw Object.assign(new Error(message), { message }); };
   const copy = x => JSON.parse(JSON.stringify(x));
 
   function makeLocalDB(storage, opts = {}) {
     let s;
     try { s = JSON.parse(storage.getItem(KEY)) || empty(); } catch (e) { s = empty(); }
+    s.shared = s.shared || [];
     const save = () => { try { storage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* blocked storage: keep in memory */ } };
     const listeners = [], files = {};
     const emit = ev => listeners.forEach(cb => cb(ev));
@@ -82,6 +83,11 @@
       async invite(tripId, userIds) { userIds.forEach(user_id => { if (!s.members.some(m => m.trip_id === tripId && m.user_id === user_id)) s.members.push({ trip_id: tripId, user_id, status: 'invited' }); }); save(); },
       async uninvite(tripId, userId) { s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === userId)); save(); },
       async join(tripId) { const m = s.members.find(x => x.trip_id === tripId && x.user_id === me().id); if (m) { m.status = 'joined'; save(); } },
+      async sharePlaces(rows) { rows.forEach(r => { if (!s.shared.some(x => x.added_by === me().id && x.city_id === r.city_id && x.name_key === r.name_key)) s.shared.push({ ...copy(r), id: nextId('place'), added_by: me().id }); }); save(); },
+      async mySharedPlaces(cityId) { return copy(s.shared.filter(x => x.added_by === me().id && x.city_id === cityId)); },
+      async unsharePlace(id) { s.shared = s.shared.filter(x => !(x.id === id && x.added_by === me().id)); save(); },
+      // Only you add places in this version, so every place is your own.
+      async communityPlaces(cityId) { return s.shared.filter(x => x.city_id === cityId && x.added_by === me().id).map(({ name, kind, lat, lon, url }) => ({ name, kind, lat, lon, url: url || null, adders: 1, mine: true })); },
       async votes(tripId) { return s.votes.filter(v => v.trip_id === tripId).map(({ option_id, user_id }) => ({ option_id, user_id })); },
       async vote(tripId, optionId, on) {
         const uid = me().id;

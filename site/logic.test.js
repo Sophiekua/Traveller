@@ -237,3 +237,24 @@ test('lengthText says day trip or nights', () => {
   assert.equal(L.lengthText(1), '1 night');
   assert.equal(L.lengthText(5), '5 nights');
 });
+
+test('parseEntries keeps https links next to the place name', () => {
+  const e = L.parseEntries('Ichiran Ramen\nhttps://maps.google.com/?q=Golden+Gai\nhttp://insecure.example/Spot\njavascript:alert(1)');
+  assert.deepEqual(e, [{ name: 'Ichiran Ramen' }, { name: 'Golden Gai', url: 'https://maps.google.com/?q=Golden+Gai' }, { name: 'Spot' }, { name: 'javascript:alert(1)' }]);
+  assert.deepEqual(L.parseList('A\nhttps://x.example/B'), ['A', 'B']);
+});
+
+test('placeKey matches the same place written differently', () => {
+  assert.equal(L.placeKey('Café de Flore'), L.placeKey('cafe de flore!'));
+  assert.notEqual(L.placeKey('Louvre'), L.placeKey('Orsay'));
+});
+
+test('communityPicks shows places two travellers added, or your own', () => {
+  const r = (name, n, mine, url) => ({ name, kind: 'food', lat: 1, lon: 2, url, adders: n, mine });
+  const out = L.communityPicks([r('Shared spot', 3, false, 'https://www.timeout.com/x'), r('Just one', 1, false), r('My spot', 1, true, 'https://my.blog/x'), r('Odd link', 2, false, 'https://evil.example/x')]);
+  assert.deepEqual(out.map(x => x[0]), ['Shared spot', 'My spot', 'Odd link']);
+  assert.equal(out[0][4], 'Added by 3 travellers');
+  assert.deepEqual(out[0][5], ['Shared link', 'https://www.timeout.com/x']);
+  assert.deepEqual(out[1][5], ['Your link', 'https://my.blog/x'], 'your own link always shows for you');
+  assert.equal(out[2][5], undefined, 'other people’s links only show for trusted sites');
+});

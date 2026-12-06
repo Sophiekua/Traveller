@@ -23,20 +23,33 @@
     } catch (e) { return ''; }
   }
 
-  function parseList(text, max = 50) {
+  function parseEntries(text, max = 50) {
     const seen = new Set(), out = [];
     String(text).split(/\r?\n/).forEach((line, i) => {
-      let s = line.trim().replace(/^([-•*]|\d+[.)])\s*/, '');
+      let s = line.trim().replace(/^([-•*]|\d+[.)])\s*/, ''), url;
       if (!s) return;
-      s = /^https?:\/\//i.test(s) ? fromUrl(s) : s.split(/[,\t;]/)[0].replace(/^"|"$/g, '');
+      if (/^https?:\/\//i.test(s)) { if (/^https:\/\//i.test(s) && s.length <= 500) url = s; s = fromUrl(s); }
+      else s = s.split(/[,\t;]/)[0].replace(/^"|"$/g, '');
       s = s.trim().slice(0, 80);
       if (!s || (i === 0 && /^(name|place|title|location)s?$/i.test(s))) return;
       const k = s.toLowerCase();
       if (seen.has(k) || out.length >= max) return;
-      seen.add(k); out.push(s);
+      seen.add(k); out.push(url ? { name: s, url } : { name: s });
     });
     return out;
   }
+  const parseList = (text, max) => parseEntries(text, max).map(e => e.name);
+
+  // Shared places: the same place typed differently gets one key; others see a place once 2 travellers added it.
+  const placeKey = name => String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const LINK_HOSTS = ['guide.michelin.com', 'lonelyplanet.com', 'roughguides.com', 'timeout.com', 'cntraveler.com', 'nationalgeographic.com', 'theguardian.com',
+    'eater.com', 'atlasobscura.com', 'tripadvisor.com', 'tripadvisor.co.uk', 'google.com', 'maps.app.goo.gl', 'maps.apple.com', 'openstreetmap.org', 'wikipedia.org', 'wikivoyage.org'];
+  const linkOk = url => { try { const u = new URL(url); return u.protocol === 'https:' && LINK_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h)); } catch (e) { return false; } };
+  const communityPicks = rows => rows.filter(r => r.mine || r.adders >= 2).map(r => {
+    const item = [r.name, r.kind, r.lat, r.lon, r.adders >= 2 ? `Added by ${r.adders} travellers` : 'You added this place'];
+    if (r.url && r.mine && /^https:\/\//.test(r.url)) item.push(['Your link', r.url]); else if (r.url && linkOk(r.url)) item.push(['Shared link', r.url]);
+    return item;
+  });
 
   function guessKind(name) {
     const n = name.toLowerCase();
@@ -168,6 +181,6 @@
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

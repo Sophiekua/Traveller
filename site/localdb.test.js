@@ -115,3 +115,18 @@ test('a store that throws (blocked storage) still works in memory', async () => 
   await db.signUp(ACCT);
   assert.equal((await db.myProfile()).username, 'new.me');
 });
+
+test('shared places: save, list for the city, no duplicates, delete own', async () => {
+  const store = memStore(), db = makeLocalDB(store);
+  await db.signUp(ACCT);
+  const row = { city_id: 'paris', name: 'Café X', name_key: 'cafex', kind: 'food', lat: 48.8, lon: 2.3, url: 'https://www.timeout.com/x' };
+  await db.sharePlaces([row, { ...row }, { ...row, city_id: 'rome', name_key: 'other', name: 'Other' }]);
+  const mine = await db.mySharedPlaces('paris');
+  assert.equal(mine.length, 1);
+  const c = await db.communityPlaces('paris');
+  assert.deepEqual(c, [{ name: 'Café X', kind: 'food', lat: 48.8, lon: 2.3, url: 'https://www.timeout.com/x', adders: 1, mine: true }]);
+  await db.unsharePlace(mine[0].id);
+  assert.equal((await db.communityPlaces('paris')).length, 0);
+  const again = makeLocalDB(store); await again.session();
+  assert.equal((await again.mySharedPlaces('rome')).length, 1, 'kept after reload');
+});

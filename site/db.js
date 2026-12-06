@@ -43,6 +43,12 @@
         : ok(await sb.from('votes').delete().eq('trip_id', tripId).eq('option_id', optionId).eq('user_id', this.user.id));
     },
 
+    // Shared places: anyone signed in can add; others only see a place once 2 travellers added it (see community_places).
+    async sharePlaces(rows) { return rows.length ? ok(await sb.from('shared_places').upsert(rows.map(r => ({ ...r, added_by: this.user.id })), { onConflict: 'added_by,city_id,name_key', ignoreDuplicates: true })) : null; },
+    async mySharedPlaces(cityId) { return ok(await sb.from('shared_places').select('id,name,kind,url').eq('city_id', cityId).order('created_at')); },
+    async unsharePlace(id) { return ok(await sb.from('shared_places').delete().eq('id', id)); },
+    async communityPlaces(cityId) { return ok(await sb.rpc('community_places', { c: cityId })); },
+
     // Photos live in <user id>/<public|private|avatar>/<random>.<ext>; friends can only read public and avatar.
     photoPath(folder, ext) { return `${this.user.id}/${folder}/${crypto.randomUUID()}.${ext}`; },
     async upload(path, file) { return ok(await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false })); },
