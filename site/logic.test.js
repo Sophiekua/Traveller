@@ -841,3 +841,39 @@ test('scorePlace prefers places near the group’s middle when stays are known',
   const near = L.scorePlace({ name: 'X', kind: 'food' }, { people: [], km: 0.5 }), far = L.scorePlace({ name: 'X', kind: 'food' }, { people: [], km: 9 });
   assert.ok(near.score > far.score);
 });
+
+test('setRates takes live exchange rates, ignoring junk and anything far from the usual rate', () => {
+  const before = L.CURRENCIES.EUR.r;
+  const n = L.setRates({ EUR: 1.2, USD: 'x', JPY: 2000, ZZZ: 2 });
+  assert.equal(n, 1);
+  assert.equal(L.CURRENCIES.EUR.r, 1.2);
+  assert.notEqual(L.CURRENCIES.JPY.r, 2000, 'ten times off is ignored');
+  assert.equal(L.priceGBP('€12'), 10);
+  L.setRates({ EUR: before });
+});
+
+test('dueCheckin asks about the earliest finished day not yet checked in, from 6pm, for up to 14 days after the trip', () => {
+  const at = (d, h) => new Date(2030, 4, d, h);
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(1, 17)), -1, 'day 1 not over yet');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(1, 18)), 0);
+  assert.equal(L.dueCheckin('2030-05-01', 3, [0], at(3, 9)), 1);
+  assert.equal(L.dueCheckin('2030-05-01', 3, [0, 1, 2], at(9, 9)), -1);
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(30, 9)), -1, 'too long ago to ask');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], new Date(2030, 3, 20)), -1, 'not started');
+});
+
+test('cleanCheckin keeps only that day’s stops and a few named extras', () => {
+  const c = L.cleanCheckin({ went: ['a', 'zz', 'a', 'b'], extra: [{ name: '  Gelato place ', kind: 'food' }, { name: '', kind: 'food' }, { name: 'X', kind: 'bogus' }, ...Array(10).fill({ name: 'More', kind: 'sight' })] }, ['a', 'b', 'c']);
+  assert.deepEqual(c.went, ['a', 'b']);
+  assert.deepEqual(c.extra[0], { name: 'Gelato place', kind: 'food' });
+  assert.deepEqual(c.extra[1], { name: 'X', kind: 'activity' });
+  assert.equal(c.extra.length, 8);
+});
+
+test('confirmedStats counts only places people said they went to, plus where they went instead', () => {
+  const days = [[{ id: 'a', kind: 'food', name: 'A' }, { id: 'b', kind: 'sight', name: 'B' }], [{ id: 'c', kind: 'food', name: 'C' }]];
+  const s = L.confirmedStats(days, [{ day: 0, went: ['b'], extra: [{ name: 'Gelato', kind: 'food' }] }, { day: 1, went: ['zz'], extra: [] }]);
+  assert.equal(s.food, 1); assert.equal(s.acts, 1); assert.equal(s.checked, 2);
+  assert.deepEqual(s.items.map(x => x.name), ['B', 'Gelato']);
+  assert.equal(L.confirmedStats(days, []).checked, 0);
+});

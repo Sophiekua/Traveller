@@ -36,7 +36,7 @@
   const picksPrompt = (c, level) => `Suggest 12 things to do in ${c.name}, ${c.country} for a holiday itinerary. ${BUDGET_WORDS[level] || ''}Include at least 3 places to eat, ` +
     `preferring Michelin Guide Bib Gourmand or recommended restaurants, plus sights, nature, activities and 1 or 2 hands-on workshops or classes (cooking, crafts, tastings) and 1 or 2 places to shop (local markets, design or craft shops, shopping streets) and 1 spa, hammam or beauty treatment if the city is known for one, recommended by Lonely Planet, ` +
     `Rough Guides, Time Out, Condé Nast Traveler or well-known travel writers. Only include real places that are open and that you are confident about. ` +
-    `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"note":"under 80 characters",` +
+    `Reply with JSON only, in this shape: {"picks":[{"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"note":"under 80 characters","cost":"adult entry price in local currency like 22 EUR, Free, or leave out if unsure",` +
     `"source":"publication name","url":"https link to that publication's page about the place or city"}]}`;
 
   function cleanPicks(raw, c) {
@@ -48,6 +48,8 @@
       seen.add(name.toLowerCase());
       const item = [name, p.kind, lat, lon, cut(p.note, 80)];
       if (typeof p.url === 'string' && trusted(p.url)) item.push([cut(p.source, 40) || new URL(p.url).hostname, p.url]);
+      const cost = typeof p.cost === 'string' && /^(Free|[£€$¥₹₩฿]?\s?\d[\d,.]{0,8}(\s?[A-Z]{3})?)$/.test(p.cost.trim()) ? p.cost.trim() : undefined;
+      if (cost) { if (item.length < 6) item.push(null); item.push(cost); }
       out.push(item);
     }
     return out;

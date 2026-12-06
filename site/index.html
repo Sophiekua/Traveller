@@ -163,7 +163,7 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .kicon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#fff;color:color-mix(in srgb,var(--kc) 70%,#1e2b2f);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .kicon .gi{width:22px;height:22px}
 .gi{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.gstay{display:grid;gap:8px;margin-bottom:12px}.gslist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.gslist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gslist .av{width:26px;height:26px;font-size:11px}.gsform .row{display:flex;gap:8px;flex-wrap:wrap}.gsform input{flex:1;min-width:180px}.gsmid{margin:0}.item .dist{margin:2px 0 0;font-size:12.5px;color:var(--soft)}.headr{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tsrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tsrow input,.tsrow select{width:100%}#tsDlg form{display:grid;gap:14px}.vibe.top{color:#fff;background:#8a5a00}.facts .why{color:#5c4400}.vibe{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#5c4400;background:#fbefc6;border-radius:99px;padding:3px 9px}.vibe .gi{width:13px;height:13px}
+.gstay{display:grid;gap:8px;margin-bottom:12px}.gslist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.gslist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gslist .av{width:26px;height:26px;font-size:11px}.gsform .row{display:flex;gap:8px;flex-wrap:wrap}.gsform input{flex:1;min-width:180px}.gsmid{margin:0}.item .dist{margin:2px 0 0;font-size:12.5px;color:var(--soft)}.cilist{display:grid;gap:6px}.cilist label{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:12px}.cilist .x{margin-left:auto}.cirow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}#ciDlg form{display:grid;gap:14px}.cistar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.day h3 .ci{margin-left:auto;font-size:14px}.headr{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tsrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tsrow input,.tsrow select{width:100%}#tsDlg form{display:grid;gap:14px}.vibe.top{color:#fff;background:#8a5a00}.facts .why{color:#5c4400}.vibe{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#5c4400;background:#fbefc6;border-radius:99px;padding:3px 9px}.vibe .gi{width:13px;height:13px}
 .facts{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;color:var(--soft)}
 .facts li{display:flex;gap:7px;align-items:flex-start}.facts .gi{margin-top:2px;color:var(--soft)}
 .facts .fits .gi{color:#1f7a4d}.facts .pricey{color:#8a4b00}.facts .pricey .gi{color:#b25e00}
@@ -590,6 +590,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div><label for="edMode">Preferred transport</label><select id="edMode"></select></div>
   <div><label for="edKm">Most I’ll travel between places: <output id="edKmOut"></output></label><input id="edKm" type="range" min="1" max="30"></div>
   <div class="chips"><button class="btn go" type="submit">Save profile</button><button class="btn" type="button" id="edCancel">Cancel</button></div></form></dialog>
+<dialog id="ciDlg" aria-labelledby="ciTitle"><form id="ciForm" method="dialog" novalidate><h2 id="ciTitle"></h2>
+  <div id="ciStep1"><fieldset style="margin:0"><legend>Where did you go?</legend><p class="hint" style="margin-top:0">Untick anything you skipped. Only places you went count towards your points.</p><div id="ciList" class="cilist"></div></fieldset>
+    <fieldset style="margin:0"><legend>Went somewhere else?</legend><div id="ciExtra" class="cilist" aria-live="polite"></div>
+      <div class="cirow"><div style="flex:1;min-width:160px"><label for="ciName" class="sr">Place name</label><input id="ciName" type="text" maxlength="60" placeholder="Place name"></div><div><label for="ciKind" class="sr">Type of place</label><select id="ciKind" style="width:auto"></select></div><button class="btn sm" type="button" id="ciAdd" style="margin:0">Add</button></div><p class="err" id="ciMsg" role="status"></p></fieldset></div>
+  <div id="ciStep2" hidden><p class="meta" style="margin-top:0" id="ciDone"></p><div id="ciRate" class="cilist"></div></div>
+  <div class="chips"><button class="btn go" type="submit" id="ciSave">Save check-in</button><button class="btn" type="button" id="ciLater">Not now</button></div></form></dialog>
 <dialog id="tsDlg" aria-labelledby="tsTitle"><form id="tsForm" method="dialog" novalidate><h2 id="tsTitle">Trip settings</h2><p class="meta" id="tsSub"></p>
   <fieldset id="tsBody" style="margin:0;border:0;padding:0;display:grid;gap:14px"><legend class="sr">Settings</legend>
   <fieldset style="margin:0"><legend>Holiday vibe</legend><div class="chips" data-ts="vibes"></div></fieldset>
@@ -687,8 +693,8 @@ const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Cent
 Object.entries(window.PLACES || {}).forEach(([id, p]) => { PL[id] = p.items.map(([n,k,la,lo,b,s]) => [n,k,la,lo,b,p.src[s]]); });
 // Claude version: ask Claude for picks once per city, when the trip starts, and keep them in this browser.
 let SAMPLE = null; if (window.claude && claude.use) claude.use('sample').then(s => { SAMPLE = s; }, () => {});
-const AI_KEY = id => 'traveller-picks2-' + id, PLBY = {}, PLSIG = {};
-try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks2-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(17), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; PLSIG[id] = Array.isArray(v && v.sigs) ? v.sigs.filter(x => typeof x === 'string') : []; } }); } catch (x) {}
+const AI_KEY = id => 'traveller-picks3-' + id, PLBY = {}, PLSIG = {};
+try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks3-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(17), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; PLSIG[id] = Array.isArray(v && v.sigs) ? v.sigs.filter(x => typeof x === 'string') : []; } }); } catch (x) {}
 // Picks come from Claude in the Claude version, and from Foursquare and OpenStreetMap (via /api/places) on the live site.
 const apiSite = () => LIVE && !window.TRAVELLER_CONFIG.local;
 const canFetchPicks = () => !!SAMPLE || apiSite();
@@ -700,7 +706,7 @@ const pickSig = t => { const g = groupTastes(t); return TL.tasteKeys([g.trip, ..
 async function fetchPicks(c, sig) {
   if (SAMPLE) return { by:'claude', raw: await SAMPLE.json(picksPrompt(c, trip && trip.budget ? budgetLevel(trip) : undefined)) };
   const [i, p] = (sig || '|').split('|');
-  const r = await fetch('/api/places?v=4&c=' + encodeURIComponent(c.id) + (i ? '&i=' + encodeURIComponent(i) : '') + (p ? '&p=' + p : ''));
+  const r = await fetch('/api/places?v=5&c=' + encodeURIComponent(c.id) + (i ? '&i=' + encodeURIComponent(i) : '') + (p ? '&p=' + p : ''));
   if (!r.ok) throw new Error('Places service ' + r.status);
   return { by:'api', raw: await r.json() };
 }
@@ -745,7 +751,7 @@ async function renderMine() { const box = $('#mineBox'); if (!LIVE || !DB.myShar
 $('#mineList').addEventListener('click', async e => { const b = e.target.closest('[data-unshare]'); if (!b) return; b.disabled = true;
   try { await DB.unsharePlace(isNaN(+b.dataset.unshare) ? b.dataset.unshare : +b.dataset.unshare); toast('No longer shared'); } catch (x) { toast('That didn’t work. Try again.'); }
   renderMine(); $('#paste').focus(); });
-const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb,source],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=(PL[c.id] ? 24 : 8),...(source ? {source} : {})}));
+const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb,source,cost],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=(PL[c.id] ? 40 : 8),...(source ? {source} : {}),...(cost ? {cost} : {})}));
 const USERS = [['mia_travels','Mia','#ffc2cc'],['raj.k','Raj','#ffe08a'],['lena.w','Lena','#b5f0d3'],['tomo_t','Tomo','#d9d3ff'],['ade.o','Ade','#c9ebff'],['priya','Priya','#ffd6a8']].map(([h,n,c])=>({h,n,c}));
 const VIBES = ['Relaxed','Adventure','Foodie','Culture','Nightlife','Nature','Romantic','Family'], PREFS = ['Museums','Markets','Hidden gems','Shopping','Spa & beauty','Photo spots','Beaches','Live music','Hikes'], DIET = ['Vegetarian','Vegan','Halal','Kosher','Gluten-free','Nut allergy','Dairy-free'];
 const MODES = [['walk','Walking'],['cycle','Cycling'],['transit','Public transport'],['car','Car or taxi']];
@@ -1029,6 +1035,10 @@ const CUR = () => TL.cleanCur(trip && trip.cur), M = n => TL.money(n, CUR()), CT
 const CUR_NAMES = {GBP:'British pound',EUR:'Euro',USD:'US dollar',CAD:'Canadian dollar',AUD:'Australian dollar',NZD:'New Zealand dollar',JPY:'Japanese yen',CNY:'Chinese yuan',HKD:'Hong Kong dollar',SGD:'Singapore dollar',INR:'Indian rupee',KRW:'South Korean won',THB:'Thai baht',AED:'UAE dirham',CHF:'Swiss franc',SEK:'Swedish krona',NOK:'Norwegian krone',DKK:'Danish krone',MXN:'Mexican peso',ZAR:'South African rand'};
 $('#cur').innerHTML = Object.keys(TL.CURRENCIES).map(k => `<option value="${k}">${k} · ${CUR_NAMES[k]}</option>`).join('');
 $('#cur').addEventListener('change', () => { trip.cur = TL.cleanCur($('#cur').value); try { localStorage.setItem('traveller-cur', trip.cur); } catch (x) {} readBudget(); });
+// Live site: today's exchange rates (European Central Bank), in place of the rough built-in ones.
+if (apiSite()) fetch('/api/rates').then(r => r.ok ? r.json() : null).then(j => { if (!j || !TL.setRates(j.rates)) return;
+  $('#curHint').textContent = `Prices and estimates show in this currency, using European Central Bank rates${j.date ? ' from ' + j.date : ''}.`;
+  if (trip && location.hash === '#options') renderOptions(); else if (trip && location.hash === '#itinerary') renderDays(); }).catch(() => {});
 const budgetLevel = t => TL.dailyBudgetLevel(t.budget, t.people, tripDays(t), tripTier(t));
 function budgetHint() { const t = trip, b = TL.cleanBudget(t.budget), h = $('#budHint'); if (!b) { h.textContent = ''; return; }
   const each = b.per === 'group' ? b.amount / Math.max(1, t.people) : b.amount, day = TL.toGBP(each, b.cur) / Math.max(1, tripDays(t));
@@ -1138,7 +1148,7 @@ function optCard(o, r, size) { const v = trip.votes[o.id] || [], mine = v.includ
   const info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${r.top ? `<span class="vibe top">${ico('star')}Top pick${size > 1 ? ' for your group' : ''}</span>` : match ? `<span class="vibe">${ico('spark')}Your vibe</span>` : ''}</div>
    <h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>
-   <ul class="facts">${why ? `<li class="why">${ico('people')}<span>${why}</span></li>` : ''}${info && info.n ? `<li class="rated">${ico('star')}<span><b>${info.rating.toFixed(1)}</b> from ${info.n} traveller${info.n > 1 ? 's' : ''}</span></li>` : ''}${o.cost ? `<li>${ico('coin')}<span>Cost: ${E(o.cost)}</span></li>` : ''}${budgetPill(o)}
+   <ul class="facts">${why ? `<li class="why">${ico('people')}<span>${why}</span></li>` : ''}${o.cost && o.src !== 'rec' ? `<li>${ico('coin')}<span>Cost: ${E(o.cost)}</span></li>` : ''}${info && info.n ? `<li class="rated">${ico('star')}<span><b>${info.rating.toFixed(1)}</b> from ${info.n} traveller${info.n > 1 ? 's' : ''}</span></li>` : ''}${budgetPill(o)}
     <li>${ico('pin')}<span>${from && !o.exact ? 'Location to confirm' : mid ? `${TL.km(mid, o).toFixed(1)} km from the middle of your stays` : `${km.toFixed(1)} km from centre`}${o.where ? ' · ' + E(o.where) : ''}</span></li>
     ${from ? `<li>${ico(from[0])}<span>${from[1]}</span></li>` : ''}</ul>${placeLinks(o)}
    <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
@@ -1348,6 +1358,8 @@ $('#submitVotes').onclick = async () => { const t = trip;
 const STAY_OPTS = [['address','I have an address'],['area','I know the area'],['none','Not booked yet']];
 const stayName = st => st.text && !/^https?:/i.test(st.text) ? st.text : 'where you’re staying';
 const baseFor = (t, id) => { const st = (t.stays || {})[id]; return st && st.lat !== undefined ? {id:'base', lat:st.lat, lon:st.lon, name:stayName(st)} : null; };
+// In group trips each person's days start from where they are staying (if they've said); the shared order still uses the trip's base.
+const myBase = (t, id) => { if (groupStayMode(t)) { const r = ((t.mstays || {})[id] || {})[SELF]; if (r && typeof r.lat === 'number') return {id:'base', lat:r.lat, lon:r.lon, name:/^https?:/i.test(r.text) ? 'Where you’re staying' : TL.shortName(r.text)}; } return baseFor(t, id); };
 const routeDays = (t, days) => { const plan = TL.planStops(t.stops); return days.map((d, di) => TL.routeFrom(baseFor(t, plan[di] || t.stops[0].id), d)); };
 function renderStays() { const t = trip; t.stays = t.stays || {};
   $('#stayList').innerHTML = t.stops.map(s => { const c = C(s.id), id = s.id, st = t.stays[id] || {kind:'none', text:''}, k = st.kind;
@@ -1397,7 +1409,7 @@ function groupStayCard(t, id) { const c = C(id), g = groupStay(t, id), mine = (g
   return `<div class="staycard gstay" data-gstay="${id}"><p class="eyebrow">Where everyone’s staying${multi ? ' in ' + E(c.name) : ''}</p>
     <ul class="gslist">${g.rows.map(r => `<li>${av(r.who, r.h === SELF ? '#ffe4cc' : (user(r.h) || {}).c || '#e3e8f2')}<span>${E(r.who)}</span>${r.row ? `<b>${/^https?:/i.test(r.row.text) ? 'Map link' : E(TL.shortName(r.row.text))}</b>${typeof r.row.lat !== 'number' ? ' <span class="meta">(not on the map)</span>' : ''}` : '<span class="meta">Not added yet</span>'}${r.h === SELF && r.row && !editing ? `<button class="link" type="button" data-gsedit="${id}">Change<span class="sr"> where you’re staying</span></button>` : ''}</li>`).join('')}</ul>
     ${editing ? `<form class="gsform" data-gsform="${id}"><label for="gs-${id}">Where are you staying in ${E(c.name)}?</label><div class="row"><input id="gs-${id}" type="text" maxlength="120" required value="${E(mine ? mine.text : '')}" placeholder="Hotel name, address or Google Maps link" aria-describedby="gsm-${id}"><button class="btn go" type="submit" style="margin:0">Save</button>${mine ? `<button class="btn sm" type="button" data-gscancel="${id}" style="margin:0">Cancel</button>` : ''}</div><p class="hint" id="gsm-${id}" role="status">Only people in this trip can see it.</p></form>` : ''}
-    ${g.known.length > 1 ? (g.spread ? `<p class="meta gsmid">You’re up to ${gap.toFixed(1)} km apart, so suggestions favour places near the middle${near ? `, around ${E(near.name)}` : ''}. Each stop shows how far it is for everyone.${t.isOwner ? ` <button class="link" type="button" data-gsmid="${id}">Start days from the middle</button>` : ''}</p>` : '<p class="meta gsmid">You’re all staying close together.</p>') : ''}</div>`; }
+    ${g.known.length > 1 ? (g.spread ? `<p class="meta gsmid">You’re up to ${gap.toFixed(1)} km apart, so suggestions favour places near the middle${near ? `, around ${E(near.name)}` : ''}. Each stop shows how far it is for everyone, and your days start from where you’re staying.${t.isOwner ? ` <button class="link" type="button" data-gsmid="${id}">Start days from the middle</button>` : ''}</p>` : '<p class="meta gsmid">You’re all staying close together.</p>') : ''}</div>`; }
 $('#stayBox').addEventListener('submit', async e => { const f = e.target.closest('[data-gsform]'); if (!f) return; e.preventDefault(); const t = trip, id = f.dataset.gsform, inp = f.querySelector('input'), msg = f.querySelector('.hint'), text = inp.value.trim().slice(0, 120);
   if (!text) { msg.textContent = 'Type where you’re staying.'; inp.focus(); return; }
   f.querySelector('[type=submit]').disabled = true; msg.textContent = 'Finding it on the map…';
@@ -1541,7 +1553,7 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
   renderStayBox();
   let anyReal = false, spendAll = 0; const tier0 = tripTier(t);
   const fl = t.flights || {}, arrA = fl.arr && airOf(fl.arr.code), depA = fl.dep && airOf(fl.dep.code), lastDay = t.days.length - 1;
-  $('#days').innerHTML = t.days.map((d,di) => { const cid = plan[di] || t.stops[0].id, base = baseFor(t, cid), fares = faresFor(cid); let mins = 9*60 + 30, tMins = 0, tCost = 0;
+  $('#days').innerHTML = t.days.map((d,di) => { const cid = plan[di] || t.stops[0].id, base = myBase(t, cid), fares = faresFor(cid); let mins = 9*60 + 30, tMins = 0, tCost = 0;
     const inA = di === 0 && arrA ? {id:'air', lat:arrA.lat, lon:arrA.lon, name:`${arrA.name} airport`} : null, outA = di === lastDay && depA ? {id:'air', lat:depA.lat, lon:depA.lon, name:`${depA.name} airport`} : null;
     const from0 = inA || base, landed = inA && TL.arrivalStart(fl.arr.time); if (landed != null && landed !== undefined && inA) mins = Math.max(mins, landed - 45);
     const legFrom = (from, x, key) => { const mode = (t.legModes || {})[key] || t.mode; return {...TL.leg(from, x, mode, fares), key, mode, from: from.name}; };
@@ -1554,7 +1566,7 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
       return {...l, km: r.km, mins: r.mins, cost, real: r.real, over: r.km > t.maxKm && !/(^|>)air/.test(l.key)}; });
     const tl = tail ? lg.pop() : null, legRow = (l, to) => `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(to)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}</span></li>`;
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
-    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span></h3>` +
+    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span>${canCheckin(t, di) ? `<button class="link ci" type="button" data-ci="${di}">${checksOf(t).some(c => c.day === di) ? 'Edit check-in' : 'Check in'}<span class="sr"> for day ${di+1}</span></button>` : ''}</h3>` +
      ((sp => { spendAll += sp; return `<p class="meta" style="margin:-4px 0 8px">${d.length > 1 || base ? `Travel: ${tMins} min · ${CT(tCost)} · ` : ''}Spend ~${M(sp)} each</p>`; })(d.reduce((a, x) => a + TL.itemCost(x, TL.priceTier(C(cid).country)), 0) + TL.mealsPerDay(TL.priceTier(C(cid).country)) + tCost)) + '<ol>' +
      (inA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">Land at ${E(arrA.name)} (${E(arrA.code)})${fl.arr.time ? ' at ' + E(fl.arr.time) : ''}${fl.arr.flight ? ' · ' + E(fl.arr.flight) : ''}</span></li>`
        : base && d.length ? `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Start: ${E(base.name)}</span></li>` : '') +
@@ -1632,6 +1644,43 @@ $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); i
   setDays(TL.moveItem(trip.days, dragId, +d.dataset.day, idx)); toast(`Moved to day ${+d.dataset.day+1}`); });
 $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (isMember(trip)) memberMove(trip); else if (LIVE) queueSave(trip); toast('Undone'); };
 $('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(routeDays(trip, TL.buildStops(all, trip.stops))); toast('Re-planned by distance'); };
+// End-of-day check-in: from 6pm each day (and up to 14 days after), ask which stops you went to and where else you went, then ask for ratings and photos.
+const inTripMe = t => t.isOwner || t.myStatus === 'joined' || t.friends.some(f => f.h === keyOf(t.ownerId));
+const canCheckin = (t, di) => LIVE && t.dbId && t.days && inTripMe(t) && new Date() >= new Date(parseDate(t.start).getFullYear(), parseDate(t.start).getMonth(), parseDate(t.start).getDate() + di, 18);
+let ciNow = null;
+function askCheckin() { if (!LIVE || $('dialog[open]')) return; let skip = []; try { skip = JSON.parse(sessionStorage.getItem('traveller-ci-later') || '[]'); } catch (x) {}
+  for (const t of TRIPS) { if (!t.dbId || !t.days || t.phase === 'upcoming' || !inTripMe(t)) continue;
+    const di = TL.dueCheckin(t.start, t.days.length, checksOf(t).map(c => c.day), new Date()); if (di >= 0 && !skip.includes(t.dbId + ':' + di)) { openCheckin(t, di); return; } } }
+function openCheckin(t, di) { const prev = checksOf(t).find(c => c.day === di), day = t.days[di] || [], plan = TL.planStops(t.stops), city = C(plan[di] || t.stops[0].id);
+  ciNow = {t, di, extra:prev ? [...prev.extra] : []};
+  $('#ciTitle').textContent = `How was day ${di + 1} in ${city.name}?`;
+  $('#ciList').innerHTML = day.length ? day.map(x => `<label><input type="checkbox" value="${E(x.id)}" ${!prev || prev.went.includes(x.id) ? 'checked' : ''}> <span>${E(x.name)}</span> <span class="meta x">${KINDS[x.kind] || ''}</span></label>`).join('') : '<p class="meta">Nothing was planned for this day.</p>';
+  $('#ciKind').innerHTML = Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join(''); $('#ciName').value = ''; $('#ciMsg').textContent = '';
+  paintExtra(); $('#ciStep1').hidden = false; $('#ciStep2').hidden = true; $('#ciSave').textContent = 'Save check-in'; $('#ciLater').textContent = 'Not now';
+  $('#ciDlg').showModal(); ($('#ciList input') || $('#ciName')).focus(); }
+const paintExtra = () => { $('#ciExtra').innerHTML = ciNow.extra.map((x, i) => `<label><span>${E(x.name)}</span><span class="meta">${KINDS[x.kind] || ''}</span><button class="link x" type="button" data-cirm="${i}">Remove<span class="sr"> ${E(x.name)}</span></button></label>`).join(''); };
+$('#ciAdd').onclick = () => { const name = $('#ciName').value.trim(); if (!name) { $('#ciMsg').textContent = 'Type the name of the place.'; $('#ciName').focus(); return; }
+  if (ciNow.extra.length >= 8) { $('#ciMsg').textContent = 'You can add up to 8 places a day.'; return; }
+  ciNow.extra.push({name:name.slice(0, 60), kind:$('#ciKind').value}); $('#ciName').value = ''; $('#ciMsg').textContent = ''; paintExtra(); $('#ciName').focus(); };
+$('#ciName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#ciAdd').click(); } });
+$('#ciExtra').addEventListener('click', e => { const b = e.target.closest('[data-cirm]'); if (!b) return; ciNow.extra.splice(+b.dataset.cirm, 1); paintExtra(); $('#ciName').focus(); });
+$('#ciLater').onclick = () => { if (ciNow && $('#ciStep2').hidden) { try { const k = 'traveller-ci-later', v = JSON.parse(sessionStorage.getItem(k) || '[]'); v.push(ciNow.t.dbId + ':' + ciNow.di); sessionStorage.setItem(k, JSON.stringify(v)); } catch (x) {} } $('#ciDlg').close(); };
+async function rateItem(t, x, n) { x.rating = n; if (t.isOwner) queueSave(t); try { const id = await placeIdOf(x); await DB.ratePlace(id, n); delete PINFO[cityOfItem(x).id]; } catch (e) { /* the public average updates next time */ } }
+$('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {t, di} = ciNow;
+  if (!$('#ciStep2').hidden) { $('#ciDlg').close(); if (t.isOwner) { trip = t; go('itinerary'); setTimeout(() => { const d = $(`[data-day="${di}"]`); if (d) { d.scrollIntoView({block:'start'}); d.querySelector('h3').setAttribute('tabindex', '-1'); d.querySelector('h3').focus(); } }, 300); } return; }
+  const day = t.days[di] || [], c = TL.cleanCheckin({went:$$('#ciList input:checked').map(i => i.value), extra:ciNow.extra}, day.map(x => x.id));
+  $('#ciSave').disabled = true;
+  try { const row = await DB.saveCheckin(t.dbId, di, c); const list = ((CI[t.dbId] = CI[t.dbId] || {})[SELF] = (CI[t.dbId][SELF] || []).filter(x => x.day !== di)); list.push({...row, went:c.went, extra:c.extra}); }
+  catch (x) { $('#ciSave').disabled = false; $('#ciMsg').textContent = /happened/.test(x.message || '') ? 'You can check in once the day has come.' : 'That didn’t save. Try again.'; return; }
+  $('#ciSave').disabled = false; rebuildDerived(); if (location.hash === '#itinerary' && trip === t) renderDays();
+  const went = day.filter(x => c.went.includes(x.id)), n = went.length + c.extra.length;
+  $('#ciDone').textContent = n ? `Checked in ${n} place${n > 1 ? 's' : ''}. They now count towards your points.${went.length ? ' How were they?' : ''}` : 'Checked in. Nothing counts for points this day.';
+  $('#ciRate').innerHTML = went.map(x => { const u = 'ci-' + uidOf(x); return `<div class="cistar"><b>${E(x.name)}</b><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(k => `<input class="sr" type="radio" name="${u}" id="${u}-${k}" value="${k}" data-cirate="${E(x.id)}" ${x.rating === k ? 'checked' : ''}><label for="${u}-${k}" class="${k <= (x.rating || 0) ? 'lit' : ''}"><span aria-hidden="true">★</span><span class="sr">${k} star${k > 1 ? 's' : ''}</span></label>`).join('')}</fieldset></div>`; }).join('');
+  $('#ciStep1').hidden = true; $('#ciStep2').hidden = false; $('#ciSave').textContent = t.isOwner ? 'Add photos' : 'Done'; $('#ciLater').textContent = 'Close';
+  ($('#ciRate input') || $('#ciSave')).focus(); });
+$('#ciRate').addEventListener('change', e => { const i = e.target.closest('[data-cirate]'); if (!i || !ciNow) return; const x = (ciNow.t.days[ciNow.di] || []).find(y => y.id === i.dataset.cirate); if (!x) return;
+  rateItem(ciNow.t, x, +i.value); i.closest('fieldset').querySelectorAll('label').forEach((l, k) => l.classList.toggle('lit', k < +i.value)); toast(`Rated ${x.name} ${i.value} out of 5`); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (b && trip) openCheckin(trip, +b.dataset.ci); });
 // Trip settings can change while voting or planning. Only the organiser can save them; members see them and shape picks through their own profile.
 let tsDraft = null;
 document.addEventListener('click', e => { if (!e.target.closest('[data-ts-open]') || !trip) return; const t = trip, b = TL.cleanBudget(t.budget), ro = isMember(t);
@@ -1928,14 +1977,17 @@ function rowToTrip(r, mem) {
   if (t.days) t.days.forEach(d => d.forEach(x => { x.photos = x.photos || []; }));
   return t;
 }
-const tripStats = t => { const items = (t.days || []).flat(); return {c:t.city.id, when:parseDate(t.start).toLocaleDateString(undefined,{month:'short',year:'numeric'}), nights:t.nights, group:t.people, mode:t.mode, food:items.filter(x => x.kind === 'food').length, acts:items.filter(x => x.kind !== 'food').length, items}; };
+// Points and profile stats count only check-ins: stops people said they went to, and where they went instead.
+const CI = {}; // trip id -> user key -> check-in rows
+const checksOf = (t, h) => ((CI[t.dbId] || {})[h || SELF]) || [];
+const tripStats = (t, h) => { const conf = TL.confirmedStats(t.days || [], checksOf(t, h)); return {c:t.city.id, when:parseDate(t.start).toLocaleDateString(undefined,{month:'short',year:'numeric'}), nights:t.nights, group:t.people, mode:t.mode, food:conf.food, acts:conf.acts, items:conf.items, confirmed:conf.checked > 0}; };
 function rebuildDerived() {
   const own = TRIPS.filter(t => t.isOwner && t.days).sort((a,b) => b.start.localeCompare(a.start));
   ITS = own.map(t => ({id:t.dbId, c:t.city.id, when:tripStats(t).when, nights:t.nights + 1, saved:t.saved, trip:t}));
   Object.keys(HIST).forEach(k => delete HIST[k]); Object.keys(FRPH).forEach(k => delete FRPH[k]);
-  HIST[SELF] = TRIPS.filter(t => t.isOwner && t.phase !== 'upcoming').map(tripStats);
-  TRIPS.filter(t => !t.isOwner && t.phase === 'past' && FR.friends.includes(keyOf(t.ownerId))).forEach(t => { const h = keyOf(t.ownerId);
-    (HIST[h] = HIST[h] || []).push(tripStats(t));
+  HIST[SELF] = TRIPS.filter(t => t.phase !== 'upcoming' && t.days).map(t => tripStats(t)).filter(x => x.confirmed);
+  TRIPS.filter(t => !t.isOwner && t.phase === 'past' && FR.friends.includes(keyOf(t.ownerId))).forEach(t => { const h = keyOf(t.ownerId), st = tripStats(t, h);
+    if (st.confirmed) (HIST[h] = HIST[h] || []).push(st);
     (FRPH[h] = FRPH[h] || []).push(...TL.profilePhotos(t.days.flat().map(x => ({x, city:t.city.name}))).map(p => ({...p, c:t.city.id}))); });
 }
 async function signAll() {
@@ -1958,7 +2010,9 @@ async function loadAll() {
   const rows = await DB.trips(), mem = await DB.members(rows.map(r => r.id));
   TRIPS = rows.map(r => rowToTrip(r, mem));
   FR.friends.forEach(h => { const id = idOf(h); INFO[h] = {trips:[...new Set(TRIPS.filter(t => t.ownerId === id || t.friends.some(f => f.h === h)).map(t => t.city.name))], style:STY[h] || []}; });
-  rebuildDerived(); await signAll(); paintMe();
+  Object.keys(CI).forEach(k => delete CI[k]);
+  try { (await DB.checkins([DB.user.id, ...FR.friends.map(idOf).filter(Boolean)])).forEach(c => { const h = keyOf(c.user_id); ((CI[c.trip_id] = CI[c.trip_id] || {})[h] = CI[c.trip_id][h] || []).push(c); }); } catch (x) { /* points show once check-ins load */ }
+  rebuildDerived(); await signAll(); paintMe(); setTimeout(askCheckin, 1200);
 }
 /* ---------- notices: a member finished choosing, or the itinerary is ready ---------- */
 let NOTICES = [], noticesAt = 0;

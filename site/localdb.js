@@ -122,6 +122,13 @@
         const row = { trip_id: tripId, user_id: me().id, stop_id: stopId, text, lat: ok ? v.lat : null, lon: ok ? v.lon : null, label: v.label ? String(v.label).slice(0, 120) : null };
         s.stays = (s.stays || []).filter(x => !(x.trip_id === tripId && x.user_id === row.user_id && x.stop_id === stopId)).concat([row]); save(); return copy(row); },
       async clearStay(tripId, stopId) { const u = me().id; s.stays = (s.stays || []).filter(x => !(x.trip_id === tripId && x.user_id === u && x.stop_id === stopId)); save(); },
+      async checkins(userIds) { const u = me().id, ids = new Set(userIds || []);
+        return copy((s.checkins || []).filter(c => ids.has(c.user_id) && (c.user_id === u || s.trips.some(t => t.id === c.trip_id && (t.owner === u || s.members.some(m => m.trip_id === t.id && m.user_id === u)))
+          || s.friendships.some(f => f.status === 'accepted' && ((f.requester === u && f.addressee === c.user_id) || (f.addressee === u && f.requester === c.user_id)))))); },
+      async saveCheckin(tripId, day, c) { const t = inTrip(tripId, true); if (!Number.isInteger(day) || day < 0 || day > 60) fail('That check-in is not valid');
+        const [y, m, d] = t.start_date.split('-').map(Number); if (new Date(y, m - 1, d + day) > new Date(Date.now() + 864e5)) fail('That day hasn’t happened yet');
+        const row = { trip_id: tripId, user_id: me().id, day, went: [...((c && c.went) || [])].slice(0, 30), extra: [...((c && c.extra) || [])].slice(0, 8) };
+        s.checkins = (s.checkins || []).filter(x => !(x.trip_id === tripId && x.user_id === row.user_id && x.day === day)).concat([row]); save(); return copy(row); },
       async leave(tripId) { const u = me().id; s.votes = s.votes.filter(v => !(v.trip_id === tripId && v.user_id === u)); s.attendance = (s.attendance || []).filter(a => !(a.trip_id === tripId && a.user_id === u));
         s.removals = (s.removals || []).filter(r => !(r.trip_id === tripId && r.requested_by === u)); s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === u)); save(); },
       async notices() { return copy((s.notices || []).filter(n => n.user_id === me().id && !n.read_at).reverse().slice(0, 20)); },

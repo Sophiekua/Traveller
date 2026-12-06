@@ -770,6 +770,33 @@
     return { known, missing, mid, spread: known.some(s => km(s, mid) > 1) };
   }
 
-  const api = { movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  // Live rates for £1 (from /api/rates). Only known currencies, and only within 3x of the built-in rate, so a bad answer can't wreck prices.
+  function setRates(rates) { let n = 0;
+    Object.entries(rates || {}).forEach(([k, v]) => { const c = CURRENCIES[k]; if (c && typeof v === 'number' && v > 0 && v / c.r < 3 && c.r / v < 3) { c.r = v; n++; } });
+    return n; }
+  // End-of-day check-ins. A day can be checked in from 6pm, until 14 days after the trip ends. Returns the day index, or -1.
+  function dueCheckin(start, nDays, done, now) {
+    const [y, m, d] = String(start).split('-').map(Number), seen = new Set(done || []);
+    if (now > new Date(y, m - 1, d + nDays + 14)) return -1;
+    for (let i = 0; i < nDays; i++) { if (seen.has(i)) continue; return now >= new Date(y, m - 1, d + i, 18) ? i : -1; }
+    return -1;
+  }
+  const CHECK_KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping', 'beauty'];
+  function cleanCheckin(c, dayIds) {
+    const ids = new Set(dayIds || []), went = [...new Set((c && c.went) || [])].filter(id => ids.has(id));
+    const extra = ((c && c.extra) || []).map(x => ({ name: String((x && x.name) || '').replace(/\s+/g, ' ').trim().slice(0, 60), kind: CHECK_KINDS.includes(x && x.kind) ? x.kind : 'activity' }))
+      .filter(x => x.name).slice(0, 8);
+    return { went, extra };
+  }
+  // Points come only from confirmed places: stops people said they went to, and places they went instead.
+  function confirmedStats(days, checkins) {
+    const items = [];
+    (checkins || []).forEach(c => { const day = (days || [])[c.day] || [];
+      (c.went || []).forEach(id => { const x = day.find(y => y.id === id); if (x) items.push(x); });
+      (c.extra || []).forEach(x => items.push({ name: x.name, kind: x.kind, extra: true })); });
+    return { items, food: items.filter(x => x.kind === 'food').length, acts: items.filter(x => x.kind !== 'food').length, checked: (checkins || []).length };
+  }
+
+  const api = { dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

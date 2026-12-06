@@ -137,3 +137,45 @@ test('handler ignores a budget level outside 1 to 4', async () => {
   try { await P({ query: { c: 'rome', p: '9&x=1' } }, r); } finally { global.fetch = saved; if (key === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = key; }
   assert.ok(asked.every(u => !/price/.test(u)));
 });
+
+test('fromGeoapify reads entry fees from OpenStreetMap: free places and listed prices', () => {
+  const f = (name, categories, raw) => ({ properties: { name, lat: 48.86, lon: 2.33, categories, datasource: { raw } } });
+  const out = P.fromGeoapify({ features: [
+    f('Notre-Dame', ['tourism.sights'], { fee: 'no' }),
+    f('Louvre', ['entertainment.museum'], { fee: 'yes', charge: '22 EUR' }),
+    f('Orsay', ['entertainment.museum'], { fee: 'yes', charge: 'see website <b>' }),
+    f('Parc', ['leisure.park'], {}),
+  ] });
+  const by = Object.fromEntries(out.map(x => [x.name, x.cost]));
+  assert.equal(by['Notre-Dame'], 'Free');
+  assert.equal(by.Louvre, '22 EUR');
+  assert.equal(by.Orsay, undefined, 'only a plain price is kept');
+  assert.equal(by.Parc, undefined);
+  assert.equal(P.cleanCharge('€16.50'), '€16.50');
+  assert.equal(P.cleanCharge('adults 20 EUR; children free'), '20 EUR');
+  assert.equal(P.cleanCharge('free'), 'Free');
+  assert.equal(P.cleanCharge(42), undefined);
+});
+
+test('handler falls back to any price when a budget filter finds too few restaurants', async () => {
+  const saved = global.fetch, key = process.env.FOURSQUARE_KEY, asked = [];
+  process.env.FOURSQUARE_KEY = 'k';
+  global.fetch = async u => { asked.push(u); const cheap = /max_price/.test(u), food = /query=restaurant/.test(u);
+    return { ok: true, json: async () => ({ results: food && !cheap ? [1, 2, 3, 4].map(i => ({ fsq_place_id: 'f' + i, name: 'Food ' + i, latitude: 41.9, longitude: 12.5, categories: [{ name: 'Restaurant' }] })) : [] }) }; };
+  const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } };
+  try { await P({ query: { c: 'rome', p: '1' } }, r); } finally { global.fetch = saved; if (key === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = key; }
+  assert.equal(r.body.picks.filter(p => p.kind === 'food').length, 4);
+});
+
+test('handler always looks for shops, spas and workshops, so every trip has some', async () => {
+  const saved = global.fetch, key = process.env.FOURSQUARE_KEY, asked = [];
+  process.env.FOURSQUARE_KEY = 'k';
+  const cat = { restaurant: 'Restaurant', boutique: 'Clothing Store', spa: 'Day Spa', 'cooking class': 'Cooking School', 'craft workshop': 'Pottery Studio', 'shopping': 'Shopping Mall', market: 'Flea Market' };
+  global.fetch = async u => { asked.push(u); const q = decodeURIComponent(/query=([^&]+)/.exec(u)[1]);
+    return { ok: true, json: async () => ({ results: [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ fsq_place_id: 'p' + q.replace(/\W/g, '') + i, name: q + ' ' + i, latitude: 41.9, longitude: 12.5, categories: [{ name: cat[q] || 'Thing' }] })) }) }; };
+  const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } };
+  try { await P({ query: { c: 'rome' } }, r); } finally { global.fetch = saved; if (key === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = key; }
+  const kinds = r.body.picks.reduce((a, p) => (a[p.kind] = (a[p.kind] || 0) + 1, a), {});
+  assert.ok(kinds.shopping >= 3, 'shops ' + JSON.stringify(kinds)); assert.ok(kinds.beauty >= 2, 'spas'); assert.ok(kinds.workshop >= 2, 'workshops');
+  assert.ok(r.body.picks.length <= 28);
+});

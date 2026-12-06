@@ -97,3 +97,8 @@ test('picksPrompt mentions the budget when there is one', () => {
   assert.match(picksPrompt(c, 4), /generous budget/);
   assert.doesNotMatch(picksPrompt(c), /budget/);
 });
+
+test('cleanPicks keeps a plain entry price', () => {
+  const out = cleanPicks({ picks: [good(1, { cost: '22 EUR' }), good(2, { cost: 'Free' }), good(3, { cost: '<script>' }), good(4)] }, LIS);
+  assert.deepEqual(out.map(i => i[6]), ['22 EUR', 'Free', undefined, undefined]);
+});
