@@ -689,3 +689,51 @@ test('currency: budgets keep their currency and are checked in pounds', () => {
   assert.equal(c.budget, 200); assert.equal(c.over, false);
   assert.equal(L.dailyBudgetLevel({ amount: Math.round(800 * r), per: 'person', cur: 'EUR' }, 1, 5, 3), 3);
 });
+
+test('majority: half the group or more, only for groups', () => {
+  assert.equal(L.majority(2, 4), true);
+  assert.equal(L.majority(1, 4), false);
+  assert.equal(L.majority(2, 3), true);
+  assert.equal(L.majority(1, 2), true);
+  assert.equal(L.majority(1, 1), false, 'a solo trip uses the normal top picks');
+  assert.equal(L.majority(0, 2), false);
+});
+
+test('choosePicks: groups get the places half of them voted for; the rest are backups', () => {
+  const ranked = [{ id: 'a', count: 3 }, { id: 'b', count: 2 }, { id: 'c', count: 2 }, { id: 'd', count: 1 }, { id: 'e', count: 0 }];
+  assert.deepEqual(L.choosePicks(ranked, 2, 4), ['a', 'b', 'c'], 'all 3 half-the-group places, even over the quota');
+  assert.deepEqual(L.choosePicks(ranked, 9, 4), ['a', 'b', 'c'], 'one-vote places stay out as backups');
+  assert.deepEqual(L.choosePicks(ranked, 2, 1), ['a', 'b'], 'solo: most votes up to the quota');
+  assert.deepEqual(L.choosePicks(ranked, 3, 8), ['a', 'b', 'c'], 'nothing has half yet: fall back to most votes');
+  assert.deepEqual(L.choosePicks(ranked, 9, 1), ['a', 'b', 'c', 'd'], 'never places with no votes');
+});
+
+test('addMissing puts new places on the emptiest day and skips removed or present ones', () => {
+  const days = [[{ id: 'a' }, { id: 'b' }], [{ id: 'c' }]];
+  const out = L.addMissing(days, [{ id: 'a' }, { id: 'x' }, { id: 'y' }, { id: 'z' }], ['z']);
+  assert.deepEqual(out.added.map(o => o.id), ['x', 'y']);
+  assert.deepEqual(out.days.map(d => d.map(o => o.id)), [['a', 'b', 'y'], ['c', 'x']]);
+  assert.equal(days[1].length, 1, 'does not change the input');
+  assert.equal(L.addMissing(days, [{ id: 'a' }], []).added.length, 0);
+  assert.equal(L.addMissing([], [{ id: 'x' }], []).added.length, 0, 'no days, nothing to add to');
+});
+
+test('cleanRemoved keeps a short list of valid ids', () => {
+  assert.deepEqual(L.cleanRemoved(['ro-1', 'ro-1', 'bad id', 5, 'ab-22']), ['ro-1', 'ab-22']);
+  assert.deepEqual(L.cleanRemoved(null), []);
+  assert.equal(L.cleanRemoved(Array.from({ length: 300 }, (_, i) => 'ro-' + i)).length, 200);
+});
+
+test('backups: places some of the group voted for that are not in the plan', () => {
+  const ranked = [{ id: 'a', count: 3 }, { id: 'b', count: 1 }, { id: 'c', count: 2 }, { id: 'd', count: 1 }, { id: 'e', count: 0 }];
+  assert.deepEqual(L.backups(ranked, 6, ['a', 'd']), ['c', 'b'], 'most votes first; not in plan; not majority; not unvoted');
+  assert.deepEqual(L.backups(ranked, 4, []), ['b', 'd'], 'a and c have half the votes so they belong in the plan');
+  assert.deepEqual(L.backups(ranked, 1, []), [], 'solo trips have no backups');
+});
+
+test('nearestDay picks the day whose stops are closest', () => {
+  const days = [[{ lat: 41.9, lon: 12.5 }], [{ lat: 45.4, lon: 9.2 }], []];
+  assert.equal(L.nearestDay(days, { lat: 45.5, lon: 9.1 }), 1);
+  assert.equal(L.nearestDay(days, { lat: 41.89, lon: 12.49 }), 0);
+  assert.equal(L.nearestDay([[], []], { lat: 1, lon: 1 }), 0);
+});

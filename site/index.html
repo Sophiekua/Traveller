@@ -71,6 +71,8 @@ section.blk{margin-bottom:32px}
 .post .pic{height:96px;border-radius:12px;margin-bottom:4px;display:grid;place-items:end start;padding:10px 12px;font:700 20px 'Plus Jakarta Sans',sans-serif;color:#1e2b2f;overflow:hidden;position:relative}
 .post .pic>b{position:relative;z-index:1}
 .lockbox h3{margin-top:0}.lockbox input{min-height:46px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);font-size:16px}
+.backups{margin-top:18px}.backups h2{margin:0 0 4px;font-size:20px}.bklist{list-style:none;padding:0;margin:10px 0 0}.bklist li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.bklist .dot{width:10px;height:10px;border-radius:50%}
+.askrm{background:#fff6e6;border:1px solid #e9a23b;border-radius:12px;padding:8px 12px;margin:6px 0 0}.askrm p{margin:0 0 6px}p.askrm{margin:6px 0 0}
 .money{display:flex;align-items:center;gap:6px;max-width:220px}.money span{font-weight:700}
 .budbar{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 14px;background:var(--card)}.budbar p{margin:0}.budbar.over{border-color:#e9a23b;background:#fff6e6}.budbar.way{border-color:#c0392b;background:#fdecea}
 .budbar .m{height:8px;border-radius:99px;background:var(--line);margin:8px 0 4px;overflow:hidden}.budbar .m i{display:block;height:100%;background:var(--act)}.budbar.over .m i{background:#e9a23b}.budbar.way .m i{background:#c0392b}
@@ -546,7 +548,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
     <div class="head"><div><h1 id="h-it" tabindex="-1"></h1><p>Drag stops between days, or use each stop’s menu. Hops over your limit are flagged.</p></div>
       <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button><button class="btn" type="button" id="itDel">Delete</button></div></div>
     <div class="banner" id="itSave" role="status"></div>
-    <div id="stayBox" aria-live="polite"></div><div id="budBar" aria-live="polite"></div><div class="days" id="days"></div>
+    <div id="stayBox" aria-live="polite"></div><div id="budBar" aria-live="polite"></div><div class="days" id="days"></div><section id="backups" class="panel backups" aria-labelledby="bkH" hidden></section>
     <p class="sample">Sample places and approximate locations. Travel times are estimates.</p>
   </div>
 </section>
@@ -1033,10 +1035,10 @@ function optCard(o) { const v = trip.votes[o.id] || [], mine = v.includes(SELF),
    <p>${o.src==='list'?'<span class="pill">From your list</span> location to confirm':o.src==='community'?'<span class="pill">From travellers</span> location to confirm':o.src==='added'?'<span class="pill">Added by you</span>'+(o.exact?'':' location to confirm'):`${km.toFixed(1)} km from centre`}${match?' · <b>matches your vibe</b>':''}</p>
    <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
    <button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button></footer></article>`; }
-function renderPicks() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), ranked = TL.tally(ids, t.votes).filter(r => r.count > 0), n = quota(), m = members().length;
-  $('#pickMeta').textContent = `${ranked.length} places have votes. The top ${n} fit ${t.nights ? TL.lengthText(t.nights) : 'your day trip'}.`;
-  $('#pickList').innerHTML = ranked.slice(0, n + 3).map((r,i) => { const o = t.options.find(x => x.id === r.id);
-    return `<li class="${i>=n?'cut':''}"><span>${i+1}. ${E(o.name)}</span><span class="meta">${r.count}/${m}</span><span class="m"><i style="width:${r.count/m*100}%"></i></span></li>`; }).join('') || '<li class="meta">No votes yet. Tap ♥ on the places you like.</li>';
+function renderPicks() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), ranked = TL.tally(ids, t.votes).filter(r => r.count > 0), n = quota(), m = members().length, chosen = TL.choosePicks(ranked, n, m);
+  $('#pickMeta').textContent = `${ranked.length} places have votes. The top ${n} fit ${t.nights ? TL.lengthText(t.nights) : 'your day trip'}.${m > 1 ? ' Anything at least half the group votes for always goes in.' : ''}`;
+  $('#pickList').innerHTML = ranked.slice(0, Math.max(n, chosen.length) + 3).map((r,i) => { const o = t.options.find(x => x.id === r.id);
+    return `<li class="${chosen.includes(r.id)?'':'cut'}"><span>${i+1}. ${E(o.name)}${TL.majority(r.count, m) ? ' <span class="meta">· half the group</span>' : ''}</span><span class="meta">${r.count}/${m}</span><span class="m"><i style="width:${r.count/m*100}%"></i></span></li>`; }).join('') || '<li class="meta">No votes yet. Tap ♥ on the places you like.</li>';
   const waiting = t.friends.filter(f => f.st === 'pending').map(f => user(f.h).n), owner = LIVE && t.dbId && !t.isOwner, ownerName = owner ? (user(keyOf(t.ownerId)) || {}).n || 'The organiser' : '';
   const joined = t.friends.filter(f => f.st === 'in' && f.h && f.h !== keyOf(t.ownerId)), done = joined.filter(f => f.picked);
   $('#voters').innerHTML = `<p class="meta">${m} of ${m + waiting.length} have voted${waiting.length ? `. Waiting on ${E(waiting.join(', '))}.` : '.'}</p>` +
@@ -1051,7 +1053,7 @@ $('#options').addEventListener('click', e => { const b = e.target.closest('[data
   if (b.id === 'nudge') { toast('Reminder sent'); return; }
   if (b.dataset.kind) { kindFilter = b.dataset.kind; renderOptions(); return; }
   const v = trip.votes[b.dataset.vote] = trip.votes[b.dataset.vote] || [], i = v.indexOf(SELF); i < 0 ? v.push(SELF) : v.splice(i,1); if (LIVE) liveVote(b.dataset.vote, i < 0);
-  const id = b.dataset.vote; renderOptions(); const nb = $(`[data-vote="${CSS.escape(id)}"]`); nb && nb.focus(); });
+  const id = b.dataset.vote; syncMajority(trip); renderOptions(); const nb = $(`[data-vote="${CSS.escape(id)}"]`); nb && nb.focus(); });
 $$('[role=tab]').forEach((tab, i, all) => { tab.onclick = () => { all.forEach(x => { const on = x === tab; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#'+x.getAttribute('aria-controls')).hidden = !on; }); tab.focus(); };
   tab.onkeydown = e => { const d = {ArrowRight:1,ArrowLeft:-1}[e.key]; if (d) all[(i+d+all.length)%all.length].click(); }; });
 function addList(text) { const t = String(text || '').trim(); if (t) prepare(TL.parseFile('pasted.txt', t), t); }
@@ -1315,8 +1317,15 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
 
 /* ---------- itinerary ---------- */
 function build() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id);
-  const top = TL.tally(ids, t.votes).filter(r => r.count > 0).slice(0, quota()).map(r => t.options.find(o => o.id === r.id));
-  t.hist = []; t.days = routeDays(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))); }
+  const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(Boolean);
+  t.hist = []; t.removed = []; t.days = routeDays(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))); }
+const isMember = t => !!(LIVE && t.dbId && !t.isOwner);
+// Group trips: anything at least half the group voted for joins the itinerary (unless the owner took it out).
+function syncMajority(t, quiet) { if (!t.days || !t.days.length || isMember(t)) return false; const size = members().length; if (size < 2) return false;
+  const must = TL.tally(t.options.filter(o => !o.extra).map(o => o.id), t.votes).filter(r => TL.majority(r.count, size)).map(r => t.options.find(o => o.id === r.id)).filter(Boolean);
+  const r = TL.addMissing(t.days, must, t.removed); if (!r.added.length) return false;
+  t.hist = t.hist || []; t.hist.push(t.days); t.days = r.days; if (LIVE) queueSave(t);
+  if (!quiet) toast(`Added ${r.added.map(o => o.name).join(', ')} to the itinerary. Half the group voted for ${r.added.length > 1 ? 'them' : 'it'}.`); return true; }
 function setDays(d) { if (LIVE && !trip.isOwner) { toast('Only the person who created the trip can change the itinerary'); return; } trip.hist.push(trip.days); trip.days = d; renderDays(); if (LIVE) queueSave(trip); }
 /* ---------- best source for each job: APIs first, Claude last ---------- */
 // Travel times: /api/route (Mapbox for walk, cycle, car; Geoapify for public transport). Estimates only while loading or if both fail.
@@ -1349,6 +1358,11 @@ function detailsFor(o, cid) { if (!apiSite() || !realSpot(o)) return null; const
   return DETAILS[k]; }
 const hoursBit = (o, cid) => { const d = detailsFor(o, cid); return d && d.hours ? `<span class="meta" style="grid-column:2/4">Hours: ${E(d.hours)}</span>` : ''; };
 /* ---------- who's going to each stop ---------- */
+const asked = id => ((trip.removals || {})[id] || []);
+function askBits(x, t) { const who = asked(x.id); if (!who.length) return '';
+  const nm = h => h === SELF ? 'You' : (user(h) || {}).n || 'Someone', names = who.map(nm).map(E).join(', ');
+  if (isMember(t)) return `<p class="askrm" style="grid-column:2/4">${names} asked to remove this. Waiting for the organiser.</p>`;
+  return `<div class="askrm" role="group" aria-label="Removal request for ${E(x.name)}" style="grid-column:2/4"><p>${names} asked to remove this.</p><button class="btn sm" type="button" data-rmok>Remove it</button> <button class="btn sm" type="button" data-rmkeep>Keep it</button></div>`; }
 function goingBits(x) { const m = members(); if (m.length < 2 && !trip.friends.length && !(trip.people > 1)) return ''; const g = (trip.going || {})[x.id] || {}, mine = g[SELF];
   const yes = m.filter(h => g[h] === true), no = m.filter(h => g[h] === false), nm = h => h === SELF ? 'You' : (user(h) || {}).n || h;
   return `<div class="rsvp" role="group" aria-label="Are you going to ${E(x.name)}?"><button type="button" data-go="${E(x.id)}" data-v="1" aria-pressed="${mine === true}">Going</button><button type="button" class="no" data-go="${E(x.id)}" data-v="0" aria-pressed="${mine === false}">Not going</button>` +
@@ -1392,13 +1406,23 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
       return (l ? `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}</span></li>` : '') +
       `<li class="item" draggable="true" data-id="${E(x.id)}"><span class="dot" style="background:${KCOL[x.kind]}" aria-hidden="true"></span><time>${time}</time>
        <details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
-       ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
-       ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}<button type="button" data-rmv>Remove</button></div></details>
-       <b style="grid-column:2/4">${E(x.name)}</b><span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${goingBits(x)}${started ? rateBits(x) : ''}</li>`; }).join('') +
+       ${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
+       ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}<button type="button" data-rmv>Remove</button>`}</div></details>
+       <b style="grid-column:2/4">${E(x.name)}</b><span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${askBits(x, t)}${goingBits(x)}${started ? rateBits(x) : ''}</li>`; }).join('') +
      (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? `Leave for ${E(depA.name)} by ${hm(Math.max(0, Math.floor(leaveBy / 15) * 15))}` : `Fly from ${E(depA.name)}`} · flight ${fl.dep.time ? 'at ' + E(fl.dep.time) : ''}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
        : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Check in: ${E(base.name)}</span></li>`) : '') +
      `</ol>${d.length ? '' : inA || outA ? '<p class="meta">Travel day. Drag something here if you have time.</p>' : '<p class="meta">Free day. Drag something here or add a stop.</p>'}` +
-     `<details class="menu" style="margin-top:8px"><summary class="link">+ Add a stop</summary><div>${(LIVE && t.dbId && !t.isOwner ? [] : spare).map(o => `<button type="button" data-addto="${di}" data-oid="${E(o.id)}">${E(o.name)}</button>`).join('')}<button type="button" data-more class="more">${spare.length ? 'Find more on options and votes' : 'Add places on options and votes'}</button></div></details>` + '</section>'; }).join(''); renderBudBar(spendAll); }
+     `<details class="menu" style="margin-top:8px"><summary class="link">+ Add a stop</summary><div>${(LIVE && t.dbId && !t.isOwner ? [] : spare).map(o => `<button type="button" data-addto="${di}" data-oid="${E(o.id)}">${E(o.name)}</button>`).join('')}<button type="button" data-more class="more">${spare.length ? 'Find more on options and votes' : 'Add places on options and votes'}</button></div></details>` + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); }
+// Places some of the group wanted (but not half): ready to swap in if a plan falls through.
+function renderBackups(t) { const box = $('#backups'), m = members().length, inPlan = t.days.flat().map(x => x.id);
+  const ids = TL.backups(TL.tally(t.options.filter(o => !o.extra).map(o => o.id), t.votes), m, inPlan), list = ids.map(id => t.options.find(o => o.id === id)).filter(Boolean);
+  box.hidden = !list.length; if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h2 id="bkH">Backup options</h2><p class="meta">Some of the group voted for these, but not half. Swap one in if a plan falls through or you have spare time.</p><ul class="bklist">` +
+    list.map(o => { const n = (t.votes[o.id] || []).length, d = TL.nearestDay(t.days, o);
+      return `<li><span class="dot" style="background:${KCOL[o.kind]}" aria-hidden="true"></span><span><b>${E(o.name)}</b><br><span class="meta">${n} of ${m} voted · ${KINDS[o.kind] || ''} · closest to day ${d + 1}</span></span>` +
+        (isMember(t) ? '' : `<button class="btn sm" type="button" data-bk="${E(o.id)}" data-day="${d}">Add to day ${d + 1}</button>`) + '</li>'; }).join('') + '</ul>'; }
+$('#backups').addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; const o = trip.options.find(x => x.id === b.dataset.bk), d = +b.dataset.day; if (!o) return;
+  trip.removed = (trip.removed || []).filter(id => id !== o.id); setDays(trip.days.map((x, i) => i === d ? [...x, o] : x)); toast(`${o.name} added to day ${d + 1}`); const f = $('#backups button') || $('#days'); f && f.focus(); });
 function renderBudBar(spend) { const t = trip, box = $('#budBar'), c = TL.spendCheck(spend, t.budget, t.people);
   if (!c) { box.className = ''; box.innerHTML = `<p class="meta" style="margin:0 0 12px">Estimated spend about ${M(spend)} each for food, things to do and getting around. Add a budget in the trip details to keep an eye on it.</p>`; return; }
   box.className = 'budbar' + (c.way ? ' way' : c.over ? ' over' : '');
@@ -1412,9 +1436,18 @@ $('#days').addEventListener('click', e => { const b = e.target.closest('button')
   if (b.dataset.go) { setGoing(b.dataset.go, b.dataset.v === '1'); return; }
   if (b.dataset.mv) { const [d,i] = b.dataset.mv.split(',').map(Number), id = it.dataset.id, cur = trip.days.findIndex(x => x.some(y => y.id === id)), ci = trip.days[cur].findIndex(y => y.id === id);
     setDays(TL.moveItem(trip.days, id, d, d === cur && i > ci ? i-1 : i)); toast(`Moved to day ${d+1}`); }
-  else if (b.dataset.rmv !== undefined) { const id = it.dataset.id; setDays(trip.days.map(d => d.filter(x => x.id !== id))); toast('Stop removed. Undo to bring it back.'); }
+  else if (b.dataset.rmv !== undefined || b.dataset.rmok !== undefined) { const id = it.dataset.id; trip.removed = TL.cleanRemoved([...(trip.removed || []), id]);
+    if (asked(id).length) { delete trip.removals[id]; if (LIVE && trip.dbId) DB.clearRemoval(trip.dbId, id).catch(() => {}); }
+    setDays(trip.days.map(d => d.filter(x => x.id !== id))); toast('Stop removed. Undo to bring it back.'); }
+  else if (b.dataset.rmkeep !== undefined) { const id = it.dataset.id; delete trip.removals[id]; if (LIVE && trip.dbId) DB.clearRemoval(trip.dbId, id).catch(() => {}); renderDays(); toast('Kept in the itinerary'); }
+  else if (b.dataset.ask !== undefined || b.dataset.unask !== undefined) askRemove(it.dataset.id, b.dataset.ask !== undefined);
   else if (b.dataset.addto) { const o = trip.options.find(x => x.id === b.dataset.oid), d = +b.dataset.addto; setDays(trip.days.map((x,i) => i === d ? [...x, o] : x)); toast(`Added to day ${d+1}`); }
 });
+async function askRemove(id, on) { const t = trip, o = t.options.find(x => x.id === id) || {}; t.removals = t.removals || {};
+  try { if (on) { await DB.askRemove(t.dbId, id); await DB.notify(t.dbId, [t.ownerId], 'remove'); } else await DB.clearRemoval(t.dbId, id); }
+  catch (x) { toast('That didn’t save. Try again.'); return; }
+  const w = (t.removals[id] || []).filter(h => h !== SELF); t.removals[id] = on ? [...w, SELF] : w; renderDays();
+  toast(on ? `Asked the organiser to remove ${o.name || 'this stop'}` : 'Request cancelled'); }
 let dragId = null;
 $('#days').addEventListener('dragstart', e => { const it = e.target.closest('.item'); if (!it) return; dragId = it.dataset.id; it.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
 $('#days').addEventListener('dragend', () => { dragId = null; $$('.dragging,.day.over').forEach(x => x.classList.remove('dragging','over')); });
@@ -1663,14 +1696,14 @@ const idOf = h => h === SELF ? DB.user.id : /^id:/.test(h) ? h.slice(3) : (USERS
 const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
-    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur)}, options:packOpts(t.options), days:TL.packDays(t.days),
+    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed)}, options:packOpts(t.options), days:TL.packDays(t.days),
     guests:t.friends.filter(f => f.st === 'guest').map(f => f.name), saved:!!t.saved};
 }
 function rowToTrip(r, mem) {
   const t = {dbId:r.id, ownerId:r.owner, isOwner:r.owner === DB.user.id, city:C(r.city_id), stops:Array.isArray(r.stops) && r.stops.length ? r.stops.filter(s => s && CITIES.some(c => c.id === s.id)) : [{id:r.city_id, nights:r.nights}], start:r.start_date, nights:r.nights, people:r.people,
     vibes:new Set(r.prefs.vibes || []), prefs:new Set(r.prefs.prefs || []), diet:new Set(r.prefs.diet || []), mode:r.mode, maxKm:r.max_km,
     options:r.options && r.options.length ? r.options : placesFor(C(r.city_id)), votes:{}, days:r.days, hist:[], saved:r.saved, myStatus:null};
-  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes); t.flights = TL.cleanFlights(r.prefs.flights) || undefined; t.budget = TL.cleanBudget(r.prefs.budget) || undefined; t.cur = r.prefs.cur ? TL.cleanCur(r.prefs.cur) : undefined;
+  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes); t.flights = TL.cleanFlights(r.prefs.flights) || undefined; t.budget = TL.cleanBudget(r.prefs.budget) || undefined; t.cur = r.prefs.cur ? TL.cleanCur(r.prefs.cur) : undefined; t.removed = TL.cleanRemoved(r.prefs.removed);
   t.phase = TL.tripPhase(t.start, t.nights, today);
   const others = mem.filter(m => m.trip_id === r.id && m.user_id !== DB.user.id).map(m => ({h:keyOf(m.user_id), st:m.status === 'joined' ? 'in' : 'pending', picked:!!m.picked_at}));
   if (!t.isOwner) others.unshift({h:keyOf(r.owner), st:'in'});
@@ -1717,12 +1750,12 @@ async function refreshNotices(force) { if (!LIVE || (!force && Date.now() - noti
   try { NOTICES = await DB.notices(); } catch (x) { NOTICES = []; } paintNotices(); }
 function paintNotices() { const box = $('#notices'); if (!box) return;
   box.innerHTML = NOTICES.map(n => { const t = TRIPS.find(x => x.dbId === n.trip_id), h = keyOf(n.actor), u = user(h) || {n:'Someone', c:'#e3e8f2'}; if (!t) return '';
-    const what = n.kind === 'built' ? `made the ${E(t.city.name)} itinerary` : `finished choosing for ${E(t.city.name)}`;
-    return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' ? 'See it' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss">✕</button></span></div>`; }).join('');
+    const what = n.kind === 'built' ? `made the ${E(t.city.name)} itinerary` : n.kind === 'remove' ? `asked to remove a stop from the ${E(t.city.name)} itinerary` : `finished choosing for ${E(t.city.name)}`;
+    return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' ? 'See it' : n.kind === 'remove' ? 'Review' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss">✕</button></span></div>`; }).join('');
   $('#waitEmpty').hidden = !LIVE || !!($('#waitTrips').children.length + FR.incoming.length + box.children.length); }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-notice],[data-notice-x]'); if (!b) return; const id = String(b.dataset.notice || b.dataset.noticeX), n = NOTICES.find(x => String(x.id) === id); if (!n) return;
   NOTICES = NOTICES.filter(x => x !== n); try { await DB.readNotices([n.id]); } catch (x) { /* shows again next time */ }
-  if (b.dataset.notice) openTrip(n.trip_id, n.kind === 'built' ? 'itinerary' : 'options'); else { paintNotices(); const f = $('#notices button') || $('#h-home'); f && f.focus(); } });
+  if (b.dataset.notice) openTrip(n.trip_id, n.kind === 'options' || n.kind === 'picked' ? 'options' : 'itinerary'); else { paintNotices(); const f = $('#notices button') || $('#h-home'); f && f.focus(); } });
 function liveHomeCards() {
   const up = TRIPS.filter(t => t.phase === 'upcoming').sort((a,b) => a.start.localeCompare(b.start));
   const now = TRIPS.find(t => t.phase === 'ongoing'), past = TRIPS.filter(t => t.isOwner && t.phase === 'past').slice(0, 4);
@@ -1749,8 +1782,9 @@ async function openTrip(id, view) {
         ...(o.url ? {source:['Their link', o.url]} : {}), ...(o.cost ? {cost:o.cost} : {}), ...(o.area ? {where:o.area} : {})}); });
     t.knownIds = new Set(t.options.map(o => o.id));
     t.votes = {}; (await DB.votes(t.dbId)).forEach(v => (t.votes[v.option_id] = t.votes[v.option_id] || []).push(keyOf(v.user_id)));
+    t.removals = {}; if (t.days) try { (await DB.removals(t.dbId)).forEach(r => (t.removals[r.item_id] = t.removals[r.item_id] || []).push(keyOf(r.requested_by))); } catch (x) { /* requests show once they load */ }
     t.going = {}; if (t.days) try { (await DB.attendance(t.dbId)).forEach(a => { (t.going[a.item_id] = t.going[a.item_id] || {})[keyOf(a.user_id)] = !!a.going; }); } catch (x) { /* answers show once they load */ } } catch (x) { toast('Couldn’t load that trip. Try again.'); return; }
-  trip = t; go(view || (t.days ? 'itinerary' : 'options'));
+  trip = t; syncMajority(t); go(view || (t.days ? 'itinerary' : 'options'));
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-trip]'); if (b && LIVE) openTrip(b.dataset.trip); });
 async function liveVote(optionId, on) { try { await DB.vote(trip.dbId, optionId, on); } catch (x) { toast('Your vote didn’t save. Try again.'); const v = trip.votes[optionId] || [], i = v.indexOf(SELF); on ? i > -1 && v.splice(i,1) : v.push(SELF); renderOptions(); } }
@@ -1769,7 +1803,7 @@ async function syncMemberOptions(t) { const known = t.knownIds = t.knownIds || n
   try { await DB.addMemberOptions(t.dbId, rows); } catch (x) { rows.forEach(r => known.delete(r.id)); toast('Your new places didn’t save. Try again.'); } }
 function queueSave(t) { if (t && t.dbId && !t.isOwner) { syncMemberOptions(t); return; } if (!t || !t.dbId || !t.isOwner) return; pending.set(t.dbId, t); clearTimeout(saveTimer); saveTimer = setTimeout(flushSaves, 700); }
 async function flushSaves() { const list = [...pending.values()]; pending.clear();
-  for (const t of list) { try { await DB.updateTrip(t.dbId, {days:TL.packDays(t.days), options:packOpts(t.options), saved:!!t.saved}); } catch (x) { toast('Some changes didn’t save. Check your connection.'); } } }
+  for (const t of list) { try { await DB.updateTrip(t.dbId, {days:TL.packDays(t.days), options:packOpts(t.options), prefs:tripRow(t).prefs, saved:!!t.saved}); } catch (x) { toast('Some changes didn’t save. Check your connection.'); } } }
 async function saveNow(t) { if (t) { pending.set(t.dbId, t); clearTimeout(saveTimer); await flushSaves(); } }
 const tripOfItem = x => TRIPS.find(t => (t.days || []).some(d => d.includes(x))) || trip;
 async function liveRegister(t) {
