@@ -29,11 +29,13 @@ test('geocode search: tidy input, private answers', async () => {
 
 test('stays near a point: popular hotels and the area name, cached', async () => {
   const { r } = await call({ c: 'paris', lat: '48.8601', lon: '2.3522' }, [
-    [/places\/search/, { results: [{ fsq_place_id: 'h1', name: 'Hôtel Y', latitude: 48.86, longitude: 2.35, categories: [{ name: 'Hotel' }] }] }],
+    [/places\/search/, { results: [{ fsq_place_id: 'h1', name: 'Hôtel Y', latitude: 48.86, longitude: 2.35, categories: [{ name: 'Hotel' }] },
+      { fsq_place_id: 'c1', name: 'Café Z', latitude: 48.86, longitude: 2.35, categories: [{ name: 'French Restaurant' }] },
+      { fsq_place_id: 'h2', name: 'Hostel W', latitude: 48.86, longitude: 2.35, categories: [{ name: 'Hostel' }] }] }],
     [/geocode\/reverse/, { results: [{ suburb: 'Le Marais', city: 'Paris' }] }]]);
   assert.equal(r.code, 200);
   assert.equal(r.body.area, 'Le Marais');
-  assert.deepEqual(r.body.hotels.map(h => [h.name, h.url]), [['Hôtel Y', 'https://foursquare.com/v/h1']]);
+  assert.deepEqual(r.body.hotels.map(h => [h.name, h.url]), [['Hôtel Y', 'https://foursquare.com/v/h1'], ['Hostel W', 'https://foursquare.com/v/h2']]);
   assert.match(r.h['Cache-Control'], /s-maxage=2592000/);
   assert.equal((await call({ c: 'paris', lat: '40', lon: '2' }, [])).r.code, 400);
 });

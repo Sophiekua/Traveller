@@ -34,7 +34,7 @@ async function handler(req, res) {
   if (!isFinite(lat) || !isFinite(lon) || dist(city, [lat, lon]) > 40) return fail(400, 'Give a spot within 40 km of the city');
   const [hotels, area] = await Promise.all([
     fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=1500&query=hotel&sort=POPULARITY&limit=6&fields=fsq_place_id,name,latitude,longitude,categories`,
-      { Authorization: 'Bearer ' + fk, 'X-Places-Api-Version': '2025-06-17', Accept: 'application/json' }).then(j => fromFoursquare(j, 'stay'), e => (console.error('Foursquare stays:', e.message), [])) : [],
+      { Authorization: 'Bearer ' + fk, 'X-Places-Api-Version': '2025-06-17', Accept: 'application/json' }).then(j => fromFoursquare(j, 'stay').filter(h => /hotel|hostel|\binn\b|bed and breakfast|b&b|apartment|resort|guest ?house|lodg|motel/i.test(h.note)), e => (console.error('Foursquare stays:', e.message), [])) : [],
     gk ? getJSON(`${GEO}reverse?lat=${lat}&lon=${lon}&lang=en&format=json&apiKey=${encodeURIComponent(gk)}`)
       .then(j => { const r = (j.results || [])[0] || {}; return String(r.suburb || r.district || r.quarter || r.neighbourhood || '').slice(0, 60); }, e => (console.error('Reverse geocode:', e.message), '')) : '',
   ]);
