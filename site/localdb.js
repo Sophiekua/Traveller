@@ -102,6 +102,11 @@
       async removals(tripId) { return copy((s.removals || []).filter(r => r.trip_id === tripId)); },
       async askRemove(tripId, itemId) { s.removals = s.removals || []; if (!s.removals.some(r => r.trip_id === tripId && r.item_id === itemId && r.requested_by === me().id)) s.removals.push({ trip_id: tripId, item_id: itemId, requested_by: me().id }); save(); },
       async clearRemoval(tripId, itemId) { const own = (s.trips.find(t => t.id === tripId) || {}).owner === me().id; s.removals = (s.removals || []).filter(r => !(r.trip_id === tripId && r.item_id === itemId && (own || r.requested_by === me().id))); save(); },
+      async setDays(tripId, days, sig) { const t = s.trips.find(x => x.id === tripId), u = me().id; if (!t) throw new Error('Trip not found');
+        if (t.owner !== u && !s.members.some(m => m.trip_id === tripId && m.user_id === u && m.status === 'joined')) throw new Error('Only people in this trip can update its itinerary');
+        t.days = copy(days); t.prefs = { ...(t.prefs || {}), sig }; save(); },
+      async leave(tripId) { const u = me().id; s.votes = s.votes.filter(v => !(v.trip_id === tripId && v.user_id === u)); s.attendance = (s.attendance || []).filter(a => !(a.trip_id === tripId && a.user_id === u));
+        s.removals = (s.removals || []).filter(r => !(r.trip_id === tripId && r.requested_by === u)); s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === u)); save(); },
       async notices() { return copy((s.notices || []).filter(n => n.user_id === me().id && !n.read_at).reverse().slice(0, 20)); },
       async readNotices(ids) { (s.notices || []).forEach(n => { if (ids.includes(n.id) && n.user_id === me().id) n.read_at = new Date().toISOString(); }); save(); },
       async join(tripId) { const m = s.members.find(x => x.trip_id === tripId && x.user_id === me().id); if (m) { m.status = 'joined'; save(); } },

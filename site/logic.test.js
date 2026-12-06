@@ -769,3 +769,12 @@ test('cleanPlaceInfo keeps safe averages and public photo paths only', () => {
   assert.deepEqual(L.cleanPlaceInfo(null), {});
   assert.deepEqual(L.cleanPlaceInfo([{ name_key: 'x', rating: 5, ratings: 1, photos: [{ id: 'p1', src: 'data:image/jpeg;base64,AAAA', mine: true }, { id: 'p2', src: 'javascript:alert(1)' }] }]).x.photos, [{ id: 'p1', src: 'data:image/jpeg;base64,AAAA', mine: true }]);
 });
+
+test('voteSig changes when votes or options change, not when order does', () => {
+  const a = L.voteSig([{ id: 'x' }, { id: 'y' }], { x: ['u1', 'u2'], y: [] });
+  assert.equal(a, L.voteSig([{ id: 'y' }, { id: 'x' }], { x: ['u2', 'u1'] }), 'order and empty lists do not matter');
+  assert.notEqual(a, L.voteSig([{ id: 'x' }, { id: 'y' }], { x: ['u1'] }), 'a vote removed');
+  assert.notEqual(a, L.voteSig([{ id: 'x' }, { id: 'y' }, { id: 'z' }], { x: ['u1', 'u2'] }), 'an option added');
+  assert.equal(L.voteSig([{ id: 'x', extra: true }], {}), L.voteSig([], {}), 'extras (spare ideas) do not count');
+  assert.match(a, /^[a-z0-9]{1,16}$/);
+});

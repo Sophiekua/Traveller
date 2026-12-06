@@ -221,3 +221,18 @@ test('places database: one place per city and name, averaged ratings, public pho
   await db.reportPhoto(ph); assert.equal((await db.placeInfo('paris'))[0].photos.length, 0, 'hidden after 3 different people');
   assert.deepEqual(await db.placeInfo('rome'), []);
 });
+
+test('members can save a rebuilt itinerary and leave a group; outsiders cannot', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp({ ...ACCT, email: 'c@example.com', username: 'outsider.c' }); await db.signOut();
+  await db.signUp(ACCT);
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: { budget: 1 }, mode: 'walk', max_km: 5, options: [], days: [[]], guests: [], saved: false });
+  await db.invite(t.id, [memberId]); await db.signOut();
+  await db.signIn('c@example.com', ACCT.password); await assert.rejects(db.setDays(t.id, [[{ id: 'x' }]], 'abc'), /Only people/); await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); await assert.rejects(db.setDays(t.id, [[]], 'abc'), /Only people/, 'must join first');
+  await db.join(t.id); await db.vote(t.id, 'rome-1', true); await db.setDays(t.id, [[{ id: 'rome-1' }]], 'abc');
+  const R = () => JSON.parse(st.getItem('traveller-demo-v1')); let row = R().trips.find(x => x.id === t.id); assert.deepEqual(row.days, [[{ id: 'rome-1' }]]); assert.deepEqual(row.prefs, { budget: 1, sig: 'abc' }, 'other settings kept');
+  await db.leave(t.id);
+  row = R(); assert.equal(row.members.some(m => m.user_id === memberId), false); assert.equal(row.votes.some(v => v.user_id === memberId), false, 'their votes go too');
+});
