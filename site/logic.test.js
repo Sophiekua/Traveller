@@ -444,3 +444,9 @@ test('cleanLegModes keeps valid modes for sensible keys', () => {
   assert.deepEqual(L.cleanLegModes({ 'a>b': 'car', 'base>c': 'walk', 'x>y': 'jet', ['k'.repeat(300)]: 'walk' }), { 'a>b': 'car', 'base>c': 'walk' });
   assert.deepEqual(L.cleanLegModes(null), {});
 });
+
+test('keyTags shows a few tags, the ones you share first', () => {
+  assert.deepEqual(L.keyTags(['Relaxed', 'Foodie', 'Beaches', 'Culture', 'Markets'], ['Culture', 'Foodie']), { shown: ['Foodie', 'Culture', 'Relaxed'], more: 2 });
+  assert.deepEqual(L.keyTags(['Nature'], []), { shown: ['Nature'], more: 0 });
+  assert.deepEqual(L.keyTags(undefined, []), { shown: [], more: 0 });
+});
