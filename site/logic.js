@@ -297,7 +297,7 @@
   const packDays = days => days && days.map(d => d.map(x => {
     const o = {};
     ITEM_KEYS.forEach(k => { if (x[k] !== undefined) o[k] = x[k]; });
-    if (x.photos) o.photos = x.photos.filter(p => p.path).map(p => (p.all ? { path: p.path, pub: true, all: true } : { path: p.path, pub: !!p.pub }));
+    if (x.photos) o.photos = x.photos.filter(p => p.path && !p.row).map(p => (p.all ? { path: p.path, pub: true, all: true } : { path: p.path, pub: !!p.pub }));
     return o;
   }));
 
@@ -775,11 +775,35 @@
     Object.entries(rates || {}).forEach(([k, v]) => { const c = CURRENCIES[k]; if (c && typeof v === 'number' && v > 0 && v / c.r < 3 && c.r / v < 3) { c.r = v; n++; } });
     return n; }
   // End-of-day check-ins. A day can be checked in from 6pm, until 14 days after the trip ends. Returns the day index, or -1.
+  // A trip is "on" from its first day until the end of the day after its last day (for the last check-in).
+  function tripOn(start, nDays, now) {
+    const [y, m, d] = String(start).split('-').map(Number); if (!y || !m || !d) return false;
+    return now >= new Date(y, m - 1, d) && now < new Date(y, m - 1, d + nDays + 1);
+  }
   function dueCheckin(start, nDays, done, now) {
     const [y, m, d] = String(start).split('-').map(Number), seen = new Set(done || []);
-    if (now > new Date(y, m - 1, d + nDays + 14)) return -1;
+    if (!tripOn(start, nDays, now)) return -1;
     for (let i = 0; i < nDays; i++) { if (seen.has(i)) continue; return now >= new Date(y, m - 1, d + i, 18) ? i : -1; }
     return -1;
+  }
+  // Times for a day's stops, in minutes after midnight. legMins[i] is the travel to stop i; a stop can have a chosen
+  // start time (at) and a length of stay (dur, 90 min by default). tail is travel after the last stop.
+  function dayTimes(legMins, items, from, to, tail) {
+    let cur = from; const slots = (items || []).map((x, i) => {
+      const arrive = cur + (legMins[i] || 0), set = Number.isInteger(x && x.at), start = set ? x.at : Math.ceil(arrive / 15) * 15, dur = (x && x.dur) || 90;
+      cur = start + dur; return { start, end: cur, set, tight: set && x.at < arrive };
+    });
+    const end = cur + (slots.length ? tail || 0 : 0);
+    return { slots, end, over: end > to };
+  }
+  const isMin = v => Number.isInteger(v) && v >= 0 && v < 1440;
+  function cleanTimes(t, nDays) {
+    const out = { d: {}, i: {} }; if (!t || typeof t !== 'object') return out;
+    Object.entries(t.d || {}).forEach(([k, v]) => { const n = Number(k); if (Number.isInteger(n) && n >= 0 && n < nDays && Array.isArray(v) && isMin(v[0]) && isMin(v[1]) && v[0] < v[1]) out.d[n] = [v[0], v[1]]; });
+    Object.entries(t.i || {}).slice(0, 300).forEach(([k, v]) => { if (!/^[\w-]{1,80}$/.test(k) || !v || typeof v !== 'object') return; const o = {};
+      if (isMin(v.at)) o.at = v.at; if (Number.isFinite(v.dur)) o.dur = Math.min(720, Math.max(15, Math.round(v.dur / 15) * 15));
+      if (Object.keys(o).length) out.i[k] = o; });
+    return out;
   }
   const CHECK_KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping', 'beauty'];
   function cleanCheckin(c, dayIds) {
@@ -811,6 +835,6 @@
     out.vibes = Array.isArray(p.vibes) ? [...new Set(p.vibes)].filter(v => Object.prototype.hasOwnProperty.call(TASTES, v)).slice(0, 8) : [];
     return out;
   }
-  const api = { cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

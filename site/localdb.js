@@ -129,6 +129,15 @@
         const [y, m, d] = t.start_date.split('-').map(Number); if (new Date(y, m - 1, d + day) > new Date(Date.now() + 864e5)) fail('That day hasn’t happened yet');
         const row = { trip_id: tripId, user_id: me().id, day, went: [...((c && c.went) || [])].slice(0, 30), extra: [...((c && c.extra) || [])].slice(0, 8) };
         s.checkins = (s.checkins || []).filter(x => !(x.trip_id === tripId && x.user_id === row.user_id && x.day === day)).concat([row]); save(); return copy(row); },
+      async tripPhotos(tripIds) { const u = me().id, ids = new Set(tripIds || []);
+        return copy((s.tripPhotos || []).filter(r => ids.has(r.trip_id) && (r.user_id === u || (r.path.split('/')[1] !== 'private' && s.trips.some(t => t.id === r.trip_id && (t.owner === u || s.members.some(m => m.trip_id === t.id && m.user_id === u))))))); },
+      async addTripPhoto(tripId, itemId, path) { const t = inTrip(tripId, true), u = me().id;
+        if (!/^[A-Za-z0-9_-]{1,80}$/.test(String(itemId)) || String(path).split('/')[0] !== u) fail('That photo is not valid');
+        const [y, m, d] = t.start_date.split('-').map(Number); if (new Date(y, m - 1, d) > new Date(Date.now() + 864e5)) fail('That trip hasn’t started yet');
+        const row = { trip_id: tripId, user_id: u, item_id: itemId, path }; s.tripPhotos = (s.tripPhotos || []).concat([row]); save(); return copy(row); },
+      async moveTripPhoto(from, to) { const r = (s.tripPhotos || []).find(x => x.path === from); if (!r || r.user_id !== me().id) fail('You can only change your own photos'); r.path = to; save(); },
+      async removeTripPhoto(path) { const r = (s.tripPhotos || []).find(x => x.path === path); if (!r || r.user_id !== me().id) fail('You can only remove your own photos');
+        s.tripPhotos = s.tripPhotos.filter(x => x !== r); save(); },
       async leave(tripId) { const u = me().id; s.votes = s.votes.filter(v => !(v.trip_id === tripId && v.user_id === u)); s.attendance = (s.attendance || []).filter(a => !(a.trip_id === tripId && a.user_id === u));
         s.removals = (s.removals || []).filter(r => !(r.trip_id === tripId && r.requested_by === u)); s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === u)); save(); },
       async notices() { return copy((s.notices || []).filter(n => n.user_id === me().id && !n.read_at).reverse().slice(0, 20)); },

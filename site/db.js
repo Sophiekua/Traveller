@@ -50,6 +50,10 @@
       return ok(await sb.from('trip_stays').upsert({ trip_id: tripId, user_id: this.user.id, stop_id: stopId, text, lat: has ? v.lat : null, lon: has ? v.lon : null, label: v.label ? String(v.label).slice(0, 120) : null, updated_at: new Date().toISOString() }).select().single()); },
     async clearStay(tripId, stopId) { return ok(await sb.from('trip_stays').delete().eq('trip_id', tripId).eq('user_id', this.user.id).eq('stop_id', stopId)); },
     async checkins(userIds) { return userIds.length ? ok(await sb.from('trip_checkins').select('trip_id,user_id,day,went,extra').in('user_id', userIds)) || [] : []; },
+    async tripPhotos(tripIds) { return tripIds.length ? ok(await sb.from('trip_photos').select('trip_id,user_id,item_id,path').in('trip_id', tripIds)) || [] : []; },
+    async addTripPhoto(tripId, itemId, path) { return ok(await sb.from('trip_photos').insert({ trip_id: tripId, item_id: itemId, path }).select().single()); },
+    async moveTripPhoto(from, to) { ok(await sb.from('trip_photos').update({ path: to }).eq('path', from)); },
+    async removeTripPhoto(path) { ok(await sb.from('trip_photos').delete().eq('path', path)); },
     async saveCheckin(tripId, day, c) { return ok(await sb.from('trip_checkins').upsert({ trip_id: tripId, user_id: this.user.id, day, went: c.went, extra: c.extra }).select().single()); },
     async setDays(tripId, days, sig) { return ok(await sb.rpc('member_set_days', { t: tripId, d: days, sig })); },
     async leave(tripId) { const u = this.user.id;

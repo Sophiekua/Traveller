@@ -190,7 +190,7 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .day ol{list-style:none;padding:0;margin:0;min-height:40px}
 .item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;cursor:grab;transition:transform .2s}
 .item.dragging{opacity:.4}
-.item time{font:600 15px 'Plus Jakarta Sans',sans-serif;white-space:nowrap}
+.item time,.item .tm{font:600 15px 'Plus Jakarta Sans',sans-serif;white-space:nowrap}.tm{background:none;border:0;padding:4px 2px;min-height:32px;color:inherit;text-decoration:underline dotted;text-underline-offset:4px;cursor:pointer}.tm small{display:block;font-size:12px;font-weight:500;line-height:1.2}.tight{color:#a4471c}.dr{font-size:13px;font-weight:500;margin-left:6px}#tmForm{display:grid;gap:12px}
 .item .dot{grid-row:span 2;width:12px;height:36px;border-radius:6px}
 .leg{font-size:13px;color:var(--soft);padding:2px 0 2px 18px;margin:2px 0 2px 14px;border-left:2px dashed var(--line);display:flex;align-items:center;gap:4px;flex-wrap:wrap}.leg select.lm{width:auto;min-height:32px;padding:2px 26px 2px 8px;border:0;border-radius:10px;background-color:transparent;font-weight:700;font-size:13px;color:var(--ink);cursor:pointer}.leg select.lm:hover{background-color:var(--tint)}.base{font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center;padding:4px 0;min-width:0}.base .bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stay{border:0;padding:0;margin:0 0 12px}.seg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px}.seg label{display:flex;gap:6px;align-items:center;font-weight:600;min-height:32px}.staycard{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;background:var(--card)}.staycard p{margin:0 0 6px}.staycard ul{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}.staycard li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
 .leg.over{color:var(--warn);font-weight:800}
@@ -602,6 +602,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <fieldset style="margin:0"><legend>Vibes <span class="meta">(pick any)</span></legend><div class="chips" id="grVibes"></div></fieldset>
   <p class="err" id="grMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit" id="grSave">Add place</button><button class="btn" type="button" id="grClose">Close</button></div></form></dialog>
+<dialog id="tmDlg" aria-labelledby="tmTitle"><form id="tmForm" novalidate><h2 id="tmTitle">Change timing</h2><p class="meta" id="tmText" style="margin-top:0"></p>
+  <div class="tsrow" id="tmDay"><div><label for="tmFrom">Day starts</label><input id="tmFrom" type="time" step="900"></div><div><label for="tmTo">Day ends</label><input id="tmTo" type="time" step="900"></div></div>
+  <div class="tsrow" id="tmItem"><div><label for="tmAt">Start at</label><input id="tmAt" type="time" step="900" aria-describedby="tmAtHint"><p class="hint" id="tmAtHint">Leave empty to fit it around travel.</p></div><div><label for="tmDur">Stay for</label><select id="tmDur"></select></div></div>
+  <p class="err" id="tmMsg" role="status" aria-live="polite"></p>
+  <div class="chips"><button class="btn go" type="submit">Save</button><button class="btn" type="button" id="tmAuto">Reset</button><button class="btn" type="button" id="tmClose">Cancel</button></div></form></dialog>
 <dialog id="ciDlg" aria-labelledby="ciTitle"><form id="ciForm" method="dialog" novalidate><h2 id="ciTitle"></h2>
   <div id="ciStep1"><fieldset style="margin:0"><legend>Where did you go?</legend><p class="hint" style="margin-top:0">Untick anything you skipped. Only places you went count towards your points.</p><div id="ciList" class="cilist"></div></fieldset>
     <fieldset style="margin:0"><legend>Went somewhere else?</legend><div id="ciExtra" class="cilist" aria-live="polite"></div>
@@ -1566,7 +1571,7 @@ const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
-function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || trip.isOwner); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
+function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
@@ -1575,7 +1580,7 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
   renderStayBox();
   let anyReal = false, spendAll = 0; const tier0 = tripTier(t);
   const fl = t.flights || {}, arrA = fl.arr && airOf(fl.arr.code), depA = fl.dep && airOf(fl.dep.code), lastDay = t.days.length - 1;
-  $('#days').innerHTML = t.days.map((d,di) => { const cid = plan[di] || t.stops[0].id, base = myBase(t, cid), fares = faresFor(cid); let mins = 9*60 + 30, tMins = 0, tCost = 0;
+  $('#days').innerHTML = t.days.map((d,di) => { const cid = plan[di] || t.stops[0].id, base = myBase(t, cid), fares = faresFor(cid); const win = (t.times && t.times.d[di]) || DAYWIN; let mins = win[0], tMins = 0, tCost = 0;
     const inA = di === 0 && arrA ? {id:'air', lat:arrA.lat, lon:arrA.lon, name:`${arrA.name} airport`} : null, outA = di === lastDay && depA ? {id:'air', lat:depA.lat, lon:depA.lon, name:`${depA.name} airport`} : null;
     const from0 = inA || base, landed = inA && TL.arrivalStart(fl.arr.time); if (landed != null && landed !== undefined && inA) mins = Math.max(mins, landed - 45);
     const legFrom = (from, x, key) => { const mode = (t.legModes || {})[key] || t.mode; return {...TL.leg(from, x, mode, fares), key, mode, from: from.name}; };
@@ -1588,13 +1593,15 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
       return {...l, km: r.km, mins: r.mins, cost, real: r.real, over: r.km > t.maxKm && !/(^|>)air/.test(l.key)}; });
     const tl = tail ? lg.pop() : null, legRow = (l, to) => `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(to)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}</span></li>`;
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
-    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span>${canCheckin(t, di) ? `<button class="link ci" type="button" data-ci="${di}">${checksOf(t).some(c => c.day === di) ? 'Edit check-in' : 'Check in'}<span class="sr"> for day ${di+1}</span></button>` : ''}</h3>` +
-     ((sp => { spendAll += sp; return `<p class="meta" style="margin:-4px 0 8px">${d.length > 1 || base ? `Travel: ${tMins} min · ${CT(tCost)} · ` : ''}Spend ~${M(sp)} each</p>`; })(d.reduce((a, x) => a + TL.itemCost(x, TL.priceTier(C(cid).country)), 0) + TL.mealsPerDay(TL.priceTier(C(cid).country)) + tCost)) + '<ol>' +
+    const tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map(x => (t.times && t.times.i[x.id]) || {}), mins, win[1], tl ? tl.mins : 0), canT = canTime(t);
+    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span>${canT ? `<button class="link dr" type="button" data-dr="${di}" aria-label="Day ${di+1} hours, ${hm(win[0])} to ${hm(win[1])}. Change">${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="link ci" type="button" data-ci="${di}">${checksOf(t).some(c => c.day === di) ? 'Edit check-in' : 'Check in'}<span class="sr"> for day ${di+1}</span></button>` : ''}</h3>` +
+     ((sp => { spendAll += sp; return `<p class="meta" style="margin:-4px 0 8px">${d.length > 1 || base ? `Travel: ${tMins} min · ${CT(tCost)} · ` : ''}Spend ~${M(sp)} each</p>`; })(d.reduce((a, x) => a + TL.itemCost(x, TL.priceTier(C(cid).country)), 0) + TL.mealsPerDay(TL.priceTier(C(cid).country)) + tCost)) +
+     (tms.over && d.length ? `<p class="meta tight" style="margin:-4px 0 8px">Runs until ${hm(tms.end % 1440)}, past ${hm(win[1])}. Shorten a stay or move something to another day.</p>` : '') + '<ol>' +
      (inA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">Land at ${E(arrA.name)} (${E(arrA.code)})${fl.arr.time ? ' at ' + E(fl.arr.time) : ''}${fl.arr.flight ? ' · ' + E(fl.arr.flight) : ''}</span></li>`
        : base && d.length ? `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Start: ${E(base.name)}</span></li>` : '') +
-     d.map((x,i) => { const l = lg[i]; if (l) mins = Math.ceil((mins + (i ? 90 : 0) + l.mins)/15)*15; const time = `${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`;
+     d.map((x,i) => { const l = lg[i], sl = tms.slots[i], time = `${hm(sl.start % 1440)}–${hm(sl.end % 1440)}`, tightTxt = sl.tight ? 'Tight: travel from the last stop takes longer' : '';
       return (l ? `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}</span></li>` : '') +
-      `<li class="item" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span><time>${time}</time>
+      `<li class="item" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span>${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(x.name)} from ${time.replace('–', ' to ')}${sl.set ? ', set by you' : ''}${tightTxt ? '. ' + tightTxt : ''}. Change timing">${time}${sl.tight ? '<small>Tight</small>' : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}
        <details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
        ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `<button type="button" data-rmv>Remove</button>`}</div></details>
@@ -1706,9 +1713,32 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
     if (trip && trip.stops.some(s => s.id === c.id)) loadCommunity(trip, c);
   } catch (x) { msg.className = 'err'; msg.textContent = /map|name|today|Sign in/.test(x.message || '') ? x.message : 'That didn’t save. Try again.'; }
   finally { btn.disabled = false; } });
-// End-of-day check-in: from 6pm each day (and up to 14 days after), ask which stops you went to and where else you went, then ask for ratings and photos.
+// Timings: each day has hours (9:30 to 21:00 unless changed) and each stop can have a start time and a length of stay.
+const DAYWIN = [570, 1260], DURS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
+const canTime = t => !LIVE || !t.dbId || t.isOwner;
+const toHHMM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const fromHHMM = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+const durTxt = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m >= 120 ? 's' : ''}${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+let tmNow = null;
+document.addEventListener('click', e => { const b = e.target.closest('[data-tm],[data-dr]'); if (!b || !trip) return; const t = trip; t.times = t.times || {d:{}, i:{}};
+  if (b.dataset.dr) { const di = +b.dataset.dr, w = t.times.d[di] || DAYWIN; tmNow = {di, b:`[data-dr="${di}"]`};
+    $('#tmTitle').textContent = `Day ${di + 1} hours`; $('#tmText').textContent = 'When you want to head out and be back. Stops are timed to fit.'; $('#tmFrom').value = toHHMM(w[0]); $('#tmTo').value = toHHMM(w[1]); }
+  else { const [di, i] = b.dataset.tm.split(',').map(Number), x = t.days[di][i], cur = t.times.i[x.id] || {}; tmNow = {di, id:x.id, b:`[data-tm="${di},${i}"]`};
+    $('#tmTitle').textContent = x.name; $('#tmText').textContent = `Now ${b.textContent.replace('Tight', '').trim()}.`; $('#tmAt').value = Number.isInteger(cur.at) ? toHHMM(cur.at) : '';
+    const dur = cur.dur || 90; $('#tmDur').innerHTML = [...new Set([...DURS, dur])].sort((a, z) => a - z).map(m => `<option value="${m}" ${m === dur ? 'selected' : ''}>${durTxt(m)}</option>`).join(''); }
+  $('#tmDay').hidden = !!tmNow.id; $('#tmItem').hidden = !tmNow.id; $('#tmMsg').textContent = ''; $('#tmDlg').showModal(); (tmNow.id ? $('#tmAt') : $('#tmFrom')).focus(); });
+function tmDone(change) { const t = trip; change(t.times); t.times = TL.cleanTimes(t.times, t.days.length); $('#tmDlg').close(); renderDays(); if (LIVE && t.dbId) queueSave(t);
+  const b = $(tmNow.b); b && b.focus(); }
+$('#tmForm').addEventListener('submit', e => { e.preventDefault(); const msg = $('#tmMsg');
+  if (!tmNow.id) { const a = fromHHMM($('#tmFrom').value), z = fromHHMM($('#tmTo').value); if (a == null || z == null || a >= z) { msg.textContent = 'The day needs to end after it starts.'; $('#tmTo').focus(); return; }
+    tmDone(tt => { tt.d[tmNow.di] = [a, z]; }); toast(`Day ${tmNow.di + 1}: ${hm(a)} to ${hm(z)}`); return; }
+  const raw = $('#tmAt').value.trim(), at = raw ? fromHHMM(raw) : null; if (raw && at == null) { msg.textContent = 'Use a time like 14:30.'; $('#tmAt').focus(); return; }
+  tmDone(tt => { tt.i[tmNow.id] = {...(at != null ? {at} : {}), dur:+$('#tmDur').value}; }); toast('Timing saved'); });
+$('#tmAuto').onclick = () => tmDone(tt => { if (tmNow.id) delete tt.i[tmNow.id]; else delete tt.d[tmNow.di]; });
+$('#tmClose').onclick = () => { $('#tmDlg').close(); const b = $(tmNow.b); b && b.focus(); };
+// End-of-day check-in, only while the trip is on: from 6pm each day (until the end of the day after the last day), ask which stops you went to and where else you went, then ask for ratings and photos.
 const inTripMe = t => t.isOwner || t.myStatus === 'joined' || t.friends.some(f => f.h === keyOf(t.ownerId));
-const canCheckin = (t, di) => LIVE && t.dbId && t.days && inTripMe(t) && new Date() >= new Date(parseDate(t.start).getFullYear(), parseDate(t.start).getMonth(), parseDate(t.start).getDate() + di, 18);
+const canCheckin = (t, di) => LIVE && t.dbId && t.days && inTripMe(t) && TL.tripOn(t.start, t.days.length, new Date()) && new Date() >= new Date(parseDate(t.start).getFullYear(), parseDate(t.start).getMonth(), parseDate(t.start).getDate() + di, 18);
 let ciNow = null;
 function askCheckin() { if (!LIVE || $('dialog[open]')) return; let skip = []; try { skip = JSON.parse(sessionStorage.getItem('traveller-ci-later') || '[]'); } catch (x) {}
   for (const t of TRIPS) { if (!t.dbId || !t.days || t.phase === 'upcoming' || !inTripMe(t)) continue;
@@ -1729,7 +1759,7 @@ $('#ciExtra').addEventListener('click', e => { const b = e.target.closest('[data
 $('#ciLater').onclick = () => { if (ciNow && $('#ciStep2').hidden) { try { const k = 'traveller-ci-later', v = JSON.parse(sessionStorage.getItem(k) || '[]'); v.push(ciNow.t.dbId + ':' + ciNow.di); sessionStorage.setItem(k, JSON.stringify(v)); } catch (x) {} } $('#ciDlg').close(); };
 async function rateItem(t, x, n) { x.rating = n; if (t.isOwner) queueSave(t); try { const id = await placeIdOf(x); await DB.ratePlace(id, n); delete PINFO[cityOfItem(x).id]; } catch (e) { /* the public average updates next time */ } }
 $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {t, di} = ciNow;
-  if (!$('#ciStep2').hidden) { $('#ciDlg').close(); if (t.isOwner) { trip = t; go('itinerary'); setTimeout(() => { const d = $(`[data-day="${di}"]`); if (d) { d.scrollIntoView({block:'start'}); d.querySelector('h3').setAttribute('tabindex', '-1'); d.querySelector('h3').focus(); } }, 300); } return; }
+  if (!$('#ciStep2').hidden) { $('#ciDlg').close(); { trip = t; go('itinerary'); setTimeout(() => { const d = $(`[data-day="${di}"]`); if (d) { d.scrollIntoView({block:'start'}); d.querySelector('h3').setAttribute('tabindex', '-1'); d.querySelector('h3').focus(); } }, 300); } return; }
   const day = t.days[di] || [], c = TL.cleanCheckin({went:$$('#ciList input:checked').map(i => i.value), extra:ciNow.extra}, day.map(x => x.id));
   $('#ciSave').disabled = true;
   try { const row = await DB.saveCheckin(t.dbId, di, c); const list = ((CI[t.dbId] = CI[t.dbId] || {})[SELF] = (CI[t.dbId][SELF] || []).filter(x => x.day !== di)); list.push({...row, went:c.went, extra:c.extra}); }
@@ -1738,7 +1768,7 @@ $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {
   const went = day.filter(x => c.went.includes(x.id)), n = went.length + c.extra.length;
   $('#ciDone').textContent = n ? `Checked in ${n} place${n > 1 ? 's' : ''}. They now count towards your points.${went.length ? ' How were they?' : ''}` : 'Checked in. Nothing counts for points this day.';
   $('#ciRate').innerHTML = went.map(x => { const u = 'ci-' + uidOf(x); return `<div class="cistar"><b>${E(x.name)}</b><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(k => `<input class="sr" type="radio" name="${u}" id="${u}-${k}" value="${k}" data-cirate="${E(x.id)}" ${x.rating === k ? 'checked' : ''}><label for="${u}-${k}" class="${k <= (x.rating || 0) ? 'lit' : ''}"><span aria-hidden="true">★</span><span class="sr">${k} star${k > 1 ? 's' : ''}</span></label>`).join('')}</fieldset></div>`; }).join('');
-  $('#ciStep1').hidden = true; $('#ciStep2').hidden = false; $('#ciSave').textContent = t.isOwner ? 'Add photos' : 'Done'; $('#ciLater').textContent = 'Close';
+  $('#ciStep1').hidden = true; $('#ciStep2').hidden = false; $('#ciSave').textContent = 'Add photos'; $('#ciLater').textContent = 'Close';
   ($('#ciRate input') || $('#ciSave')).focus(); });
 $('#ciRate').addEventListener('change', e => { const i = e.target.closest('[data-cirate]'); if (!i || !ciNow) return; const x = (ciNow.t.days[ciNow.di] || []).find(y => y.id === i.dataset.cirate); if (!x) return;
   rateItem(ciNow.t, x, +i.value); i.closest('fieldset').querySelectorAll('label').forEach((l, k) => l.classList.toggle('lit', k < +i.value)); toast(`Rated ${x.name} ${i.value} out of 5`); });
@@ -1935,7 +1965,7 @@ function itemsAll() { const out = [], seen = new Set(), add = (x, c) => { if (se
 const findItem = uid => { const o = itemsAll().find(o => o.x.uid === uid) || (trip && trip.days ? {x:trip.days.flat().find(x => x.uid === uid)} : null); return o && o.x; };
 function rateBits(x) { const u = uidOf(x); x.photos = x.photos || []; x.rating = x.rating || 0;
   return `<div class="rb"><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(n => `<input class="sr" type="radio" name="r-${u}" id="r-${u}-${n}" value="${n}" data-rate-u="${u}" ${x.rating===n?'checked':''}><label for="r-${u}-${n}" class="${n<=x.rating?'lit':''}"><span aria-hidden="true">★</span><span class="sr">${n} star${n>1?'s':''}</span></label>`).join('')}</fieldset>` +
-    x.photos.map((p,i) => `<span class="th"><img src="${p.src}" alt="">${p.all?'<span class="lock all">Public</span>':p.pub?'':'<span class="lock">Private</span>'}<button type="button" data-th="${u},${i}" aria-label="Photo ${i+1} of ${E(x.name)}, ${p.all?'public to everyone':p.pub?'shown on profile':'private'}. Open"></button></span>`).join('') +
+    x.photos.map((p,i) => p.by && p.by !== SELF ? `<span class="th"><img src="${p.src}" alt="${E(x.name)}, photo by ${E(((USERS.find(u => u.h === p.by)) || {}).n || 'a group member')}"></span>` : `<span class="th"><img src="${p.src}" alt="">${p.all?'<span class="lock all">Public</span>':p.pub?'':'<span class="lock">Private</span>'}<button type="button" data-th="${u},${i}" aria-label="Photo ${i+1} of ${E(x.name)}, ${p.all?'public to everyone':p.pub?'shown on profile':'private'}. Open"></button></span>`).join('') +
     (x.photos.length < 6 ? `<label class="addph" for="ph-${u}">+ Photo<span class="sr"> of ${E(x.name)}</span></label><input class="sr" type="file" id="ph-${u}" data-phu="${u}" multiple accept="image/jpeg,image/png,image/gif,image/webp">` : '') + '</div>'; }
 const rerender = () => { const on = $('.view.on').id; ({past:renderPast, itinerary:renderDays, profile:renderProfile})[on]?.(); };
 document.addEventListener('change', e => { const t = e.target;
@@ -1957,9 +1987,11 @@ const LOCAL_DB = () => !!(window.TRAVELLER_CONFIG && window.TRAVELLER_CONFIG.loc
 async function sharePhoto(x, p) { const id = await placeIdOf(x); await DB.addPlacePhoto(id, p.path, LOCAL_DB() ? await shrink(p.src) : undefined); delete PINFO[cityOfItem(x).id]; }
 async function phDone(level) { if (!phPending) return; const pub = level !== 'priv';
   if (LIVE) { const P = phPending; phPending = null; $('#phDlg').close(); let shared = true;
-    try { for (let i = 0; i < P.files.length; i++) { const path = DB.photoPath(TL.photoFolder(level), TL.extOf(P.files[i])); await DB.upload(path, P.files[i]); const ph = {path, pub, src:P.srcs[i], ...(level === 'all' ? {all:true} : {})}; P.x.photos.push(ph);
+    try { for (let i = 0; i < P.files.length; i++) { const path = DB.photoPath(TL.photoFolder(level), TL.extOf(P.files[i])); await DB.upload(path, P.files[i]); const ph = {path, pub, src:P.srcs[i], ...(level === 'all' ? {all:true} : {})}; const tt = tripOfItem(P.x);
+        if (tt && tt.dbId && !tt.isOwner) { await DB.addTripPhoto(tt.dbId, P.x.id, path); ph.row = true; ph.by = SELF; }
+        P.x.photos.push(ph);
         if (level === 'all') try { await sharePhoto(P.x, ph); } catch (e) { shared = false; } }
-      await saveNow(tripOfItem(P.x)); toast(shared ? LV_DONE[level] : 'Added to your profile, but it couldn’t be shared with everyone just now. Try again from the photo.'); } catch (x) { toast('Upload failed. Try again.'); } rerender(); return; }
+      if (tripOfItem(P.x).isOwner) await saveNow(tripOfItem(P.x)); toast(shared ? LV_DONE[level] : 'Added to your profile, but it couldn’t be shared with everyone just now. Try again from the photo.'); } catch (x) { toast('Upload failed. Try again.'); } rerender(); return; }
   phPending.srcs.forEach(src => phPending.x.photos.push({src, pub, ...(level === 'all' ? {all:true} : {})})); toast(LV_DONE[level]); phPending = null; $('#phDlg').close(); rerender(); }
 $('#phAll').onclick = () => phDone('all'); $('#phPub').onclick = () => phDone('pub'); $('#phPriv').onclick = () => phDone('priv');
 $('#phDlg').addEventListener('cancel', e => { e.preventDefault(); phDone('priv'); });
@@ -1968,10 +2000,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-th]'
   $$('[name=thLv]').forEach(r => { r.checked = r.value === lv; }); $('#thDlg').showModal(); });
 const LV_TEXT = {all:'Every traveller can see it on this place’s card, and friends see it on your profile.', pub:'Friends can see it on your profile.', priv:'Private. Only you can see it.'};
 $$('[name=thLv]').forEach(r => r.addEventListener('change', async () => { const x = thRef.x, p = x.photos[thRef.i], from = TL.photoLevel(p), to = r.value; if (from === to) return;
-  try { if (LIVE && p.path) { const np = TL.movePath(p.path, to); if (from === 'all') await DB.removePlacePhoto(p.path); if (np !== p.path) { await DB.move(p.path, np); p.path = np; } if (to === 'all') await sharePhoto(x, p); if (from === 'all') delete PINFO[cityOfItem(x).id]; } }
+  try { if (LIVE && p.path) { const np = TL.movePath(p.path, to); if (from === 'all') await DB.removePlacePhoto(p.path); if (np !== p.path) { await DB.move(p.path, np); if (p.row) await DB.moveTripPhoto(p.path, np); p.path = np; } if (to === 'all') await sharePhoto(x, p); if (from === 'all') delete PINFO[cityOfItem(x).id]; } }
   catch (e) { toast('Couldn’t change that photo. Try again.'); const c = $(`[name=thLv][value="${from}"]`); if (c) c.checked = true; return; }
   p.pub = to !== 'priv'; if (to === 'all') p.all = true; else delete p.all; if (LIVE) queueSave(tripOfItem(x)); $('#thText').textContent = LV_TEXT[to]; toast(LV_DONE[to].replace('Added', 'Done')); rerender(); }));
-$('#thRm').onclick = () => { const p = thRef.x.photos.splice(thRef.i, 1)[0]; if (LIVE) { if (p.all) { DB.removePlacePhoto(p.path).catch(() => {}); delete PINFO[cityOfItem(thRef.x).id]; } DB.remove([p.path]).catch(() => {}); queueSave(tripOfItem(thRef.x)); } if (p.src.startsWith('blob:')) URL.revokeObjectURL(p.src); $('#thDlg').close(); toast('Photo removed'); rerender(); };
+$('#thRm').onclick = () => { const p = thRef.x.photos.splice(thRef.i, 1)[0]; if (LIVE) { if (p.all) { DB.removePlacePhoto(p.path).catch(() => {}); delete PINFO[cityOfItem(thRef.x).id]; } if (p.row) DB.removeTripPhoto(p.path).catch(() => {}); DB.remove([p.path]).catch(() => {}); if (!p.row) queueSave(tripOfItem(thRef.x)); } if (p.src.startsWith('blob:')) URL.revokeObjectURL(p.src); $('#thDlg').close(); toast('Photo removed'); rerender(); };
 $('#thClose').onclick = () => $('#thDlg').close();
 let stkData = null;
 const STK = {foodie:'Awarded for trying 10 food spots: markets, cafés, street food and restaurants all count.', globetrotter:'Awarded for visiting 5 different countries.', squad:'Awarded for planning 3 trips with friends.', cities:'Awarded for visiting 10 different cities.', slow:'Awarded for spending 30 nights away in total.'};
@@ -2023,14 +2055,14 @@ const idOf = h => h === SELF ? DB.user.id : /^id:/.test(h) ? h.slice(3) : (USERS
 const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where,vibes}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {}),...(Array.isArray(vibes) && vibes.length ? {vibes:vibes.slice(0, 8)} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
-    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed), ...(t.sig ? {sig:t.sig} : {})}, options:packOpts(t.options), days:TL.packDays(t.days),
+    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed), times:TL.cleanTimes(t.times, (t.days || []).length), ...(t.sig ? {sig:t.sig} : {})}, options:packOpts(t.options), days:TL.packDays(t.days),
     guests:t.friends.filter(f => f.st === 'guest').map(f => f.name), saved:!!t.saved};
 }
 function rowToTrip(r, mem) {
   const t = {dbId:r.id, ownerId:r.owner, isOwner:r.owner === DB.user.id, city:C(r.city_id), stops:Array.isArray(r.stops) && r.stops.length ? r.stops.filter(s => s && CITIES.some(c => c.id === s.id)) : [{id:r.city_id, nights:r.nights}], start:r.start_date, nights:r.nights, people:r.people,
     vibes:new Set(r.prefs.vibes || []), prefs:new Set(r.prefs.prefs || []), diet:new Set(r.prefs.diet || []), mode:r.mode, maxKm:r.max_km,
     options:r.options && r.options.length ? r.options : placesFor(C(r.city_id)), votes:{}, days:r.days, hist:[], saved:r.saved, myStatus:null};
-  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes); t.flights = TL.cleanFlights(r.prefs.flights) || undefined; t.budget = TL.cleanBudget(r.prefs.budget) || undefined; t.cur = r.prefs.cur ? TL.cleanCur(r.prefs.cur) : undefined; t.removed = TL.cleanRemoved(r.prefs.removed); t.sig = typeof r.prefs.sig === 'string' && /^[a-z0-9]{1,16}$/.test(r.prefs.sig) ? r.prefs.sig : undefined;
+  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes); t.flights = TL.cleanFlights(r.prefs.flights) || undefined; t.budget = TL.cleanBudget(r.prefs.budget) || undefined; t.cur = r.prefs.cur ? TL.cleanCur(r.prefs.cur) : undefined; t.removed = TL.cleanRemoved(r.prefs.removed); t.times = TL.cleanTimes(r.prefs.times, (r.days || []).length); t.sig = typeof r.prefs.sig === 'string' && /^[a-z0-9]{1,16}$/.test(r.prefs.sig) ? r.prefs.sig : undefined;
   t.phase = TL.tripPhase(t.start, t.nights, today);
   const others = mem.filter(m => m.trip_id === r.id && m.user_id !== DB.user.id).map(m => ({h:keyOf(m.user_id), st:m.status === 'joined' ? 'in' : 'pending', picked:!!m.picked_at}));
   if (!t.isOwner) others.unshift({h:keyOf(r.owner), st:'in'});
@@ -2052,6 +2084,9 @@ function rebuildDerived() {
     if (st.confirmed) (HIST[h] = HIST[h] || []).push(st);
     (FRPH[h] = FRPH[h] || []).push(...TL.profilePhotos(t.days.flat().map(x => ({x, city:t.city.name}))).map(p => ({...p, c:t.city.id}))); });
 }
+// Group members' photos live in their own table: add them to the matching stop on each trip.
+function mergeTripPhotos(rows) { rows.forEach(r => { const t = TRIPS.find(x => x.dbId === r.trip_id), x = t && (t.days || []).flat().find(y => y.id === r.item_id); if (!x || x.photos.some(p => p.path === r.path)) return;
+  const lv = r.path.split('/')[1]; x.photos.push({path:r.path, pub:lv !== 'private', ...(lv === 'everyone' ? {all:true} : {}), row:true, by:keyOf(r.user_id)}); }); }
 async function signAll() {
   const ph = []; TRIPS.forEach(t => (t.days || []).flat().forEach(x => (x.photos || []).forEach(p => p.path && !p.src && ph.push(p))));
   const paths = [...new Set(ph.map(p => p.path))]; if (ME.avatarPath) paths.push(ME.avatarPath);
@@ -2074,6 +2109,7 @@ async function loadAll() {
   FR.friends.forEach(h => { const id = idOf(h); INFO[h] = {trips:[...new Set(TRIPS.filter(t => t.ownerId === id || t.friends.some(f => f.h === h)).map(t => t.city.name))], style:STY[h] || []}; });
   Object.keys(CI).forEach(k => delete CI[k]);
   try { (await DB.checkins([DB.user.id, ...FR.friends.map(idOf).filter(Boolean)])).forEach(c => { const h = keyOf(c.user_id); ((CI[c.trip_id] = CI[c.trip_id] || {})[h] = CI[c.trip_id][h] || []).push(c); }); } catch (x) { /* points show once check-ins load */ }
+  try { mergeTripPhotos(await DB.tripPhotos(TRIPS.filter(t => t.days && t.phase !== 'upcoming').map(t => t.dbId))); } catch (x) { /* group photos show next time */ }
   rebuildDerived(); await signAll(); paintMe(); setTimeout(askCheckin, 1200);
 }
 /* ---------- notices: a member finished choosing, or the itinerary is ready ---------- */
@@ -2108,7 +2144,8 @@ function liveHomeCards() {
 async function openTrip(id, view) {
   let t = TRIPS.find(x => x.dbId === id); if (!t) return;
   try { if (t.myStatus === 'invited') { await DB.join(t.dbId); t.myStatus = 'joined'; }
-    if (!t.isOwner) { const rows = await DB.trips(), r = rows.find(x => x.id === id); if (r) { const mem = await DB.members([id]), fresh = rowToTrip(r, mem); TRIPS = TRIPS.map(x => x.dbId === id ? fresh : x); t = fresh; } }
+    if (!t.isOwner) { const rows = await DB.trips(), r = rows.find(x => x.id === id); if (r) { const mem = await DB.members([id]), fresh = rowToTrip(r, mem); TRIPS = TRIPS.map(x => x.dbId === id ? fresh : x); t = fresh;
+      if (t.days && t.phase !== 'upcoming') try { mergeTripPhotos(await DB.tripPhotos([id])); await signAll(); } catch (x) { /* photos show next time */ } } }
     (await DB.memberOptions(t.dbId)).forEach(o => { if (t.options.some(x => x.id === o.id)) return; const by = keyOf(o.added_by);
       t.options.push({id:o.id, name:o.name, kind:o.kind, lat:o.lat, lon:o.lon, blurb:o.blurb || `Added by ${by === SELF ? 'you' : (user(by) || {}).n || 'a friend'}`, src:'added', by,
         ...(o.url ? {source:['Their link', o.url]} : {}), ...(o.cost ? {cost:o.cost} : {}), ...(o.area ? {where:o.area} : {})}); });
