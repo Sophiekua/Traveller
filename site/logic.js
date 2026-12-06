@@ -260,11 +260,37 @@
   const profilePhotos = items => items.flatMap(({ x, city }) => (x.photos || []).filter(p => p.pub)
     .map(p => ({ src: p.src, place: x.name, city, kind: x.kind, rating: x.rating || 0 })));
 
+  // Who can see a photo: 'all' (every Traveller user, on the place's card), 'pub' (friends, on your profile) or 'priv' (only you).
+  const photoLevel = p => p && p.all ? 'all' : p && p.pub ? 'pub' : 'priv';
+  const photoFolder = level => level === 'all' ? 'everyone' : level === 'pub' ? 'public' : 'private';
+  const movePath = (path, level) => String(path).replace(/\/(public|private|everyone)\//, '/' + photoFolder(level) + '/');
+  // Profile: one card per place, with all its photos.
+  function placeGroups(pics) {
+    const out = [], by = new Map();
+    pics.forEach(p => { const k = p.place + '|' + p.city; let g = by.get(k);
+      if (!g) { g = { place: p.place, city: p.city, kind: p.kind, rating: p.rating || 0, srcs: [] }; by.set(k, g); out.push(g); }
+      g.srcs.push(p.src); g.rating = Math.max(g.rating, p.rating || 0); });
+    return out;
+  }
+  // Shared places database: average rating, how many rated, and public photos, by place key.
+  const PUBLIC_PHOTO = /^[0-9a-f-]{36}\/everyone\/[A-Za-z0-9-]{1,64}\.(jpg|jpeg|png|gif|webp)$/;
+  const LOCAL_PHOTO = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/; // Claude version: photos kept in the browser
+  function cleanPlaceInfo(rows) {
+    const out = {};
+    (Array.isArray(rows) ? rows : []).forEach(r => {
+      if (!r || !/^[a-z0-9]{1,80}$/.test(r.name_key)) return;
+      const v = Number(r.rating), n = Math.max(0, Math.round(Number(r.ratings) || 0)), ok = v >= 1 && v <= 5 && n > 0;
+      out[r.name_key] = { rating: ok ? Math.round(v * 10) / 10 : 0, n: ok ? n : 0,
+        photos: (Array.isArray(r.photos) ? r.photos : []).filter(p => p && (PUBLIC_PHOTO.test(p.path) || LOCAL_PHOTO.test(p.src))).slice(0, 10)
+          .map(p => ({ ...(PUBLIC_PHOTO.test(p.path) ? { id: p.id, path: p.path } : { id: p.id, src: p.src }), ...(p.mine === true ? { mine: true } : {}) })) };
+    });
+    return out;
+  }
   const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact'];
   const packDays = days => days && days.map(d => d.map(x => {
     const o = {};
     ITEM_KEYS.forEach(k => { if (x[k] !== undefined) o[k] = x[k]; });
-    if (x.photos) o.photos = x.photos.filter(p => p.path).map(p => ({ path: p.path, pub: !!p.pub }));
+    if (x.photos) o.photos = x.photos.filter(p => p.path).map(p => (p.all ? { path: p.path, pub: true, all: true } : { path: p.path, pub: !!p.pub }));
     return o;
   }));
 
@@ -663,6 +689,6 @@
 
   const validImage = f => /^image\/(jpeg|png|gif|webp)$/.test(f.type) && f.size <= 5e6;
 
-  const api = { backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

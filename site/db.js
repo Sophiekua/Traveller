@@ -64,6 +64,16 @@
     async unsharePlace(id) { return ok(await sb.from('shared_places').delete().eq('id', id)); },
     async communityPlaces(cityId) { return ok(await sb.rpc('community_places', { c: cityId })); },
 
+    // Places database: average ratings and public photos for everyone signed in (see place_info).
+    async ensurePlace(p) { const row = { city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: this.user.id };
+      ok(await sb.from('places').upsert(row, { onConflict: 'city_id,name_key', ignoreDuplicates: true }));
+      return ok(await sb.from('places').select('id').eq('city_id', p.city_id).eq('name_key', p.name_key).single()).id; },
+    async ratePlace(placeId, rating) { return ok(await sb.from('place_ratings').upsert({ place_id: placeId, user_id: this.user.id, rating, updated_at: new Date().toISOString() }, { onConflict: 'place_id,user_id' })); },
+    async addPlacePhoto(placeId, path) { return ok(await sb.from('place_photos').insert({ place_id: placeId, user_id: this.user.id, path })); },
+    async removePlacePhoto(path) { return ok(await sb.from('place_photos').delete().eq('path', path)); },
+    async placeInfo(cityId) { return ok(await sb.rpc('place_info', { c: cityId })); },
+    async reportPhoto(photoId) { return ok(await sb.from('photo_reports').upsert({ photo_id: photoId, user_id: this.user.id }, { onConflict: 'photo_id,user_id', ignoreDuplicates: true })); },
+
     // Photos live in <user id>/<public|private|avatar>/<random>.<ext>; friends can only read public and avatar.
     photoPath(folder, ext) { return `${this.user.id}/${folder}/${crypto.randomUUID()}.${ext}`; },
     async upload(path, file) { return ok(await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false })); },

@@ -73,6 +73,16 @@ section.blk{margin-bottom:32px}
 .lockbox h3{margin-top:0}.lockbox input{min-height:46px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);font-size:16px}
 .backups{margin-top:18px}.backups h2{margin:0 0 4px;font-size:20px}.bklist{list-style:none;padding:0;margin:10px 0 0}.bklist li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.bklist .dot{width:10px;height:10px;border-radius:50%}
 .item .dot.kdot,.bklist .dot.kdot{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--kc) 20%,#fff);color:color-mix(in srgb,var(--kc) 70%,#1e2b2f)}.kdot .gi{width:16px;height:16px}
+.car{position:relative;margin:0 -12px 0;background:#eef3f2}.gal .car{margin:0}
+.car-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:0}.car-track::-webkit-scrollbar{display:none}
+.car-track:focus-visible{outline:3px solid var(--act);outline-offset:-3px}
+.car-slide{flex:0 0 100%;scroll-snap-align:start;margin:0;position:relative;aspect-ratio:4/3}.car-slide img{width:100%;height:100%;object-fit:cover;display:block}
+.car-btn{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#1e2b2f;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}.car-btn.prev{left:8px}.car-btn.next{right:8px}
+.car-n{position:absolute;right:8px;bottom:8px;background:rgba(30,43,47,.78);color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px}
+.car-rep{position:absolute;left:8px;bottom:8px;border:0;background:rgba(255,255,255,.9);color:#1e2b2f;font-size:12px;border-radius:99px;padding:3px 9px;cursor:pointer;min-height:24px}
+.opt.has-car{padding-top:0}.opt.has-car .ohead{margin-top:0}
+.facts .rated .gi{color:#c48a00}.th .lock.all{background:#0b7a7c;color:#fff}
+.lvls{display:grid;gap:8px;margin:12px 0 6px}.lvls .btn{flex-direction:column;align-items:flex-start;text-align:left;width:100%;margin:0;min-height:56px}.lvls .btn span{font-size:13px;font-weight:400;opacity:.85}
 .askrm{background:#fff6e6;border:1px solid #e9a23b;border-radius:12px;padding:8px 12px;margin:6px 0 0}.askrm p{margin:0 0 6px}p.askrm{margin:6px 0 0}
 .money{display:flex;align-items:center;gap:6px;max-width:220px}.money span{font-weight:700}
 .budbar{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 14px;background:var(--card)}.budbar p{margin:0}.budbar.over{border-color:#e9a23b;background:#fff6e6}.budbar.way{border-color:#c0392b;background:#fdecea}
@@ -232,6 +242,7 @@ details.fold[open]>summary{margin-bottom:10px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
 .gal figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
 .gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.gal .car-slide{border:0;border-radius:0;background:none}
 .gal figcaption{padding:8px 10px;display:grid;gap:4px;font-size:14px}
 .rb{grid-column:2/4;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
 .rb .stars label{font-size:18px;padding:4px 2px}
@@ -580,10 +591,15 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div><label for="edKm">Most I’ll travel between places: <output id="edKmOut"></output></label><input id="edKm" type="range" min="1" max="30"></div>
   <div class="chips"><button class="btn go" type="submit">Save profile</button><button class="btn" type="button" id="edCancel">Cancel</button></div></form></dialog>
 <dialog id="stkDlg" aria-labelledby="sTitle"><div id="sBody"></div><button class="btn go" type="button" id="sClose" style="margin-top:16px">Close</button></dialog>
-<dialog id="phDlg" aria-labelledby="phTitle" style="text-align:center"><h2 id="phTitle">Show on your profile?</h2><p class="meta" id="phText"></p><div class="prv" id="phPrev"></div>
-  <div class="chips" style="justify-content:center"><button class="btn go" type="button" id="phPub">Show on profile</button><button class="btn" type="button" id="phPriv">Keep private</button></div></dialog>
+<dialog id="phDlg" aria-labelledby="phTitle" style="text-align:center"><h2 id="phTitle">Who can see this?</h2><p class="meta" id="phText"></p><div class="prv" id="phPrev"></div>
+  <div class="lvls" role="group" aria-label="Who can see it">
+    <button class="btn" type="button" id="phAll"><b>Everyone on Traveller</b><span>On this place’s card for all travellers, and on your profile</span></button>
+    <button class="btn go" type="button" id="phPub"><b>Friends</b><span>On your profile only</span></button>
+    <button class="btn" type="button" id="phPriv"><b>Only me</b><span>Private</span></button></div>
+  <p class="hint">Only share photos you took. Photos reported by 3 travellers are hidden.</p></dialog>
 <dialog id="thDlg" aria-labelledby="thTitle"><h2 id="thTitle"></h2><img id="thImg" alt="" style="width:100%;border-radius:12px;margin:10px 0"><p class="meta" id="thText"></p>
-  <div class="chips" style="margin-top:12px"><button class="btn go" type="button" id="thTog"></button><button class="btn" type="button" id="thRm">Remove photo</button><button class="link" type="button" id="thClose">Close</button></div></dialog>
+  <div class="seg" role="radiogroup" aria-label="Who can see it" id="thLv"><label><input type="radio" name="thLv" value="all"> Everyone</label><label><input type="radio" name="thLv" value="pub"> Friends</label><label><input type="radio" name="thLv" value="priv"> Only me</label></div>
+  <div class="chips" style="margin-top:12px"><button class="btn" type="button" id="thRm">Remove photo</button><button class="link" type="button" id="thClose">Close</button></div></dialog>
 <dialog id="exportDlg" aria-labelledby="eTitle"><h2 id="eTitle">Share your itinerary</h2>
   <p class="meta" id="eGuests"></p><label for="eText" style="margin-top:12px">Itinerary text</label><textarea id="eText" readonly rows="9"></textarea>
   <div class="chips" style="margin-top:14px"><button class="btn go" type="button" id="eCopy">Copy itinerary</button><button class="btn" type="button" id="eClose">Done</button></div></dialog>
@@ -620,8 +636,26 @@ const ICON_PATHS = {
   area:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',
   spark:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/>',
   list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   people:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/>'};
 const ico = (k, cls) => `<svg class="gi${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICON_PATHS[k] || ICON_PATHS.activity}</svg>`;
+// Photo carousel: swipe or scroll on touch, Previous and Next buttons, and a counter for screen readers and sighted users alike.
+function carousel(photos, label, report) { if (!photos.length) return ''; const many = photos.length > 1;
+  return `<div class="car" role="group" aria-roledescription="carousel" aria-label="${E(label)}"><div class="car-track" tabindex="0" aria-label="${E(label)}. Scroll for more">` +
+    photos.map((p, i) => `<figure class="car-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${photos.length}"><img src="${p.src}" alt="${E(p.alt || label)}" loading="lazy">${report && p.id != null && !p.mine ? `<button type="button" class="car-rep" data-report="${E(String(p.id))}" aria-label="Report photo ${i + 1}">Report</button>` : ''}</figure>`).join('') + '</div>' +
+    (many ? `<button type="button" class="car-btn prev" data-car="-1" aria-label="Previous photo">‹</button><button type="button" class="car-btn next" data-car="1" aria-label="Next photo">›</button><span class="car-n" aria-live="polite">1 / ${photos.length}</span>` : '') + '</div>'; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (!b) return; const tr = b.closest('.car').querySelector('.car-track'); tr.scrollBy({left: +b.dataset.car * tr.clientWidth, behavior: 'smooth'}); });
+document.addEventListener('scroll', e => { const tr = e.target; if (!(tr instanceof HTMLElement) || !tr.classList.contains('car-track')) return; const n = tr.parentNode.querySelector('.car-n'); if (!n) return;
+  const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1, all = tr.children.length; n.textContent = `${Math.min(all, i)} / ${all}`; }, true);
+document.addEventListener('click', async e => { const b = e.target.closest('[data-report]'); if (!b) return; const id = b.dataset.report;
+  try { await DB.reportPhoto(/^\d+$/.test(id) ? +id : id); b.disabled = true; b.textContent = 'Reported'; toast('Thanks. Photos reported by 3 travellers are hidden.'); } catch (x) { toast('Couldn’t report it just now. Try again.'); } });
+// Places database: average ratings and public photos for the cities on a trip. Cached per city; refreshed after you rate or share.
+const PINFO = {}, PINFO_LOADING = {};
+async function loadPlaceInfo(cid) { if (!LIVE || !window.DB || !DB.placeInfo || PINFO[cid] || PINFO_LOADING[cid]) return; PINFO_LOADING[cid] = true;
+  try { const info = TL.cleanPlaceInfo(await DB.placeInfo(cid)), paths = Object.values(info).flatMap(v => v.photos.filter(p => p.path).map(p => p.path)), signed = paths.length ? await DB.sign(paths) : {};
+    Object.values(info).forEach(v => { v.photos = v.photos.map(p => ({...p, src: p.src || signed[p.path], mine: !!(p.mine || (p.path && DB.user && p.path.startsWith(DB.user.id + '/')))})).filter(p => p.src); });
+    PINFO[cid] = info; if (location.hash === '#options' && trip) renderOptions(); } catch (x) { PINFO[cid] = {}; } finally { PINFO_LOADING[cid] = false; } }
+const placeInfoOf = o => ((PINFO[cityOf(o).id] || {})[TL.placeKey(o.name)]) || null;
 const placeLinks = o => `<span class="plinks"><a href="${E(TL.mapsUrl(o.name, cityOf(o).name))}" target="_blank" rel="noopener noreferrer">Map<span class="sr"> of ${E(o.name)}</span>${NEWTAB}</a>` +
   (o.web && /^https:\/\//.test(o.web) ? `<a href="${E(o.web)}" target="_blank" rel="noopener noreferrer nofollow">Website<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + (o.source && /^https:\/\//.test(o.source[1]) ? `<a href="${E(o.source[1])}" target="_blank" rel="noopener noreferrer nofollow">${/^(Official site|Your link|Shared link|Website|Looks official)/.test(o.source[0]) ? '' : 'Source: '}${E(o.source[0])}<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + '</span>';
 const TOP3 = ['bali','london','dubai']; // Tripadvisor Travelers' Choice 2026, Top Destinations
@@ -1039,7 +1073,7 @@ $('#detForm').addEventListener('submit', async e => { e.preventDefault();
 const members = () => [SELF, ...trip.friends.filter(f => f.st === 'in').map(f => f.h)];
 const dayCaps = t => TL.dayCaps(TL.planStops(t.stops).length, t.flights);
 const quota = () => Math.min(trip.options.length, Math.max(1, Math.round(dayCaps(trip).reduce((a, b) => a + b, 0) * 2)));
-function renderOptions() { steps(); const t = trip;
+function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPlaceInfo(s.id));
   $('#h-opt').textContent = t.stops.length > 1 ? `Things to do on your trip` : `Things to do in ${t.city.name}`;
   $('#optAv').innerHTML = av(ME.name,'#ffe4cc','You') + t.friends.map(f => { const u = user(f.h); return u ? av(u.n,u.c,u.n) : av(f.name,'#e3e8f2',f.name+' (no account)'); }).join('');
   $('#kinds').innerHTML = [['all','All'],...Object.entries(KINDS)].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${l}</button>`).join('');
@@ -1061,9 +1095,10 @@ function budgetPill(o) { const b = TL.cleanBudget(trip.budget), tier = TL.priceT
 function optCard(o) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o);
   const match = (trip.vibes.has('Foodie') && o.kind === 'food') || (trip.vibes.has('Nature') && o.kind === 'nature') || (trip.vibes.has('Culture') && o.kind === 'sight') || ((trip.prefs.has('Shopping') || trip.prefs.has('Markets')) && o.kind === 'shopping') || ((trip.prefs.has('Spa & beauty') || trip.vibes.has('Relaxed')) && o.kind === 'beauty');
   const from = o.src==='list' ? ['list','From your list'] : o.src==='community' ? ['people','From travellers'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
-  return `<article class="opt ${mine?'voted':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}"><div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${match ? `<span class="vibe">${ico('spark')}Your vibe</span>` : ''}</div>
+  const info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
+  return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${match ? `<span class="vibe">${ico('spark')}Your vibe</span>` : ''}</div>
    <h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>
-   <ul class="facts">${o.cost ? `<li>${ico('coin')}<span>Cost: ${E(o.cost)}</span></li>` : ''}${budgetPill(o)}
+   <ul class="facts">${info && info.n ? `<li class="rated">${ico('star')}<span><b>${info.rating.toFixed(1)}</b> from ${info.n} traveller${info.n > 1 ? 's' : ''}</span></li>` : ''}${o.cost ? `<li>${ico('coin')}<span>Cost: ${E(o.cost)}</span></li>` : ''}${budgetPill(o)}
     <li>${ico('pin')}<span>${from && !o.exact ? 'Location to confirm' : `${km.toFixed(1)} km from centre`}${o.where ? ' · ' + E(o.where) : ''}</span></li>
     ${from ? `<li>${ico(from[0])}<span>${from[1]}</span></li>` : ''}</ul>${placeLinks(o)}
    <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
@@ -1558,7 +1593,7 @@ function renderProfile() {
   const pics = mine ? TL.profilePhotos(src) : (FRPH[h] || []);
   const rated = src.filter(o => o.x.rating > 0).sort((a,b) => b.x.rating - a.x.rating);
   $('#prTripNote').textContent = mine ? 'Add photos and ratings from any itinerary. Photos you choose to show appear here for friends.' : `Photos and ratings ${u.n} has shared.`;
-  $('#prTrips').innerHTML = (pics.length ? `<div class="gal">${pics.map(p => `<figure><img src="${p.src}" alt="${E(p.place)}, ${E(p.city)}"><figcaption><b>${E(p.place)}</b><span class="meta">${E(p.city)}</span><span><span class="pill k k-${p.kind}">${KINDS[p.kind]}</span> ${p.rating ? stars(p.rating) : ''}</span></figcaption></figure>`).join('')}</div>` : `<p class="meta">${mine ? 'No photos on your profile yet.' : 'No photos shared yet.'}</p>`) +
+  $('#prTrips').innerHTML = (pics.length ? `<div class="gal">${TL.placeGroups(pics).map(g => `<figure>${carousel(g.srcs.map((src, i) => ({src, alt:`${g.place}, ${g.city}, photo ${i + 1}`})), `Photos of ${g.place}`)}<figcaption><b>${E(g.place)}</b><span class="meta">${E(g.city)}${g.srcs.length > 1 ? ` · ${g.srcs.length} photos` : ''}</span><span><span class="pill k k-${g.kind}">${KINDS[g.kind]}</span> ${g.rating ? stars(g.rating) : ''}</span></figcaption></figure>`).join('')}</div>` : `<p class="meta">${mine ? 'No photos on your profile yet.' : 'No photos shared yet.'}</p>`) +
     (rated.length ? `<details class="fold" style="margin-top:14px"><summary><h3>All ratings (${rated.length})</h3></summary><ul class="rlist">${rated.map(o => `<li><span><b>${E(o.x.name)}</b> <span class="meta">${E(o.city)}</span></span><span><span class="pill k k-${o.x.kind}">${KINDS[o.x.kind]}</span> ${stars(o.x.rating)}</span></li>`).join('')}</ul></details>` : '') +
     (mine && ITS.length ? `<p style="margin-top:12px"><button class="link" type="button" data-past="${ITS[0].id}" style="padding:0;min-height:0">Rate your latest itinerary</button></p>` : '');
 }
@@ -1657,27 +1692,43 @@ function itemsAll() { const out = [], seen = new Set(), add = (x, c) => { if (se
 const findItem = uid => { const o = itemsAll().find(o => o.x.uid === uid) || (trip && trip.days ? {x:trip.days.flat().find(x => x.uid === uid)} : null); return o && o.x; };
 function rateBits(x) { const u = uidOf(x); x.photos = x.photos || []; x.rating = x.rating || 0;
   return `<div class="rb"><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(n => `<input class="sr" type="radio" name="r-${u}" id="r-${u}-${n}" value="${n}" data-rate-u="${u}" ${x.rating===n?'checked':''}><label for="r-${u}-${n}" class="${n<=x.rating?'lit':''}"><span aria-hidden="true">★</span><span class="sr">${n} star${n>1?'s':''}</span></label>`).join('')}</fieldset>` +
-    x.photos.map((p,i) => `<span class="th"><img src="${p.src}" alt="">${p.pub?'':'<span class="lock">Private</span>'}<button type="button" data-th="${u},${i}" aria-label="Photo ${i+1} of ${E(x.name)}, ${p.pub?'shown on profile':'private'}. Open"></button></span>`).join('') +
+    x.photos.map((p,i) => `<span class="th"><img src="${p.src}" alt="">${p.all?'<span class="lock all">Public</span>':p.pub?'':'<span class="lock">Private</span>'}<button type="button" data-th="${u},${i}" aria-label="Photo ${i+1} of ${E(x.name)}, ${p.all?'public to everyone':p.pub?'shown on profile':'private'}. Open"></button></span>`).join('') +
     (x.photos.length < 6 ? `<label class="addph" for="ph-${u}">+ Photo<span class="sr"> of ${E(x.name)}</span></label><input class="sr" type="file" id="ph-${u}" data-phu="${u}" multiple accept="image/jpeg,image/png,image/gif,image/webp">` : '') + '</div>'; }
 const rerender = () => { const on = $('.view.on').id; ({past:renderPast, itinerary:renderDays, profile:renderProfile})[on]?.(); };
 document.addEventListener('change', e => { const t = e.target;
-  if (t.dataset.rateU) { const x = findItem(t.dataset.rateU); if (!x) return; x.rating = +t.value; rerender(); if (LIVE) queueSave(tripOfItem(x)); const n = document.getElementById(t.id); n && n.focus(); toast(`Rated ${x.name} ${t.value} out of 5`); }
+  if (t.dataset.rateU) { const x = findItem(t.dataset.rateU); if (!x) return; x.rating = +t.value; rerender(); if (LIVE) { queueSave(tripOfItem(x)); placeIdOf(x).then(id => DB.ratePlace(id, x.rating)).then(() => { delete PINFO[cityOfItem(x).id]; }).catch(() => {}); } const n = document.getElementById(t.id); n && n.focus(); toast(`Rated ${x.name} ${t.value} out of 5`); }
   if (t.dataset.phu) { const x = findItem(t.dataset.phu); if (!x) return; const files = [...t.files], ok = files.filter(TL.validImage).slice(0, 6 - x.photos.length), bad = files.length - ok.length; t.value = '';
     if (bad) toast(`${bad} file${bad>1?'s':''} skipped. Use JPG, PNG, GIF or WebP under 5 MB, up to 6 per place.`);
     if (!ok.length) return; phPending = {x, files: ok, srcs: ok.map(f => URL.createObjectURL(f))};
-    $('#phText').textContent = `${ok.length > 1 ? 'These photos' : 'This photo'} of ${x.name} will show on your profile with its rating, place and category. Friends can see your profile.`;
+    $('#phText').textContent = `Choose who can see ${ok.length > 1 ? 'these photos' : 'this photo'} of ${x.name}. You can change it later.`;
     $('#phPrev').innerHTML = phPending.srcs.map(s => `<img src="${s}" alt="">`).join(''); $('#phDlg').showModal(); $('#phPub').focus(); } });
-async function phDone(pub) { if (!phPending) return; if (LIVE) { const P = phPending; phPending = null; $('#phDlg').close(); try { for (let i = 0; i < P.files.length; i++) { const path = DB.photoPath(pub ? 'public' : 'private', TL.extOf(P.files[i])); await DB.upload(path, P.files[i]); P.x.photos.push({path, pub, src:P.srcs[i]}); } await saveNow(tripOfItem(P.x)); toast(pub ? 'Added and shown on your profile' : 'Added. Only you can see it'); } catch (x) { toast('Upload failed. Try again.'); } rerender(); return; }
-  phPending.srcs.forEach(src => phPending.x.photos.push({src, pub})); toast(pub ? 'Added and shown on your profile' : 'Added. Only you can see it'); phPending = null; $('#phDlg').close(); rerender(); }
-$('#phPub').onclick = () => phDone(true); $('#phPriv').onclick = () => phDone(false);
-$('#phDlg').addEventListener('cancel', e => { e.preventDefault(); phDone(false); });
+const LV_DONE = {all:'Added. Every traveller can see it on this place', pub:'Added and shown on your profile', priv:'Added. Only you can see it'};
+// The places database row for an itinerary stop (made on first use).
+const cityOfItem = x => { const s = TL.stopOf(x), t = tripOfItem(x); return s && CITIES.some(c => c.id === s) ? C(s) : t ? t.city : trip.city; };
+async function placeIdOf(x) { const c = cityOfItem(x), key = TL.placeKey(x.name); if (!key || !isFinite(x.lat) || !isFinite(x.lon)) throw new Error('no place');
+  return DB.ensurePlace({city_id:c.id, name:x.name.slice(0, 80), name_key:key.slice(0, 80), kind:KINDS[x.kind] ? x.kind : 'activity', lat:x.lat, lon:x.lon}); }
+// The Claude version keeps public photos in the browser, so they are shrunk to a small JPEG first.
+const shrink = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 480 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.7)); }; im.onerror = no; im.src = src; });
+const LOCAL_DB = () => !!(window.TRAVELLER_CONFIG && window.TRAVELLER_CONFIG.local);
+async function sharePhoto(x, p) { const id = await placeIdOf(x); await DB.addPlacePhoto(id, p.path, LOCAL_DB() ? await shrink(p.src) : undefined); delete PINFO[cityOfItem(x).id]; }
+async function phDone(level) { if (!phPending) return; const pub = level !== 'priv';
+  if (LIVE) { const P = phPending; phPending = null; $('#phDlg').close(); let shared = true;
+    try { for (let i = 0; i < P.files.length; i++) { const path = DB.photoPath(TL.photoFolder(level), TL.extOf(P.files[i])); await DB.upload(path, P.files[i]); const ph = {path, pub, src:P.srcs[i], ...(level === 'all' ? {all:true} : {})}; P.x.photos.push(ph);
+        if (level === 'all') try { await sharePhoto(P.x, ph); } catch (e) { shared = false; } }
+      await saveNow(tripOfItem(P.x)); toast(shared ? LV_DONE[level] : 'Added to your profile, but it couldn’t be shared with everyone just now. Try again from the photo.'); } catch (x) { toast('Upload failed. Try again.'); } rerender(); return; }
+  phPending.srcs.forEach(src => phPending.x.photos.push({src, pub, ...(level === 'all' ? {all:true} : {})})); toast(LV_DONE[level]); phPending = null; $('#phDlg').close(); rerender(); }
+$('#phAll').onclick = () => phDone('all'); $('#phPub').onclick = () => phDone('pub'); $('#phPriv').onclick = () => phDone('priv');
+$('#phDlg').addEventListener('cancel', e => { e.preventDefault(); phDone('priv'); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (!b) return; const [u, i] = b.dataset.th.split(','), x = findItem(u), p = x.photos[+i]; thRef = {x, i:+i, b};
-  $('#thTitle').textContent = x.name; $('#thImg').src = p.src; $('#thText').textContent = p.pub ? 'Shown on your profile.' : 'Private. Only you can see it.';
-  $('#thTog').textContent = p.pub ? 'Hide from profile' : 'Show on profile'; $('#thDlg').showModal(); });
-$('#thTog').onclick = async () => { const p = thRef.x.photos[thRef.i];
-  if (LIVE) { const to = p.path.replace(p.pub ? '/public/' : '/private/', p.pub ? '/private/' : '/public/'); try { await DB.move(p.path, to); p.path = to; } catch (x) { toast('Couldn’t change that photo. Try again.'); return; } }
-  p.pub = !p.pub; if (LIVE) queueSave(tripOfItem(thRef.x)); $('#thDlg').close(); toast(p.pub ? 'Now shown on your profile' : 'Hidden from your profile'); rerender(); };
-$('#thRm').onclick = () => { const p = thRef.x.photos.splice(thRef.i, 1)[0]; if (LIVE) { DB.remove([p.path]).catch(() => {}); queueSave(tripOfItem(thRef.x)); } if (p.src.startsWith('blob:')) URL.revokeObjectURL(p.src); $('#thDlg').close(); toast('Photo removed'); rerender(); };
+  $('#thTitle').textContent = x.name; $('#thImg').src = p.src; const lv = TL.photoLevel(p); $('#thText').textContent = LV_TEXT[lv];
+  $$('[name=thLv]').forEach(r => { r.checked = r.value === lv; }); $('#thDlg').showModal(); });
+const LV_TEXT = {all:'Every traveller can see it on this place’s card, and friends see it on your profile.', pub:'Friends can see it on your profile.', priv:'Private. Only you can see it.'};
+$$('[name=thLv]').forEach(r => r.addEventListener('change', async () => { const x = thRef.x, p = x.photos[thRef.i], from = TL.photoLevel(p), to = r.value; if (from === to) return;
+  try { if (LIVE && p.path) { const np = TL.movePath(p.path, to); if (from === 'all') await DB.removePlacePhoto(p.path); if (np !== p.path) { await DB.move(p.path, np); p.path = np; } if (to === 'all') await sharePhoto(x, p); if (from === 'all') delete PINFO[cityOfItem(x).id]; } }
+  catch (e) { toast('Couldn’t change that photo. Try again.'); const c = $(`[name=thLv][value="${from}"]`); if (c) c.checked = true; return; }
+  p.pub = to !== 'priv'; if (to === 'all') p.all = true; else delete p.all; if (LIVE) queueSave(tripOfItem(x)); $('#thText').textContent = LV_TEXT[to]; toast(LV_DONE[to].replace('Added', 'Done')); rerender(); }));
+$('#thRm').onclick = () => { const p = thRef.x.photos.splice(thRef.i, 1)[0]; if (LIVE) { if (p.all) { DB.removePlacePhoto(p.path).catch(() => {}); delete PINFO[cityOfItem(thRef.x).id]; } DB.remove([p.path]).catch(() => {}); queueSave(tripOfItem(thRef.x)); } if (p.src.startsWith('blob:')) URL.revokeObjectURL(p.src); $('#thDlg').close(); toast('Photo removed'); rerender(); };
 $('#thClose').onclick = () => $('#thDlg').close();
 let stkData = null;
 const STK = {foodie:'Awarded for trying 10 food spots: markets, cafés, street food and restaurants all count.', globetrotter:'Awarded for visiting 5 different countries.', squad:'Awarded for planning 3 trips with friends.', cities:'Awarded for visiting 10 different cities.', slow:'Awarded for spending 30 nights away in total.'};
