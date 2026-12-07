@@ -1,14 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('./enrich.js');
-const { tokenFor } = require('./unlock.js');
-process.env.UNLOCK_KEY = 'test-unlock-key';
-const UNLOCK = tokenFor('test-unlock-key');
 
 const res = () => { const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
-const req = (body, token = 'eyJhbGciOiJIUzI1NiJ9.test.sig', ip = '1.1.1.' + Math.random()) => ({ method: 'POST', body: { unlock: UNLOCK, ...body }, headers: { authorization: 'Bearer ' + token, 'x-forwarded-for': ip } });
+const req = (body, token = 'eyJhbGciOiJIUzI1NiJ9.test.sig', ip = '1.1.1.' + Math.random()) => ({ method: 'POST', body: { ...body }, headers: { authorization: 'Bearer ' + token, 'x-forwarded-for': ip } });
 const env = (fn) => async () => { const k = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'test-key'; const f = global.fetch;
-  global.fetch = async () => ({ ok: true, json: async () => ({ id: 'user-1' }) });
+  global.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u).endsWith('/rpc/use_claude') ? { ok: true, left: 5 } : { id: 'user-1' }) });
   try { await fn(); } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; E.makeClient = E.realClient; } };
 const reply = (text, extra = {}) => ({ stop_reason: 'end_turn', content: [{ type: 'web_search_tool_result', content: [] }, { type: 'text', text }], ...extra });
 
@@ -18,7 +15,7 @@ test('enrich looks a place up with Claude and returns checked details', env(asyn
   const r = res(); await E(req({ c: 'rome', name: 'Pizzarium', url: 'https://www.bonci.it' }), r);
   assert.equal(r.code, 200);
   assert.deepEqual(r.body.place, { name: 'Pizzarium', kind: 'food', lat: 41.907, lon: 12.447, url: 'https://www.bonci.it', cost: '€6', note: 'Roman pizza by the slice', area: 'Prati', vibes: ['Foodie'] });
-  assert.equal(sent.model, 'claude-opus-5-5');
+  assert.equal(sent.model, 'claude-sonnet-5-5');
   assert.ok(sent.tools.some(t => t.type === 'web_search_20260318'));
   assert.match(JSON.stringify(sent.messages), /Pizzarium/); assert.match(JSON.stringify(sent.messages), /Rome/);
   assert.equal(r.h['Cache-Control'], 'no-store');
@@ -45,24 +42,28 @@ test('enrich needs a signed-in traveller, a known city, a name, and the key set'
   global.fetch = async () => ({ ok: false, status: 401, json: async () => ({}) });
   try {
     r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r); assert.equal(r.code, 401);
-    global.fetch = async () => ({ ok: true, json: async () => ({ id: 'u2' }) });
+    global.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u).endsWith('/rpc/use_claude') ? { ok: true, left: 5 } : { id: 'u2' }) });
     r = res(); await E(req({ c: 'atlantis', name: 'Pizzarium' }), r); assert.equal(r.code, 400);
     r = res(); await E(req({ c: 'rome', name: 'x' }), r); assert.equal(r.code, 400);
     r = res(); await E({ method: 'GET', headers: {} }, r); assert.equal(r.code, 405);
   } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; }
 });
 
-test('enrich only runs for travellers who unlocked with the access key', env(async () => {
+test('enrich only runs for Traveller Plus members; an old access key does nothing', env(async () => {
   let called = 0; E.makeClient = () => ({ beta: { messages: { create: async () => { called++; return reply('{"found":false}'); } } } });
-  let r = res(); await E(req({ c: 'rome', name: 'Pizzarium', unlock: undefined }), r); assert.equal(r.code, 402); assert.equal(r.body.error, 'locked');
+  global.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u).endsWith('/rpc/use_claude') ? { ok: false, reason: 'plus_only', left: 0 } : { id: 'free-user' }) });
+  let r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r); assert.equal(r.code, 402); assert.equal(r.body.error, 'locked');
   r = res(); await E(req({ c: 'rome', name: 'Pizzarium', unlock: 'f'.repeat(64) }), r); assert.equal(r.code, 402);
-  const k = process.env.UNLOCK_KEY; delete process.env.UNLOCK_KEY;
-  try { r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r); assert.equal(r.code, 402, 'no key set means locked'); } finally { process.env.UNLOCK_KEY = k; }
   assert.equal(called, 0, 'Claude is never called while locked');
 }));
 
+test('enrich stops when the member has used this month’s Claude requests', env(async () => {
+  global.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u).endsWith('/rpc/use_claude') ? { ok: false, reason: 'month_cap', left: 0 } : { id: 'cap-user' }) });
+  const r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r); assert.equal(r.code, 429); assert.equal(r.body.error, 'month_cap');
+}));
+
 test('enrich limits each traveller to 15 look-ups an hour', env(async () => {
-  global.fetch = async () => ({ ok: true, json: async () => ({ id: 'busy-user' }) });
+  global.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u).endsWith('/rpc/use_claude') ? { ok: true, left: 5 } : { id: 'busy-user' }) });
   E.makeClient = () => ({ beta: { messages: { create: async () => reply('{"found":false}') } } });
   let last; for (let i = 0; i < 16; i++) { last = res(); await E(req({ c: 'rome', name: 'Place ' + i }), last); }
   assert.equal(last.code, 429);
@@ -70,12 +71,12 @@ test('enrich limits each traveller to 15 look-ups an hour', env(async () => {
 
 test('Traveller Plus members get in without an access key; the plan is checked as them', async () => {
   const k = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'test-key'; const f = global.fetch, seen = [];
-  global.fetch = async (u, o) => { seen.push({ u, o }); return { ok: true, status: 200, json: async () => u.endsWith('/rpc/my_plan') ? { paid: true } : { id: 'plus-user' } }; };
+  global.fetch = async (u, o) => { seen.push({ u, o }); return { ok: true, status: 200, json: async () => u.endsWith('/rpc/use_claude') ? { ok: true, left: 5 } : { id: 'plus-user' } }; };
   E.makeClient = () => ({ beta: { messages: { create: async () => reply('{"found":false}') } } });
   try {
     const r = res(); await E(req({ c: 'rome', name: 'Pizzarium', unlock: undefined }), r);
     assert.notEqual(r.code, 402);
-    const plan = seen.find(s => s.u.endsWith('/rpc/my_plan'));
+    const plan = seen.find(s => s.u.endsWith('/rpc/use_claude'));
     assert.equal(plan.o.headers.Authorization, 'Bearer eyJhbGciOiJIUzI1NiJ9.test.sig');
   } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; E.makeClient = E.realClient; }
 });

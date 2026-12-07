@@ -135,15 +135,16 @@ input[type=text],input[type=email],input[type=password],input[type=search]{width
     <section id="t-members" data-panel="members" class="panel" aria-labelledby="h-mem" hidden>
       <h2 id="h-mem">Members</h2>
       <form class="row" id="memForm" role="search"><div><label for="memQ">Search by name, username or email</label><input id="memQ" type="search" maxlength="60" autocomplete="off"></div><button class="btn" type="submit">Search</button></form>
+      <div style="margin-top:12px"><label for="memPlan">Show</label><select id="memPlan" style="width:auto"><option value="all">Everyone</option><option value="plus">Traveller Plus subscribers</option><option value="free">Free plan</option></select></div>
       <p class="meta" id="memCount" role="status" style="margin-top:12px"></p>
       <div class="scroll"><table class="tbl"><caption class="sr">Traveller members, newest first</caption>
-        <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Last seen</th><th scope="col">Trips</th></tr></thead>
+        <thead><tr><th scope="col">Name</th><th scope="col">Plan</th><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Last seen</th><th scope="col">Trips</th></tr></thead>
         <tbody id="memRows"></tbody></table></div>
     </section>
 
     <section id="t-admins" data-panel="admins" class="panel" aria-labelledby="h-adm" hidden>
       <h2 id="h-adm">Admins</h2>
-      <p class="meta">Admins can see every member and change the AI access key. Someone added here gets in once they sign in with that email, confirmed.</p>
+      <p class="meta">Admins can see every member and who pays for Traveller Plus. Someone added here gets in once they sign in with that email, confirmed.</p>
       <ul id="admList" class="adm"></ul>
       <form class="row" id="admForm" novalidate><div><label for="admEmail">Add an admin by email</label><input id="admEmail" type="email" autocomplete="off" maxlength="254"></div><button class="btn go" type="submit">Add admin</button></form>
       <p class="msg" id="admMsg" role="status" aria-live="polite"></p>
@@ -161,18 +162,6 @@ input[type=text],input[type=email],input[type=password],input[type=search]{width
           <label class="show" for="pwShow"><input id="pwShow" type="checkbox"> Show passwords</label>
           <p class="msg" id="pwMsg" role="status" aria-live="polite"></p>
           <button class="btn go" type="submit">Change password</button>
-        </form>
-      </section>
-      <section class="panel" aria-labelledby="h-key">
-        <h2 id="h-key">AI access key</h2>
-        <p class="meta">Travellers who paid type this key to unlock “Add your own list” (places looked up with Claude). Setting a new key locks out everyone using the old one, so share the new key with paying travellers.</p>
-        <p style="margin-top:10px">Status: <span class="pill" id="keyState">Checking…</span></p>
-        <form id="keyForm" novalidate>
-          <div class="row"><div><label for="keyNew">New access key</label><input id="keyNew" type="password" autocomplete="off" minlength="12" maxlength="100" aria-describedby="keyMsg"></div>
-          <div><label for="keyAgain">New access key again</label><input id="keyAgain" type="password" autocomplete="off" maxlength="100"></div></div>
-          <label class="show" for="keyShow"><input id="keyShow" type="checkbox"> Show key</label>
-          <p class="msg" id="keyMsg" role="status" aria-live="polite"></p>
-          <button class="btn go" type="submit">Set access key</button>
         </form>
       </section>
     </section>

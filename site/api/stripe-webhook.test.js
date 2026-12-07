@@ -31,6 +31,17 @@ test('refuses anything not signed by Stripe', async () => {
   const { calls } = await call(req(ev, { sig: 'nope' })); assert.equal(calls.length, 0);
 });
 
+test('a refused or ignored delivery leaves a log line saying why (without secrets)', async () => {
+  const logged = [], warn = console.warn; console.warn = (...a) => logged.push(a.join(' '));
+  try {
+    await call(req({ id: 'evt_9', type: 'customer.subscription.updated', data: { object: { id: 'sub_1' } } }, { secret: 'whsec_wrong' }));
+    await call(req({ id: 'evt_10', type: 'charge.succeeded', data: { object: {} } }));
+  } finally { console.warn = warn; }
+  assert.match(logged[0], /signature didn’t match STRIPE_WEBHOOK_SECRET/);
+  assert.match(logged[1], /ignored charge\.succeeded evt_10/);
+  assert.doesNotMatch(logged.join(' '), /whsec_/);
+});
+
 test('503 until set up', async () => {
   assert.equal((await call(req({ id: 'e', type: 'x', data: { object: {} } }), { env: {} })).code, 503);
 });

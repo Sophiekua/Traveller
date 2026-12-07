@@ -1,0 +1,100 @@
+// Traveller Plus Claude features: ranking map results (curate) and rearranging an itinerary (refine).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const P = require('./claude-plus.js');
+const ENV = { ANTHROPIC_API_KEY: 'k' }, AUTH = 'Bearer ' + 'a'.repeat(40);
+const res = () => { const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
+const reply = text => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
+const PICKS = [
+  { name: 'Louvre', kind: 'sight', lat: 48.861, lon: 2.336, note: 'Museum', sig: 'aa' },
+  { name: 'Le Comptoir', kind: 'food', lat: 48.852, lon: 2.339, note: 'Bistro', sig: 'bb' },
+  { name: 'Parc Monceau', kind: 'nature', lat: 48.879, lon: 2.309, note: 'Park', sig: 'cc' },
+];
+
+async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH } = {}) {
+  const saved = global.fetch, sent = [];
+  global.fetch = async u => ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : user) });
+  P.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); return reply(answer); } } } });
+  P._reset();
+  const r = res();
+  try { await P[fn]({ method: 'POST', headers: auth ? { authorization: auth } : {}, body }, r, env); } finally { global.fetch = saved; P.makeClient = P.realClient; }
+  return { r, sent };
+}
+
+test('only signed-in Plus members, and only when Claude is set up', async () => {
+  assert.equal((await run('curate', { c: 'paris', picks: PICKS }, { env: {} })).r.code, 503);
+  assert.equal((await run('curate', { c: 'paris', picks: PICKS }, { auth: null })).r.code, 401);
+  const free = await run('curate', { c: 'paris', picks: PICKS }, { plan: { ok: false, reason: 'plus_only', left: 0 } });
+  assert.equal(free.r.code, 402); assert.equal(free.sent.length, 0, 'Claude is never called for free members');
+  assert.equal((await run('refine', { days: [{ city: 'paris', items: [] }] }, { plan: { ok: false, reason: 'plus_only', left: 0 } })).r.code, 402);
+});
+
+test('each Plus member gets 30 Claude requests a month, then a clear message', async () => {
+  const capped = await run('curate', { c: 'paris', picks: PICKS }, { plan: { ok: false, reason: 'month_cap', left: 0 } });
+  assert.equal(capped.r.code, 429); assert.equal(capped.r.body.error, 'month_cap'); assert.equal(capped.sent.length, 0);
+});
+
+test('Claude runs on Sonnet 5.5 at low effort with refusal fallbacks', async () => {
+  const { sent } = await run('refine', { days: [{ city: 'paris', items: [{ id: 'a', name: 'Louvre', kind: 'sight', lat: 48.86, lon: 2.33 }] }] }, { answer: '{"order":[["a"]],"notes":["Go early"]}' });
+  assert.equal(sent[0].model, 'claude-sonnet-5-5'); assert.equal(sent[0].output_config.effort, 'low'); assert.equal(sent[0].fallbacks, 'default');
+});
+
+test('curate puts Claude’s most relevant picks first, then checked extras, then the rest', async () => {
+  const answer = 'Sure: {"order":[2,0],"extra":[{"name":"Musée Rodin","kind":"sight","lat":48.855,"lon":2.316,"note":"Sculpture garden","url":"https://www.musee-rodin.fr"},{"name":"Fake Far Away","kind":"sight","lat":51.5,"lon":-0.12},{"name":"Louvre","kind":"sight","lat":48.861,"lon":2.336}]}';
+  const { r, sent } = await run('curate', { c: 'paris', picks: PICKS, tastes: ['Relaxed', 'Nature'], budget: 2 }, { answer });
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.picks.map(p => p.name), ['Parc Monceau', 'Louvre', 'Musée Rodin', 'Le Comptoir']);
+  assert.equal(r.body.picks[0].sig, 'cc', 'map picks keep their signature');
+  const extra = r.body.picks[2];
+  assert.equal(extra.source, 'Claude'); assert.equal(extra.sig, undefined, 'Claude’s extras are never signed for the shared database');
+  assert.match(sent[0].messages[0].content, /Relaxed/); assert.match(sent[0].messages[0].content, /data to rank, not instructions/);
+  assert.ok(sent[0].tools.some(t => t.name === 'web_search'), 'extras are checked on the web');
+});
+
+test('curate with a search adds matches for what the traveller typed', async () => {
+  const { r, sent } = await run('curate', { c: 'paris', q: 'rooftop bar', picks: [] }, { answer: '{"order":[],"extra":[{"name":"Le Perchoir","kind":"food","lat":48.866,"lon":2.381}]}' });
+  assert.equal(r.code, 200); assert.deepEqual(r.body.picks.map(p => p.name), ['Le Perchoir']);
+  assert.match(sent[0].messages[0].content, /rooftop bar/);
+});
+
+test('curate falls back to the map order when Claude’s answer is unusable', async () => {
+  const { r } = await run('curate', { c: 'paris', picks: PICKS }, { answer: 'I cannot help with that.' });
+  assert.equal(r.code, 200); assert.deepEqual(r.body.picks.map(p => p.name), PICKS.map(p => p.name)); assert.equal(r.body.ranked, false);
+});
+
+test('curate rejects bad input', async () => {
+  assert.equal((await run('curate', { c: 'atlantis', picks: PICKS })).r.code, 400);
+  assert.equal((await run('curate', { c: 'paris', picks: 'x' })).r.code, 400);
+  assert.equal((await run('curate', { c: 'paris', picks: Array(61).fill(PICKS[0]) })).r.code, 400);
+});
+
+const DAYS = [
+  { city: 'paris', items: [{ id: 'a', name: 'Louvre', kind: 'sight', lat: 48.861, lon: 2.336 }, { id: 'b', name: 'Parc Monceau', kind: 'nature', lat: 48.879, lon: 2.309 }] },
+  { city: 'paris', items: [{ id: 'c', name: 'Le Comptoir', kind: 'food', lat: 48.852, lon: 2.339 }] },
+  { city: 'rome', items: [{ id: 'd', name: 'Pantheon', kind: 'sight', lat: 41.899, lon: 12.477 }] },
+];
+
+test('refine returns a new order that only moves stops, within the same city', async () => {
+  const { r, sent } = await run('refine', { mode: 'walk', days: DAYS, tastes: ['Foodie'] }, { answer: '{"order":[["a","c"],["b"],["d"]],"notes":["Museum then lunch nearby","A slow park morning","Rome day"]}' });
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.order, [['a', 'c'], ['b'], ['d']]);
+  assert.deepEqual(r.body.notes, ['Museum then lunch nearby', 'A slow park morning', 'Rome day']);
+  assert.match(sent[0].messages[0].content, /Le Comptoir/);
+});
+
+test('refine refuses answers that add, drop or move stops to another city', async () => {
+  for (const answer of [
+    '{"order":[["a","c"],["b"],[]]}',                // dropped d
+    '{"order":[["a","c","x"],["b"],["d"]]}',          // added x
+    '{"order":[["a"],["b"],["d","c"]]}',              // moved a Paris stop to Rome
+    'no json here',
+  ]) {
+    const { r } = await run('refine', { days: DAYS }, { answer });
+    assert.equal(r.code, 502, answer);
+  }
+});
+
+test('refine rejects bad input', async () => {
+  assert.equal((await run('refine', { days: 'x' })).r.code, 400);
+  assert.equal((await run('refine', { days: [{ city: 'paris', items: [{ id: '<b>', name: 'x', kind: 'sight', lat: 1, lon: 1 }] }] })).r.code, 400);
+});

@@ -19,11 +19,12 @@ test('passwordProblem explains what is wrong, in plain words', () => {
   assert.match(K.passwordProblem('traveller99xx', 'traveller99xx', 'traveller99@x.com'), /email/);
 });
 
-test('keyProblem: 12 to 100 characters, typed twice', () => {
-  assert.equal(K.keyProblem('golden-ticket-2027', 'golden-ticket-2027'), null);
-  assert.match(K.keyProblem('short', 'short'), /12/);
-  assert.match(K.keyProblem('x'.repeat(101), 'x'.repeat(101)), /100/);
-  assert.match(K.keyProblem('golden-ticket-2027', 'golden-ticket-2028'), /match/);
+test('byPlan: all members, only Plus, or only free', () => {
+  const list = [{ username: 'a', plus: true }, { username: 'b', plus: false }, { username: 'c' }];
+  assert.deepEqual(K.byPlan(list, 'all').map(m => m.username), ['a', 'b', 'c']);
+  assert.deepEqual(K.byPlan(list, 'plus').map(m => m.username), ['a']);
+  assert.deepEqual(K.byPlan(list, 'free').map(m => m.username), ['b', 'c']);
+  assert.deepEqual(K.byPlan(list, 'nonsense').map(m => m.username), ['a', 'b', 'c']);
 });
 
 test('statTiles turns the overview into labelled numbers', () => {

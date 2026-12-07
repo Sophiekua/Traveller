@@ -2,14 +2,18 @@
 //   GET                          the price (checkout.js)
 //   POST ?do=checkout            start Stripe Checkout (checkout.js)
 //   POST ?do=portal              open Stripe's customer portal (billing-portal.js)
+//   POST ?do=curate              Claude ranks map picks and adds extras (claude-plus.js, Plus members)
+//   POST ?do=refine              Claude rearranges an itinerary (claude-plus.js, Plus members)
 //   POST with Stripe-Signature   Stripe's webhook (stripe-webhook.js), which needs the raw body
-const C = require('./checkout.js'), B = require('./billing-portal.js'), W = require('./stripe-webhook.js');
+const C = require('./checkout.js'), B = require('./billing-portal.js'), W = require('./stripe-webhook.js'), AI = require('./claude-plus.js');
 
 // Run a (req, res) handler inside a web-standard function.
 async function run(handler, request, env) {
   const out = { code: 200, headers: {}, body: null };
   const res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.code = c; return res; }, json(b) { out.body = b; return res; } };
-  await handler({ method: request.method, headers: Object.fromEntries(request.headers) }, res, env);
+  let body = null;
+  if (request.method === 'POST') { const raw = await request.text(); if (raw.length > 200000) return new Response('{"error":"Too big"}', { status: 413, headers: { 'Content-Type': 'application/json' } }); try { body = raw ? JSON.parse(raw) : null; } catch (e) { body = null; } }
+  await handler({ method: request.method, headers: Object.fromEntries(request.headers), body }, res, env);
   return new Response(JSON.stringify(out.body), { status: out.code, headers: { 'Cache-Control': 'no-store', ...out.headers, 'Content-Type': 'application/json' } });
 }
 
@@ -19,6 +23,8 @@ async function plus(request, env = process.env) {
   if (request.method === 'GET') return run(C.handler, request, env);
   if (request.method === 'POST' && what === 'checkout') return run(C.handler, request, env);
   if (request.method === 'POST' && what === 'portal') return run(B.handler, request, env);
+  if (request.method === 'POST' && what === 'curate') return run(AI.curate, request, env);
+  if (request.method === 'POST' && what === 'refine') return run(AI.refine, request, env);
   return new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
