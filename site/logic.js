@@ -858,6 +858,19 @@
     out.vibes = Array.isArray(p.vibes) ? [...new Set(p.vibes)].filter(v => Object.prototype.hasOwnProperty.call(TASTES, v)).slice(0, 8) : [];
     return out;
   }
-  const api = { fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  // Web Mercator view for a day map (Mapbox static images use 512px tiles): the zoom where every place fits with padding.
+  const merc = (p, z) => { const W = 512 * Math.pow(2, z), s = Math.sin(p.lat * Math.PI / 180);
+    return { x: (p.lon + 180) / 360 * W, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * W }; };
+  function fitView(pts, w, h, pad) {
+    const ok = (pts || []).filter(p => p && isFinite(p.lat) && isFinite(p.lon)); if (!ok.length) return null;
+    const lat = Math.min(...ok.map(p => p.lat)), lat2 = Math.max(...ok.map(p => p.lat)), lon = Math.min(...ok.map(p => p.lon)), lon2 = Math.max(...ok.map(p => p.lon));
+    const a = merc({ lat: lat2, lon }, 0), b = merc({ lat, lon: lon2 }, 0), dx = b.x - a.x, dy = b.y - a.y;
+    const fit = Math.min(dx ? Math.log2((w - 2 * pad) / dx) : 99, dy ? Math.log2((h - 2 * pad) / dy) : 99);
+    const z = Math.max(3, Math.min(15, Math.floor(fit * 100) / 100)), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const W = 512, cy = mid.y / W, cLat = Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180 / Math.PI;
+    return { lat: Math.round(cLat * 1e5) / 1e5, lon: Math.round((mid.x / W * 360 - 180) * 1e5) / 1e5, z };
+  }
+  const toPx = (p, v, w, h) => { const c = merc(v, v.z), q = merc(p, v.z); return { x: w / 2 + q.x - c.x, y: h / 2 + q.y - c.y }; };
+  const api = { fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
