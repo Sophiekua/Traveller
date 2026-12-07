@@ -1062,3 +1062,22 @@ test('liveRefresh: reload an open trip now, later (while someone is typing, savi
   assert.equal(L.liveRefresh({ ...base, view: 'home' }), 'skip');
   assert.equal(L.liveRefresh({ ...base, hasTrip: false }), 'skip');
 });
+
+test('priceText reads a Stripe price in plain words', () => {
+  assert.equal(L.priceText({ amount: 299, currency: 'gbp', interval: 'month' }), '£2.99 a month');
+  assert.equal(L.priceText({ amount: 500, currency: 'usd', interval: 'year' }), 'US$5 a year');
+  assert.equal(L.priceText({ amount: 1000, currency: 'eur', interval: null }), '€10');
+  assert.equal(L.priceText(null), ''); assert.equal(L.priceText({ amount: 'x', currency: 'gbp' }), '');
+});
+
+test('planView says what plan a traveller has and what they can do next', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  assert.deepEqual(L.planView({ paid: false }, now), { plus: false, title: 'Free plan', detail: 'Upgrade to Traveller Plus to have Claude read your own lists and look places up for you.', action: 'upgrade' });
+  const p = L.planView({ paid: true, status: 'active', renews: '2027-01-07T12:00:00Z', ends: false, customer: true }, now);
+  assert.equal(p.plus, true); assert.equal(p.title, 'Traveller Plus'); assert.equal(p.detail, 'Renews on 7 January 2027.'); assert.equal(p.action, 'manage');
+  assert.equal(L.planView({ paid: true, status: 'active', renews: '2027-01-07T12:00:00Z', ends: true, customer: true }, now).detail, 'Ends on 7 January 2027. You can restart it any time before then.');
+  assert.match(L.planView({ paid: true, status: 'past_due', renews: '2027-01-07T12:00:00Z', customer: true }, now).detail, /payment didn’t go through/);
+  const lapsed = L.planView({ paid: false, status: 'canceled', customer: true }, now);
+  assert.equal(lapsed.action, 'upgrade'); assert.match(lapsed.detail, /ended/);
+  assert.equal(L.planView(null, now).action, 'upgrade');
+});

@@ -70,6 +70,7 @@ section.blk{margin-bottom:32px}
 .post>.meta,.post>span:last-child{padding:0 4px}
 .post .pic{height:96px;border-radius:12px;margin-bottom:4px;display:grid;place-items:end start;padding:10px 12px;font:700 20px 'Plus Jakarta Sans',sans-serif;color:#1e2b2f;overflow:hidden;position:relative}
 .post .pic>b{position:relative;z-index:1}
+.plusbox{background:var(--peach);border-radius:16px;padding:14px 16px;margin:12px 0}.plan .pill{margin-left:6px}
 .lockbox h3{margin-top:0}.lockbox input{min-height:46px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);font-size:16px}
 .backups{margin-top:18px}.backups h2{margin:0 0 4px;font-size:20px}.bklist{list-style:none;padding:0;margin:10px 0 0}.bklist li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.bklist .dot{width:10px;height:10px;border-radius:50%}
 .item .dot.kdot,.bklist .dot.kdot{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--kc) 20%,#fff);color:color-mix(in srgb,var(--kc) 70%,#1e2b2f)}.kdot .gi{width:16px;height:16px}
@@ -416,6 +417,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
         <details class="panel fold" open><summary><h2 id="h-tr">Photos and ratings</h2></summary><p class="meta" id="prTripNote"></p><div id="prTrips"></div></details>
       </div>
       <aside class="side">
+        <section class="panel plan" aria-labelledby="h-plan" id="prPlan" hidden><h2 id="h-plan">Your plan</h2><div id="prPlanBody"></div><p class="err" id="planMsg" role="status" aria-live="polite"></p></section>
         <section class="panel" aria-labelledby="h-rw"><h2 id="h-rw">Level and rank</h2><div id="prLevel"></div></section>
         <section class="panel" aria-labelledby="h-sty" id="prStyleBox"><h2 id="h-sty">Travel style</h2><div class="chips" id="prStyle"></div></section>
       </aside>
@@ -549,8 +551,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <div class="panel grow" style="margin-bottom:14px"><h3>Help us grow our database!</h3><p class="meta">Know a great place? Add it once and every traveller can find it in their suggestions.</p><button class="btn sm go" type="button" data-grow>Add a place</button></div>
           <form id="lockBox" class="panel lockbox" aria-labelledby="lockH">
             <h3 id="lockH">Unlock your own lists</h3>
-            <p>Uploading files and reading lists uses AI. To get your access key, donate £2 to Sophie, then enter the key here. You only need to do this once on each device.</p>
-            <label for="lockKey">Access key</label>
+            <p>Reading your files and lists uses Claude, which costs money to run.</p>
+            <div id="plusBox" class="plusbox" hidden><p><b>Traveller Plus</b> <span id="plusPrice"></span> unlocks it on every device you sign in on. Cancel any time.</p>
+              <button class="btn go" type="button" data-plus style="margin:10px 0 0">Get Traveller Plus</button><p class="err" id="plusMsg" role="status" aria-live="polite"></p></div>
+            <p id="lockOld">To get your access key, donate £2 to Sophie, then enter the key here. You only need to do this once on each device.</p>
+            <label for="lockKey">Have an access key?</label>
             <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="lockKey" type="password" autocomplete="off" maxlength="100" required aria-describedby="lockMsg" style="flex:1;min-width:180px"><button class="btn go" type="submit" id="lockBtn" style="margin:0">Unlock</button></div>
             <p class="err" id="lockMsg" role="status" aria-live="polite"></p>
             <p class="meta" style="margin-bottom:0">You can still add single places with Search on the Recommended tab.</p>

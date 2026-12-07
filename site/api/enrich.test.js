@@ -67,3 +67,15 @@ test('enrich limits each traveller to 15 look-ups an hour', env(async () => {
   let last; for (let i = 0; i < 16; i++) { last = res(); await E(req({ c: 'rome', name: 'Place ' + i }), last); }
   assert.equal(last.code, 429);
 }));
+
+test('Traveller Plus members get in without an access key; the plan is checked as them', async () => {
+  const k = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'test-key'; const f = global.fetch, seen = [];
+  global.fetch = async (u, o) => { seen.push({ u, o }); return { ok: true, status: 200, json: async () => u.endsWith('/rpc/my_plan') ? { paid: true } : { id: 'plus-user' } }; };
+  E.makeClient = () => ({ beta: { messages: { create: async () => reply('{"found":false}') } } });
+  try {
+    const r = res(); await E(req({ c: 'rome', name: 'Pizzarium', unlock: undefined }), r);
+    assert.notEqual(r.code, 402);
+    const plan = seen.find(s => s.u.endsWith('/rpc/my_plan'));
+    assert.equal(plan.o.headers.Authorization, 'Bearer eyJhbGciOiJIUzI1NiJ9.test.sig');
+  } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; E.makeClient = E.realClient; }
+});

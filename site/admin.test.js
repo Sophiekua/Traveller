@@ -31,6 +31,8 @@ test('statTiles turns the overview into labelled numbers', () => {
   assert.equal(t[0].label, 'Members'); assert.equal(t[0].value, '1,200'); assert.match(t[0].note, /4 new this week/);
   assert.ok(t.every(x => x.label && typeof x.value === 'string'));
   assert.equal(K.statTiles({})[0].value, '0', 'missing numbers show as 0');
+  const plus = K.statTiles({ plus_members: 3, members: 10 }).find(x => x.label === 'Traveller Plus');
+  assert.equal(plus.value, '3'); assert.match(plus.note, /30% of members/);
 });
 
 test('signupBars scales to the busiest day and labels each day', () => {

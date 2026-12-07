@@ -729,6 +729,45 @@ $('#lockBox').addEventListener('submit', async e => { e.preventDefault(); const 
   } catch (x) { msg.textContent = 'Couldn’t check the key just now. Try again in a moment.'; }
   btn.disabled = false; });
 restoreLock();
+// Traveller Plus: a monthly subscription through Stripe Checkout. The server and database decide who has it;
+// the page only shows the plan and opens Stripe's own pages to pay or manage it.
+let PLAN = null, PRICE = null;
+async function refreshPlus() {
+  if (!LIVE || !apiSite() || !window.DB || !DB.myPlan || !DB.user) { paintPlan(); return; }
+  try { PLAN = await DB.myPlan(); } catch (x) { PLAN = null; }
+  if (PRICE === null) { try { const r = await fetch('/api/plus'); PRICE = r.ok ? await r.json() : false; } catch (x) { PRICE = false; } }
+  if (PLAN && PLAN.paid && !aiOpen) { aiOpen = true; paintLock(); }
+  paintPlan();
+}
+function paintPlan() {
+  const can = !!(PRICE && LIVE && window.DB && DB.user), price = TL.priceText(PRICE || null);
+  $('#plusBox').hidden = !can || !!(PLAN && PLAN.paid); $('#lockOld').hidden = can; $('#plusPrice').textContent = price ? `(${price})` : '';
+  const box = $('#prPlan'); if (!box) return; box.hidden = !can && !(PLAN && PLAN.customer);
+  if (box.hidden) return;
+  const v = TL.planView(PLAN), btn = v.action === 'upgrade' ? `<button class="btn go" type="button" data-plus>${PLAN && PLAN.customer ? 'Get Traveller Plus again' : 'Get Traveller Plus'}${price ? ' · ' + E(price) : ''}</button>` : v.action === 'manage' ? '<button class="btn" type="button" data-portal>Manage subscription</button>' : '';
+  $('#prPlanBody').innerHTML = `<p><b>${E(v.title)}</b>${v.plus ? '<span class="pill hot">Plus</span>' : ''}</p><p class="meta" style="margin:6px 0 12px">${E(v.detail)}</p>${btn}`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-plus],[data-portal]'); if (!b || !window.DB) return;
+  const portal = b.hasAttribute('data-portal'), msg = b.closest('#prPlan') ? $('#planMsg') : $('#plusMsg');
+  const token = DB.token ? await DB.token() : null; if (!token) { location.hash = 'auth'; return; }
+  b.disabled = true; msg.textContent = portal ? 'Opening your subscription…' : 'Taking you to secure checkout…';
+  try {
+    const r = await fetch('/api/plus?do=' + (portal ? 'portal' : 'checkout'), {method:'POST', headers:{Authorization:'Bearer ' + token}});
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && /^https:\/\/(checkout|billing)\.stripe\.com\//.test(j.url || '')) { location.assign(j.url); return; }
+    msg.textContent = j.error || 'That didn’t work. Try again in a minute.'; if (r.status === 409) refreshPlus();
+  } catch (x) { msg.textContent = 'That didn’t work. Check your connection and try again.'; }
+  b.disabled = false;
+});
+// Back from Stripe: the webhook may take a few seconds, so check a few times.
+(function backFromStripe() {
+  const q = new URLSearchParams(location.search), how = q.get('plus'); if (!how) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (how !== 'done') { setTimeout(() => toast('Checkout cancelled. You haven’t been charged.'), 800); return; }
+  let n = 0; const tick = async () => { await refreshPlus(); if (PLAN && PLAN.paid) toast('Welcome to Traveller Plus! Your own lists are unlocked.'); else if (++n < 6) setTimeout(tick, 2500); else toast('Payment received. Your plan will show here in a minute.'); };
+  setTimeout(tick, 1500);
+})();
 ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); if (ev === 'drop') readFile(e.dataTransfer.files[0]); }));
 $('#backIt').onclick = async () => { await regenerate(trip); go('itinerary'); };
@@ -1312,6 +1351,7 @@ function renderProfile() {
   $('#prLocked').hidden = ok; $('#prBody').hidden = !ok;
   $('#prActs').innerHTML = mine ? '<button class="btn go" type="button" id="edOpen">Edit profile</button>' + (LIVE && !window.TRAVELLER_CONFIG.local ? '<a class="btn" href="admin.html" id="adminLink" hidden>Admin dashboard</a><button class="btn" type="button" id="signOut">Sign out</button>' : '') : `<a class="btn" href="#friends">Back to friends</a>${ok?`<button class="btn go" type="button" data-fr="plan" data-h="${E(h)}">Plan a trip together</button>`:''}`;
   if (mine && window.DB && DB.isAdmin && $('#adminLink')) DB.isAdmin().then(a => { const l = $('#adminLink'); if (l) l.hidden = !a; });
+  const plan = $('#prPlan'); if (plan) { if (mine) paintPlan(); else plan.hidden = true; }
   if (!ok) { $('#prSub').textContent = '@' + h; return; }
   const loc = mine ? ME.loc : LOCS[h] || '';
   $('#prSub').textContent = `@${mine ? ME.handle : h}${loc ? ' · Based in ' + loc : ''}`;
@@ -1580,6 +1620,7 @@ async function signAll() {
   Object.values(FRPH).flat().forEach(p => { if (!p.src && p.path) p.src = urls[p.path] || ''; });
 }
 async function loadAll() {
+  refreshPlus();
   const p = await DB.myProfile(), st = p.style || {};
   Object.assign(ME, {isNew:!Object.keys(st).length, id:p.id, handle:p.username, name:p.display_name, loc:p.location || '', avatarPath:p.avatar_path, photo:null,
     vibes:new Set(st.vibes || ['Foodie','Culture']), prefs:new Set(st.prefs || []), diet:new Set(st.diet || []), mode:st.mode || 'transit', maxKm:st.maxKm || 6});

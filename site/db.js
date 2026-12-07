@@ -22,6 +22,8 @@
     async resetPassword(email) { return ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin })); },
     async setPassword(password) { return ok(await sb.auth.updateUser({ password })); },
     // Only decides whether to show the Admin button; the admin page and database check again.
+    // Traveller Plus: this traveller's own plan (see my_plan). Payments themselves go through /api/checkout.
+    async myPlan() { return ok(await sb.rpc('my_plan')); },
     async isAdmin() { try { return !!ok(await sb.rpc('is_admin')); } catch (e) { return false; } },
 
     async myProfile() { return ok(await sb.from('profiles').select('*').eq('id', this.user.id).single()); },

@@ -30,6 +30,7 @@
 
     statTiles: o => [
       { label: 'Members', value: n(o.members), note: `${n(o.new_7d)} new this week · ${n(o.new_30d)} this month` },
+      { label: 'Traveller Plus', value: n(o.plus_members), note: `${o.members ? Math.round((Number(o.plus_members) || 0) / o.members * 100) : 0}% of members pay` },
       { label: 'Active this week', value: n(o.active_7d), note: 'Signed in in the last 7 days' },
       { label: 'Trips planned', value: n(o.trips), note: `${n(o.upcoming_trips)} upcoming · ${n(o.saved_trips)} saved` },
       { label: 'Group trips', value: n(o.group_trips), note: `${n(o.friendships)} friendships` },
@@ -136,7 +137,7 @@ function start(K) {
     try {
       const list = await rpc('admin_members', { q });
       $('#memCount').textContent = `${list.length}${list.length >= 500 ? '+' : ''} member${list.length === 1 ? '' : 's'}${q ? ` matching “${q}”` : ''}.`;
-      rows.innerHTML = list.map(m => `<tr><td><b>${E(m.display_name)}</b> ${m.admin ? '<span class="pill">Admin</span>' : ''}<br><span class="meta">@${E(m.username)}</span></td>
+      rows.innerHTML = list.map(m => `<tr><td><b>${E(m.display_name)}</b> ${m.admin ? '<span class="pill">Admin</span>' : ''}${m.plus ? ' <span class="pill warn">Plus</span>' : ''}<br><span class="meta">@${E(m.username)}</span></td>
         <td>${E(m.email)}</td><td>${E(new Date(m.joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td>${E(K.ago(m.last_seen))}</td><td>${E(m.trips)}</td></tr>`).join('');
     } catch (e) { rows.innerHTML = ''; $('#memCount').textContent = K.friendly(e); }
   }
