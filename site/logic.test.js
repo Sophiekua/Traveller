@@ -1115,3 +1115,20 @@ test('suggestCompanions: leaves out people already on the trip and non-friends, 
 test('suggestCompanions: a person counted once per trip', () => {
   assert.equal(L.suggestCompanions(['a'], [['a', 'a', 'a']], [])[0].n, 1);
 });
+
+test('nightsBetween: nights from a start and end date, null when the end is before the start or invalid', () => {
+  assert.equal(L.nightsBetween('2026-12-10', '2026-12-14'), 4);
+  assert.equal(L.nightsBetween('2026-12-10', '2026-12-10'), 0);
+  assert.equal(L.nightsBetween('2027-03-27', '2027-03-29'), 2); // across a clock change
+  assert.equal(L.nightsBetween('2026-12-30', '2027-01-02'), 3);
+  assert.equal(L.nightsBetween('2026-12-14', '2026-12-10'), null);
+  assert.equal(L.nightsBetween('', '2026-12-10'), null);
+  assert.equal(L.nightsBetween('2026-12-10', 'soon'), null);
+  assert.equal(L.nightsBetween('2026-02-30', '2026-03-02'), null);
+});
+
+test('endDate: the day you leave after so many nights', () => {
+  assert.equal(L.endDate('2026-12-30', 3), '2027-01-02');
+  assert.equal(L.endDate('2026-12-10', 0), '2026-12-10');
+  assert.equal(L.endDate('nope', 2), '');
+});
