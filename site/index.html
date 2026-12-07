@@ -621,9 +621,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div class="tsrow" id="tmItem"><div><label for="tmAt">Start at</label><input id="tmAt" type="time" step="900" aria-describedby="tmAtHint"><p class="hint" id="tmAtHint">Leave empty to fit it around travel.</p></div><div><label for="tmDur">Stay for</label><select id="tmDur"></select></div></div>
   <p class="err" id="tmMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit">Save</button><button class="btn" type="button" id="tmAuto">Reset</button><button class="btn" type="button" id="tmClose">Cancel</button></div></form></dialog>
-<dialog id="lvDlg" aria-labelledby="lvTitle" aria-describedby="lvText"><div id="lvFx" aria-hidden="true"></div>
+<dialog id="lvDlg" aria-labelledby="luTitle" aria-describedby="luText"><div id="lvFx" aria-hidden="true"></div>
   <div class="lvbadge" aria-hidden="true"><span class="lvstar">★</span><b id="lvBadge">1</b></div>
-  <h2 id="lvTitle">Level up!</h2><p class="pill hot" id="lvTier"></p><p id="lvText"></p>
+  <h2 id="luTitle">Level up!</h2><p class="pill hot" id="lvTier"></p><p id="luText"></p>
   <div class="lbar" id="lvBar" role="progressbar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="100"><i></i></div>
   <button class="btn go" type="button" id="lvOk" onclick="this.closest('dialog').close()">Yay!</button></dialog>
 <dialog id="spDlg" aria-labelledby="spTitle"><form id="spForm" novalidate><h2 id="spTitle">Spend</h2>
@@ -1850,8 +1850,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-cit]
 const myPts = () => TL.points(TL.travelStats((HIST[SELF] || []).map(t => ({...t, city:t.c, country:C(t.c).country}))));
 // After a check-in: a pop-up with your points, a bar that fills up, and confetti (none if you prefer less motion).
 function celebrate(g) { if (!g.gained) return; const d = $('#lvDlg'), lv = g.after, tier = TL.tierFor(lv.level).name, back = document.activeElement;
-  $('#lvTitle').textContent = g.up ? `Level ${lv.level}!` : `+${g.gained} points`;
-  $('#lvText').textContent = g.up ? (g.newTier ? `You levelled up and you’re now an ${tier}. ${g.gained} points from this check-in.` : `You levelled up. ${g.gained} points from this check-in.`)
+  $('#luTitle').textContent = g.up ? `Level ${lv.level}!` : `+${g.gained} points`;
+  $('#luText').textContent = g.up ? (g.newTier ? `You levelled up and you’re now an ${tier}. ${g.gained} points from this check-in.` : `You levelled up. ${g.gained} points from this check-in.`)
     : `Nice one! ${lv.to - g.points} more points to reach level ${lv.level + 1}.`;
   $('#lvBadge').textContent = lv.level; $('#lvTier').textContent = tier; d.classList.toggle('up', g.up);
   const bar = $('#lvBar i'), startPct = g.up ? 0 : Math.round(g.before.progress * 100), endPct = Math.round(lv.progress * 100);
