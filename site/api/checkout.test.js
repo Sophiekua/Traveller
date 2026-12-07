@@ -66,3 +66,20 @@ test('a Stripe failure is a 502 without Stripe’s details', async () => {
   const { r } = await call({ stripe: null });
   assert.equal(r.code, 502); assert.doesNotMatch(JSON.stringify(r.body), /sk_test/);
 });
+
+test('a customer from Stripe test mode (unknown to the live account) gets a fresh checkout by email', async () => {
+  const saved = global.fetch, bodies = [];
+  global.fetch = async (u, o = {}) => {
+    if (u.endsWith('/auth/v1/user')) return { ok: true, status: 200, json: async () => ({ id: U, email: 'a@b.com' }) };
+    if (u.endsWith('/rpc/my_plan')) return { ok: true, status: 200, json: async () => ({ paid: false }) };
+    if (u.endsWith('/rpc/my_stripe_customer')) return { ok: true, status: 200, json: async () => 'cus_test1' };
+    if (u === 'https://api.stripe.com/v1/checkout/sessions') { const p = new URLSearchParams(o.body); bodies.push(p);
+      return p.get('customer') ? { ok: false, status: 400, json: async () => ({ error: { type: 'invalid_request_error', code: 'resource_missing', param: 'customer', message: 'No such customer' } }) }
+        : { ok: true, status: 200, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/cs_2' }) }; }
+    throw new Error('unexpected ' + u);
+  };
+  const r = res(); C._reset();
+  try { await C.handler({ method: 'POST', headers: { authorization: TOKEN }, body: {} }, r, ENV); } finally { global.fetch = saved; }
+  assert.equal(r.code, 200); assert.equal(bodies.length, 2);
+  assert.equal(bodies[1].get('customer'), null); assert.equal(bodies[1].get('customer_email'), 'a@b.com');
+});

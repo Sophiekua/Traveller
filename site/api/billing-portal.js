@@ -14,6 +14,7 @@ async function handler(req, res, env = process.env) {
     const s = await S.stripe('billing_portal/sessions', env, { customer, return_url: S.SITE + '/#profile' });
     return res.status(200).json({ url: s.url });
   } catch (e) {
+    if (S.missingCustomer(e)) return res.status(404).json({ error: 'That plan was made in Stripe test mode, so there’s nothing to manage. Get Traveller Plus again to start a real one.' });
     if (e.status === 401) return res.status(401).json({ error: 'Sign in to manage your plan' });
     return res.status(502).json({ error: 'Couldn’t open your plan. Try again in a minute.' });
   }
