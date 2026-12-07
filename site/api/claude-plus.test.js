@@ -14,7 +14,7 @@ const PICKS = [
 async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH, google, calls = [], granted = 6, asked = [] } = {}) {
   const saved = global.fetch, sent = [];
   global.fetch = async (u, init) => String(u).startsWith('https://places.googleapis.com/') ? (calls.push({ u, init }), { ok: true, status: 200, json: async () => google(JSON.parse(init.body)) }) : ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : u.endsWith('/rpc/use_google') ? (asked.push(JSON.parse(init.body)), granted) : user) });
-  P.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); return reply(answer); } } } });
+  P.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); return answer && typeof answer === 'object' ? answer : reply(answer); } } } });
   P._reset();
   const r = res();
   try { await P[fn]({ method: 'POST', headers: auth ? { authorization: auth } : {}, body }, r, env); } finally { global.fetch = saved; P.makeClient = P.realClient; }
@@ -178,4 +178,18 @@ test('Google look-ups stop at the app’s own monthly cap, kept in the database'
   assert.deepEqual(asked, [{ sku: 'places', want: 2 }]); assert.equal(calls.length, 1, 'only as many as the database allows');
   const none = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env, google, calls: none, granted: 0 }); assert.equal(none.length, 0, 'none once the month’s cap is used');
   const broken = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env, google, calls: broken, granted: 'oops' }); assert.equal(broken.length, 0, 'no answer from the database means no Google calls');
+});
+
+test('answers split into several text blocks by web search citations are read as one', async () => {
+  const split = { stop_reason: 'end_turn', content: [
+    { type: 'text', text: 'I’ll check a few places nearby.' },
+    { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'Paris sculpture museum' } },
+    { type: 'web_search_tool_result', tool_use_id: 's1', content: [] },
+    { type: 'text', text: '{"ideas":[{"name":"Musée Rodin","kind":"sight","lat":48.855,"lon":2.316,"city":"paris","note":"Sculpture garden, ' },
+    { type: 'text', text: 'pairs with the Louvre day', citations: [{ type: 'web_search_result_location', url: 'https://www.musee-rodin.fr' }] },
+    { type: 'text', text: '"}]}' },
+  ] };
+  const { r } = await run('suggest', PLAN, { answer: split });
+  assert.equal(r.code, 200);
+  assert.equal(r.body.ideas[0].note, 'Sculpture garden, pairs with the Louvre day');
 });

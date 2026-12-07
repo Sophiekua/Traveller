@@ -46,7 +46,10 @@ async function ask(content, tools) {
     messages.push({ role: 'assistant', content: msg.content });
   }
   if (!msg || msg.stop_reason === 'refusal') return null;
-  return jsonIn((msg.content || []).filter(x => x.type === 'text').map(x => x.text).join('\n'));
+  // Web search citations split one answer into several text blocks, sometimes mid-string: join them back with nothing between.
+  const j = jsonIn((msg.content || []).filter(x => x.type === 'text').map(x => x.text).join(''));
+  if (!j) console.error('Claude answer had no readable JSON:', msg.stop_reason, (msg.content || []).length, 'blocks');
+  return j;
 }
 
 async function curate(req, res, env = process.env) {
