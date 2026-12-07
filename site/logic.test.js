@@ -1165,3 +1165,52 @@ test('placeFacts gives pricing, distance and vibe for a review card', () => {
   assert.deepEqual(L.placeFacts({ lat: 48.858, lon: 2.353 }, { ...centre, label: 'your stay' }), ['Under 200 m from your stay']);
   assert.deepEqual(L.placeFacts({ name: 'x' }, centre), []);
 });
+
+test('carousel shows up to 5 days a screen and keeps the page in range', () => {
+  assert.deepEqual(L.carousel(12, 0), { page: 0, pages: 3, from: 0, to: 5 });
+  assert.deepEqual(L.carousel(12, 2), { page: 2, pages: 3, from: 10, to: 12 });
+  assert.deepEqual(L.carousel(12, 9), { page: 2, pages: 3, from: 10, to: 12 }, 'past the end goes to the last page');
+  assert.deepEqual(L.carousel(12, -1), { page: 0, pages: 3, from: 0, to: 5 });
+  assert.deepEqual(L.carousel(4, 0), { page: 0, pages: 1, from: 0, to: 4 });
+  assert.deepEqual(L.carousel(0, 0), { page: 0, pages: 1, from: 0, to: 0 });
+  assert.equal(L.carousel(12, 0, 3).pages, 4, 'page size can change');
+  assert.equal(L.carouselPageOf(7), 1); assert.equal(L.carouselPageOf(4), 0);
+});
+
+test('Claude ideas leave out places already in the plan or options, and repeats', () => {
+  const ideas = [
+    { name: 'Louvre', kind: 'sight', lat: 48.86, lon: 2.33, city: 'paris', note: 'x' },
+    { name: 'Musée Rodin', kind: 'sight', lat: 48.855, lon: 2.315, city: 'paris', note: 'Sculpture garden near day 2' },
+    { name: 'musee rodin', kind: 'sight', lat: 48.855, lon: 2.315, city: 'paris' },
+    { name: 'Bad', kind: 'sight', lat: 'x', lon: 2, city: 'paris' },
+    { name: 'Elsewhere', kind: 'food', lat: 1, lon: 2, city: 'rome' },
+  ];
+  const out = L.cleanIdeas(ideas, ['Louvre'], ['paris']);
+  assert.deepEqual(out.map(x => x.name), ['Musée Rodin']);
+  assert.equal(L.cleanIdeas(Array(20).fill(0).map((_, i) => ({ name: 'P' + i, kind: 'food', lat: 1, lon: 1, city: 'paris' })), [], ['paris']).length, 6, 'at most 6');
+  assert.deepEqual(L.cleanIdeas(null, [], ['paris']), []);
+  const links = L.cleanIdeas([{ name: 'A', kind: 'food', lat: 1, lon: 1, city: 'paris', url: 'javascript:alert(1)' }, { name: 'B', kind: 'food', lat: 1, lon: 1, city: 'paris', url: 'https://b.fr' }], [], ['paris']);
+  assert.equal(links[0].url, undefined, 'only https links are kept'); assert.equal(links[1].url, 'https://b.fr');
+});
+
+test('pickPrice prefers the most trustworthy price and says where it came from', () => {
+  const all = { list: '12 EUR', paid: { gbp: 15, n: 3 }, official: '14 EUR', google: '10–20 EUR', web: '13 EUR', saved: '11 EUR', estimate: '9 EUR' };
+  assert.deepEqual(L.pickPrice(all), { cost: '12 EUR', from: 'your list' });
+  assert.deepEqual(L.pickPrice({ ...all, list: '' }), { cost: '£15', from: 'paid by 3 travellers' });
+  assert.deepEqual(L.pickPrice({ ...all, list: '', paid: { gbp: 15, n: 1 } }), { cost: '14 EUR', from: 'official site' }, 'one traveller is not enough');
+  assert.deepEqual(L.pickPrice({ google: '10–20 EUR', web: '13 EUR', estimate: '9 EUR' }), { cost: '10–20 EUR', from: 'Google Maps' });
+  assert.deepEqual(L.pickPrice({ web: '13 EUR', saved: '11 EUR' }), { cost: '13 EUR', from: 'web' });
+  assert.deepEqual(L.pickPrice({ saved: 'Free', estimate: '9 EUR' }), { cost: 'Free', from: 'saved by travellers' });
+  assert.deepEqual(L.pickPrice({ estimate: '9 EUR' }), { cost: '9 EUR', from: 'estimate' });
+  assert.equal(L.pickPrice({ official: '<b>', web: 'call them' }), null, 'only real prices count');
+  assert.equal(L.pickPrice(null), null);
+});
+
+test('googlePrice turns a Google Maps price range or level into a short price', () => {
+  assert.equal(L.googlePrice({ priceRange: { startPrice: { currencyCode: 'EUR', units: '10' }, endPrice: { currencyCode: 'EUR', units: '20' } } }), '10–20 EUR');
+  assert.equal(L.googlePrice({ priceRange: { startPrice: { currencyCode: 'GBP', units: '30' } } }), '30+ GBP');
+  assert.equal(L.googlePrice({ priceLevel: 'PRICE_LEVEL_FREE' }), 'Free');
+  assert.equal(L.googlePrice({ priceLevel: 'PRICE_LEVEL_MODERATE' }), 'Mid-range');
+  assert.equal(L.googlePrice({ priceRange: { startPrice: { currencyCode: 'e<b>', units: '10' } } }), '');
+  assert.equal(L.googlePrice({}), ''); assert.equal(L.googlePrice(null), '');
+});

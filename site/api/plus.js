@@ -4,6 +4,7 @@
 //   POST ?do=portal              open Stripe's customer portal (billing-portal.js)
 //   POST ?do=curate              Claude ranks map picks and adds extras (claude-plus.js, Plus members)
 //   POST ?do=refine              Claude rearranges an itinerary (claude-plus.js, Plus members)
+//   POST ?do=suggest             Claude suggests extra places beside a finished itinerary (claude-plus.js, Plus members)
 //   POST ?do=analyse             Claude turns an uploaded list into place cards (claude-plus.js, Plus members)
 //   POST with Stripe-Signature   Stripe's webhook (stripe-webhook.js), which needs the raw body
 const C = require('./checkout.js'), B = require('./billing-portal.js'), W = require('./stripe-webhook.js'), AI = require('./claude-plus.js');
@@ -26,6 +27,7 @@ async function plus(request, env = process.env) {
   if (request.method === 'POST' && what === 'portal') return run(B.handler, request, env);
   if (request.method === 'POST' && what === 'curate') return run(AI.curate, request, env);
   if (request.method === 'POST' && what === 'refine') return run(AI.refine, request, env);
+  if (request.method === 'POST' && what === 'suggest') return run(AI.suggest, request, env);
   if (request.method === 'POST' && what === 'analyse') return run(AI.analyse, request, env);
   return new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
