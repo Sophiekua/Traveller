@@ -600,6 +600,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div><label for="grWhere">Location <span class="meta">(address, area or Google Maps link)</span></label><input id="grWhere" type="text" maxlength="200" autocomplete="off"></div>
   <div><label for="grCost">Price <span class="meta">(optional)</span></label><input id="grCost" type="text" maxlength="30" placeholder="e.g. 22 EUR, £8, Free" autocomplete="off" aria-describedby="grCostHint"><p class="hint" id="grCostHint">Entry or a typical meal, in local money.</p></div>
   <fieldset style="margin:0"><legend>Vibes <span class="meta">(pick any)</span></legend><div class="chips" id="grVibes"></div></fieldset>
+  <p class="hint" id="grAi"></p>
   <p class="err" id="grMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit" id="grSave">Add place</button><button class="btn" type="button" id="grClose">Close</button></div></form></dialog>
 <dialog id="tmDlg" aria-labelledby="tmTitle"><form id="tmForm" novalidate><h2 id="tmTitle">Change timing</h2><p class="meta" id="tmText" style="margin-top:0"></p>
@@ -1681,13 +1682,16 @@ document.addEventListener('click', e => { if (!e.target.closest('[data-grow]')) 
   $('#grCity').innerHTML = [...CITIES].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}" ${c.id === def ? 'selected' : ''}>${E(c.name)}, ${E(c.country)}</option>`).join('');
   $('#grKind').innerHTML = '<option value="">Not sure</option>' + Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
   grVibes = new Set(); chipSet($('#grVibes'), [...VIBES, ...PREFS], grVibes); ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grMsg').textContent = '';
+  $('#grAi').textContent = aiOpen ? 'Claude will look this place up and fill in anything you leave out.' : 'Adding places by hand is free. Unlock with your access key in Add your own list to have Claude fill in the details for you.';
   $('#growDlg').showModal(); $('#grName').focus(); });
 $('#grVibes').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; grVibes.has(v) ? grVibes.delete(v) : grVibes.add(v); b.setAttribute('aria-pressed', grVibes.has(v)); });
 $('#grClose').onclick = () => $('#growDlg').close();
 $('#growForm').addEventListener('input', () => { $('#grMsg').textContent = ''; });
 async function lookUp(c, name, url) {
-  if (apiSite()) { const token = DB.token ? await DB.token() : null;
-    const r = await fetch('/api/enrich', {method:'POST', headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer ' + token} : {})}, body:JSON.stringify({c:c.id, name, url})});
+  if (!aiOpen) return null; // Claude look-ups sit behind the same access key as "Add your own list"; manual adds are free
+  if (apiSite()) { const token = DB.token ? await DB.token() : null; let unlock = ''; try { unlock = localStorage.getItem(UNLOCK_STORE) || ''; } catch (x) {}
+    const r = await fetch('/api/enrich', {method:'POST', headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer ' + token} : {})}, body:JSON.stringify({c:c.id, name, url, unlock})});
+    if (r.status === 402) { aiOpen = false; paintLock(); return null; }
     if (r.status === 429) throw new Error((await r.json()).error); return r.ok ? (await r.json()).place : null; }
   if (SAMPLE) { const j = await SAMPLE.json(`Find "${name}" in ${c.name}, ${c.country}${url ? ` (link: ${url})` : ''}. Reply with JSON only: {"found":true,"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"area":"","cost":"adult entry or meal price like 22 EUR, Free, or empty","note":"under 100 characters","vibes":["up to 4 of: ${[...VIBES, ...PREFS].join(', ')}"]}. If you are not sure it exists there, reply {"found":false}.`);
     if (!j || !j.found) return null; try { return TL.cleanPlace({...j, url}, c); } catch (x) { return null; } }
@@ -1700,7 +1704,7 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
   try {
     const have = await DB.findPlace(c.id, key.slice(0, 80));
     if (have && have.listed) { msg.textContent = `${have.name} is already in our database. Thanks!`; return; }
-    msg.textContent = 'Looking it up…';
+    msg.textContent = aiOpen ? 'Looking it up…' : 'Saving…';
     let found = null; try { found = await lookUp(c, name, link); } catch (x) { msg.className = 'err'; msg.textContent = x.message; return; }
     const mine = {kind:$('#grKind').value || undefined, cost:$('#grCost').value.trim() || undefined, vibes:grVibes.size ? [...grVibes] : undefined, url:link || undefined, area:!TL.coordsFromUrl(where) ? where.slice(0, 60) || undefined : undefined};
     let point = found ? {lat:found.lat, lon:found.lon} : null;

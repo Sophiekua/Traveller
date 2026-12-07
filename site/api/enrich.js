@@ -17,6 +17,7 @@ async function userOf(req) {
 }
 const overLimit = id => { const now = Date.now(), list = (used.get(id) || []).filter(t => now - t < WINDOW); if (list.length >= LIMIT) { used.set(id, list); return true; } list.push(now); used.set(id, list); return false; };
 
+const { tokenOk } = require('./unlock.js');
 const prompt = (name, where, url) => `Find this place in ${where}: "${name}"${url ? ` (the traveller gave this link: ${url})` : ''}.
 Use web search to check it is a real place that is open, and where it is. Reply with JSON only, no other text:
 {"found":true,"name":"its proper name","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"area":"neighbourhood","cost":"typical adult entry or meal price in local currency like 22 EUR, or Free, or empty if unsure","note":"under 100 characters, what it is","vibes":["up to 4 of: ${VIBES.join(', ')}"],"url":"its official https website, or empty"}
@@ -33,6 +34,7 @@ async function handler(req, res) {
   const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), url = /^https:\/\/[^\s<>"']{1,290}$/i.test(String(b.url || '')) ? String(b.url) : '';
   const user = await userOf(req);
   if (!user) return res.status(401).json({ error: 'Sign in to add places' });
+  if (!tokenOk(b.unlock)) return res.status(402).json({ error: 'locked' });
   if (!city || name.length < 2) return res.status(400).json({ error: 'Choose a city and type the place’s name' });
   if (overLimit(user)) return res.status(429).json({ error: 'That’s a lot of places! Try again in an hour.' });
   const where = `${id.charAt(0).toUpperCase() + id.slice(1)} (near ${city[0]}, ${city[1]})`, client = module.exports.makeClient();
