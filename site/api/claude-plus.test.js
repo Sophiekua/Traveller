@@ -154,7 +154,8 @@ const GPLACES = '{"places":[{"name":"Le Comptoir","kind":"food","lat":48.852,"lo
 test('analyse says where each price came from', async () => {
   const { r } = await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES });
   assert.deepEqual(r.body.places.map(p => p.costFrom), ['estimate', 'list', 'web', 'web'], 'Claude can’t vouch for an official price; only our link check can');
-  assert.match((await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES })).sent[0].messages[0].content, /cost_from/);
+  const prompt = (await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES })).sent[0].messages[0].content;
+  assert.match(prompt, /cost_from/); assert.match(prompt, /188 MYR/); assert.match(prompt, /keep its amount and currency exactly/);
 });
 
 test('with a Google Places key, food prices that are only guesses are checked on Google Maps, a few per upload', async () => {

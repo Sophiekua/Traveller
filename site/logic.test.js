@@ -1332,3 +1332,50 @@ test('rankPlaces still puts places nobody would like last', () => {
   assert.deepEqual(r.map(x => x.o.id), ['y', 'x']);
   assert.equal(r[1].top, false);
 });
+
+test('listPrice reads local currencies the way travellers write them', () => {
+  assert.equal(L.listPrice('188 RM', 'Malaysia'), '188 MYR');
+  assert.equal(L.listPrice('RM188', 'Malaysia'), '188 MYR');
+  assert.equal(L.listPrice('RM 1,250.50 per person', 'Malaysia'), '1250.50 MYR');
+  assert.equal(L.listPrice('188', 'Malaysia'), '188 MYR', 'a bare number is in the local currency');
+  assert.equal(L.listPrice('Rp 150.000', 'Indonesia'), '150000 IDR');
+  assert.equal(L.listPrice('150k IDR', 'Indonesia'), '150000 IDR');
+  assert.equal(L.listPrice('₱500', 'Philippines'), '500 PHP');
+  assert.equal(L.listPrice('$20', 'Singapore'), '20 SGD', 'a $ in a dollar country is that country’s dollar');
+  assert.equal(L.listPrice('US$20', 'Singapore'), '20 USD');
+  assert.equal(L.listPrice('120 kr', 'Sweden'), '120 SEK');
+  assert.equal(L.listPrice('¥80', 'China'), '80 CNY'); assert.equal(L.listPrice('¥800', 'Japan'), '800 JPY');
+  assert.equal(L.listPrice('€12', 'Malaysia'), '12 EUR', 'an explicit currency wins over the country');
+  assert.equal(L.listPrice('25 baht', 'Thailand'), '25 THB');
+  assert.equal(L.listPrice('Free entry', 'Malaysia'), 'Free');
+  assert.equal(L.listPrice('ask at desk', 'Malaysia'), ''); assert.equal(L.listPrice('', 'Malaysia'), '');
+  assert.equal(L.listPrice('188', 'Atlantis'), '', 'unknown country and no currency: no guess');
+  assert.equal(L.listPrice('188 RM', 'Atlantis'), '188 MYR', 'RM always means ringgit');
+});
+
+test('local prices convert to pounds, so 188 ringgit is about £35, not a guess', () => {
+  assert.equal(L.priceGBP('188 MYR'), Math.round(188 / L.CURRENCIES.MYR.r));
+  assert.ok(L.priceGBP('188 MYR') >= 30 && L.priceGBP('188 MYR') <= 40);
+  assert.equal(L.itemCost({ kind: 'activity', cost: '188 MYR' }, 1), L.priceGBP('188 MYR'));
+  for (const c of ['IDR', 'PHP', 'CZK', 'HUF', 'PLN', 'TRY', 'ISK', 'BRL', 'ILS', 'QAR', 'JOD']) assert.ok(L.CURRENCIES[c] && L.CURRENCIES[c].r > 0, c);
+  assert.deepEqual(L.pickPrice({ list: '188 MYR', estimate: '15 GBP' }), { cost: '188 MYR', from: 'your list' });
+});
+
+test('setRates also moves currencies pegged to the dollar', () => {
+  const usd = L.CURRENCIES.USD.r;
+  L.setRates({ USD: 1.3 }); assert.equal(Math.round(L.CURRENCIES.AED.r * 1000) / 1000, Math.round(1.3 * 3.6725 * 1000) / 1000);
+  L.setRates({ USD: usd });
+});
+
+test('lists written with local signs keep their prices', () => {
+  assert.equal(L.costOf('RM 188'), 'RM 188'); assert.equal(L.costOf('188 ringgit'), '188 ringgit'); assert.equal(L.costOf('Rp 150.000'), 'Rp 150.000');
+  const notes = L.parseFile('list.txt', 'Batu Caves\nRM 188\nThean Hou Temple\nEntry: 25 RM');
+  assert.deepEqual(notes.map(e => [e.name, e.cost]), [['Batu Caves', 'RM 188'], ['Thean Hou Temple', '25 RM']]);
+  const csv = L.parseFile('list.csv', 'Name,Price\nKL Tower,188 RM\n');
+  assert.equal(csv[0].cost, '188 RM');
+});
+
+test('places saved with local signs before this fix also convert', () => {
+  assert.equal(L.priceGBP('RM 188'), L.priceGBP('188 MYR')); assert.equal(L.priceGBP('Rp 150.000'), L.priceGBP('150000 IDR'));
+  assert.equal(L.priceGBP('ask at desk'), null);
+});

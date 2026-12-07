@@ -465,10 +465,12 @@
   const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 
   // A price in a line of text: "£25 per person", "15 EUR", "$10-20", "££" or "Free". Empty when there is none.
-  const CUR = '(?:GBP|USD|EUR|JPY|AUD|CAD|CHF|THB|IDR|INR|MYR|SGD|HKD|NZD|KRW|CNY|VND|MXN|ZAR|AED|DKK|SEK|NOK|CZK|HUF|PLN|TRY)';
+  const CUR = '(?:GBP|USD|EUR|JPY|AUD|CAD|CHF|THB|IDR|INR|MYR|SGD|HKD|NZD|KRW|CNY|VND|MXN|ZAR|AED|DKK|SEK|NOK|CZK|HUF|PLN|TRY|PHP|ISK|BRL|ILS|QAR|JOD)';
   const MONEY = new RegExp(`(?:[£$€¥₹₩฿]\\s?\\d[\\d.,]*(?:\\s?[-–]\\s?[£$€¥₹₩฿]?\\d[\\d.,]*)?|\\d[\\d.,]*(?:\\s?[-–]\\s?\\d[\\d.,]*)?\\s?${CUR}\\b|${CUR}\\s?\\d[\\d.,]*)(?:\\s(?:per|a|each)\\s(?:person|head|adult|night|ticket|hour|day|class)|\\s?pp\\b)?`, 'i');
+  // Local signs and words travellers use (see listPrice, which turns these into "188 MYR").
+  const LOCAL_MONEY = /(?:\bRM|\bRp\.?|₱|₺|₪|R\$|S\$|HK\$|NZ\$|A\$|US\$|Kč)\s?\d[\d.,]*|\d[\d.,]*\s?(?:RM|ringgit|rupiah|baht|yen|yuan|pesos?|rupees?|kr|kronor|kroner|zł|Kč|Ft|lira|dirhams?|euros?)\b/i;
   function costOf(text) {
-    const t = String(text || ''), m = MONEY.exec(t); if (m) return clip(m[0], 30);
+    const t = String(text || ''), m = MONEY.exec(t) || LOCAL_MONEY.exec(t); if (m) return clip(m[0].trim(), 30);
     if (/\bfree\b/i.test(t)) return 'Free';
     const sym = /(?:^|[\s:])([£$€]{1,4})(?=\s|$)/.exec(t); return sym ? sym[1] : '';
   }
@@ -574,7 +576,7 @@
     // A bare link straight under a place is that place's link.
     if (/^https:\/\/\S+$/i.test(s) && !prev.url) { prev.url = clip(s, 500).replace(/[.,;]+$/, ''); const at = coordsFromUrl(prev.url); if (at && prev.lat === undefined) { prev.lat = at.lat; prev.lon = at.lon; } return true; }
     const c = costOf(s);
-    if (c && /^([£$€¥₹₩฿]|\d|free\b)/i.test(s) && s.split(/\s+/).length <= 5) { prev.cost = c; return true; }
+    if (c && /^([£$€¥₹₩฿₱₺₪]|\d|free\b|RM\s?\d|Rp\.?\s?\d|[A-Z]{1,2}\$)/i.test(s) && s.split(/\s+/).length <= 5) { prev.cost = c; return true; }
     return false;
   }
   function fromText(text) {
@@ -673,7 +675,12 @@
   const CURRENCIES = { GBP: { s: '£', r: 1 }, EUR: { s: '€', r: 1.15 }, USD: { s: '$', r: 1.33 }, CAD: { s: 'C$', r: 1.85 }, AUD: { s: 'A$', r: 2.02 },
     NZD: { s: 'NZ$', r: 2.3 }, JPY: { s: '¥', r: 200 }, CNY: { s: 'CN¥', r: 9.6 }, HKD: { s: 'HK$', r: 10.4 }, SGD: { s: 'S$', r: 1.72 }, INR: { s: '₹', r: 115 },
     KRW: { s: '₩', r: 1850 }, THB: { s: '฿', r: 43 }, AED: { s: 'AED ', r: 4.9 }, CHF: { s: 'CHF ', r: 1.07 }, SEK: { s: 'SEK ', r: 12.7 }, NOK: { s: 'NOK ', r: 13.5 },
-    DKK: { s: 'DKK ', r: 8.6 }, MXN: { s: 'MX$', r: 24.5 }, ZAR: { s: 'R', r: 24 } };
+    DKK: { s: 'DKK ', r: 8.6 }, MXN: { s: 'MX$', r: 24.5 }, ZAR: { s: 'R', r: 24 },
+    // ECB rates for £1 on 7 Dec 2026 (refreshed daily from /api/rates); QAR and JOD follow the US dollar (see PEGS).
+    MYR: { s: 'RM', r: 5.41 }, IDR: { s: 'Rp', r: 23860 }, PHP: { s: '₱', r: 83.3 }, CZK: { s: 'CZK ', r: 29.1 }, HUF: { s: 'HUF ', r: 441 },
+    PLN: { s: 'PLN ', r: 5.29 }, TRY: { s: '₺', r: 66.3 }, ISK: { s: 'ISK ', r: 164 }, BRL: { s: 'R$', r: 7.39 }, ILS: { s: '₪', r: 4.28 },
+    QAR: { s: 'QAR ', r: 4.73 }, JOD: { s: 'JOD ', r: 0.921 } };
+  const PEGS = { AED: 3.6725, QAR: 3.64, JOD: 0.709 };
   const SYMBOL_CUR = { '£': 'GBP', '€': 'EUR', '$': 'USD', '¥': 'JPY', '₹': 'INR', '₩': 'KRW', '฿': 'THB' };
   const cleanCur = c => Object.prototype.hasOwnProperty.call(CURRENCIES, c) ? c : 'GBP';
   const money = (gbp, cur) => { const c = CURRENCIES[cleanCur(cur)]; return c.s + Math.round((Number(gbp) || 0) * c.r).toLocaleString('en-GB'); };
@@ -686,6 +693,8 @@
     if (m) return Math.round(num(m[2]) / CURRENCIES[SYMBOL_CUR[m[1]]].r);
     m = /(\d[\d,]*(?:\.\d+)?)\s?([A-Z]{3})\b|\b([A-Z]{3})\s?(\d[\d,]*(?:\.\d+)?)/.exec(t);
     if (m) { const code = m[2] || m[3]; if (CURRENCIES[code]) return Math.round(num(m[1] || m[4]) / CURRENCIES[code].r); }
+    // Local signs saved before they were tidied, like "RM 188" or "Rp 150.000".
+    const l = listPrice(t); if (l && /^[\d.]+(–[\d.]+)? [A-Z]{3}$/.test(l)) return priceGBP(l);
     return null;
   }
   const MEALS = [6, 15, 30, 45];
@@ -963,7 +972,8 @@
 
   // Live rates for £1 (from /api/rates). Only known currencies, and only within 3x of the built-in rate, so a bad answer can't wreck prices.
   function setRates(rates) { let n = 0;
-    Object.entries(rates || {}).forEach(([k, v]) => { const c = CURRENCIES[k]; if (c && typeof v === 'number' && v > 0 && v / c.r < 3 && c.r / v < 3) { c.r = v; n++; } });
+    Object.entries(rates || {}).forEach(([k, v]) => { const c = CURRENCIES[k]; if (c && !PEGS[k] && typeof v === 'number' && v > 0 && v / c.r < 3 && c.r / v < 3) { c.r = v; n++; } });
+    Object.entries(PEGS).forEach(([k, per]) => { CURRENCIES[k].r = CURRENCIES.USD.r * per; });
     return n; }
   // End-of-day check-ins. A day can be checked in from 6pm, until 14 days after the trip ends. Returns the day index, or -1.
   // A trip is "on" from its first day until the end of the day after its last day (for the last check-in).
@@ -1110,6 +1120,41 @@
     return LEVELS[g.priceLevel] || '';
   }
 
-  const api = { carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  // The currency each country's prices are in, for prices written without one ("188") or with a shared sign ($, kr, ¥).
+  const EURO = 'Austria|Belgium|Croatia|Estonia|Finland|France|Germany|Greece|Ireland|Italy|Netherlands|Portugal|Spain|Montenegro';
+  const COUNTRY_CUR = { Malaysia: 'MYR', Indonesia: 'IDR', Thailand: 'THB', India: 'INR', Mexico: 'MXN', Philippines: 'PHP', 'South Africa': 'ZAR', Turkey: 'TRY',
+    China: 'CNY', 'South Korea': 'KRW', Poland: 'PLN', Czechia: 'CZK', Hungary: 'HUF', Singapore: 'SGD', 'United Arab Emirates': 'AED', Qatar: 'QAR', Brazil: 'BRL',
+    Jordan: 'JOD', Canada: 'CAD', Australia: 'AUD', 'New Zealand': 'NZD', USA: 'USD', Sweden: 'SEK', Japan: 'JPY', 'United Kingdom': 'GBP', Denmark: 'DKK',
+    Switzerland: 'CHF', Norway: 'NOK', Iceland: 'ISK', Israel: 'ILS', 'Hong Kong': 'HKD', Cambodia: 'USD', Maldives: 'USD' };
+  EURO.split('|').forEach(c => { COUNTRY_CUR[c] = 'EUR'; });
+  const DOLLARS = ['USD', 'SGD', 'AUD', 'NZD', 'CAD', 'HKD'], KRONA = ['SEK', 'NOK', 'DKK', 'ISK'], NO_CENTS = ['IDR', 'KRW', 'JPY', 'HUF', 'ISK'];
+  // Signs and words, longest first. A function picks by country.
+  const CUR_SIGNS = [[/US\$|USD|US dollars?/i, 'USD'], [/S\$/, 'SGD'], [/HK\$/, 'HKD'], [/NZ\$/, 'NZD'], [/A\$|AU\$/, 'AUD'], [/C\$|CA\$/, 'CAD'], [/MX\$/, 'MXN'], [/R\$/, 'BRL'],
+    [/\bRM\b|RM(?=\s?\d)|ringgit/i, 'MYR'], [/\bRp\.?|rupiah/i, 'IDR'], [/₱|\bpesos?\b/i, c => c === 'Mexico' ? 'MXN' : 'PHP'], [/Kč|\bKc\b/, 'CZK'], [/zł|\bzl\b|złoty|zloty/i, 'PLN'],
+    [/\bFt\b|forint/i, 'HUF'], [/₺|\bTL\b|lira/i, 'TRY'], [/₪|\bNIS\b|shekels?/i, 'ILS'], [/\bQR\b|riyal/i, 'QAR'], [/\bJD\b|dinar/i, 'JOD'], [/\bDhs?\b|dirhams?/i, 'AED'],
+    [/₹|\bRs\.?|rupees?/i, 'INR'], [/฿|\bbaht\b/i, 'THB'], [/₩|\bwon\b/i, 'KRW'], [/€|\beuros?\b/i, 'EUR'], [/£|\bpounds?\b|\bquid\b/i, 'GBP'],
+    [/¥|\byen\b|\byuan\b|\bRMB\b/i, c => c === 'China' || /yuan|rmb/i.test(String(c)) ? 'CNY' : 'JPY'], [/\bkr\.?|kronor|kroner|krona|krone/i, c => KRONA.includes(COUNTRY_CUR[c]) ? COUNTRY_CUR[c] : 'SEK'],
+    [/\$|dollars?/i, c => DOLLARS.includes(COUNTRY_CUR[c]) ? COUNTRY_CUR[c] : 'USD']];
+  // A price from a traveller's own list, as "188 MYR", "10–20 EUR" or "Free". '' when it isn't a price we can read.
+  function listPrice(text, country) {
+    const t = String(text == null ? '' : text).trim().slice(0, 60); if (!t || /[<>]/.test(t)) return '';
+    if (/\bfree\b/i.test(t)) return 'Free';
+    let cur = ''; const code = /\b([A-Z]{3})\b/.exec(t);
+    if (code && CURRENCIES[code[1]]) cur = code[1];
+    else { const hit = CUR_SIGNS.find(([re]) => re.test(t)); if (hit) cur = typeof hit[1] === 'function' ? hit[1](country) : hit[1]; }
+    if (!cur) cur = COUNTRY_CUR[country] || '';
+    const m = /(\d[\d.,]*)\s*(k)?\b(?:\s*[-–]\s*(\d[\d.,]*)\s*(k)?\b)?/i.exec(t);
+    if (!cur || !CURRENCIES[cur] || !m) return '';
+    const num = (x, k) => { let v = x.replace(/[.,]$/, '');
+      if (NO_CENTS.includes(cur) || /^\d{1,3}([.,]\d{3})+$/.test(v) && !/^\d{1,3}[.,]\d{3}$/.test(v)) v = v.replace(/[.,]/g, '');
+      else if (/^\d{1,3}\.\d{3}$/.test(v) && NO_CENTS.includes(cur)) v = v.replace('.', '');
+      else v = v.replace(/,/g, '');
+      if (!/^\d{1,9}(\.\d{1,2})?$/.test(v)) return '';
+      return k ? String(Math.round(Number(v) * 1000)) : v; };
+    const a = num(m[1], m[2]), b = m[3] ? num(m[3], m[4]) : '';
+    return a ? `${b ? a + '–' + b : a} ${cur}` : '';
+  }
+
+  const api = { listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
