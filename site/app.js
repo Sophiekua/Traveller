@@ -73,11 +73,21 @@ try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks4-')).f
 // Picks come from Claude in the Claude version, and from Foursquare and OpenStreetMap (via /api/places) on the live site.
 const apiSite = () => LIVE && !window.TRAVELLER_CONFIG.local;
 const canFetchPicks = () => !!SAMPLE || apiSite();
+// Traveller Plus (see refreshPlus). With Plus on the live site, Claude sorts the map APIs' places for the group and adds a few.
+let PLAN = null, PRICE = null;
+const plusOn = () => apiSite() && !!(PLAN && PLAN.paid);
+async function claudePlus(what, body) {
+  const token = window.DB && DB.token ? await DB.token() : null; if (!token) return null;
+  const r = await fetch('/api/plus?do=' + what, {method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  return r.ok ? r.json() : null;
+}
+const tasteList = t => { const g = groupTastes(t); return [...new Set([...g.trip, ...g.people.flat(), ...g.diet])].filter(x => typeof x === 'string').slice(0, 20); };
+const curateBody = (t, c, picks, q) => ({c:c.id, picks:picks.slice(0, 60), tastes:tasteList(t), budget:t.budget ? budgetLevel(t) || 0 : 0, ...(q ? {q} : {})});
 // Everyone's vibes and interests: the trip's settings, then each member's own style.
 function groupTastes(t) { const hs = t.friends.filter(f => f.h && f.st !== 'guest').map(f => f.h); if (isMember(t)) hs.push(keyOf(t.ownerId));
   return {trip:[...t.vibes, ...t.prefs], people:[[...ME.vibes, ...ME.prefs], ...[...new Set(hs)].filter(h => h && h !== SELF).map(h => STY[h] || [])], diet:[...t.diet]}; }
 // Which interest searches and budget level the live picks were fetched for, e.g. "museums,spa|2".
-const pickSig = t => { const g = groupTastes(t); return TL.tasteKeys([g.trip, ...g.people], g.diet).join(',') + '|' + (t.budget ? budgetLevel(t) || '' : ''); };
+const pickSig = t => { const g = groupTastes(t); return TL.tasteKeys([g.trip, ...g.people], g.diet).join(',') + '|' + (t.budget ? budgetLevel(t) || '' : '') + (plusOn() ? '|plus' : ''); };
 async function fetchPicks(c, sig) {
   if (SAMPLE) return { by:'claude', raw: await SAMPLE.json(picksPrompt(c, trip && trip.budget ? budgetLevel(trip) : undefined)) };
   const [i, p] = (sig || '|').split('|');
@@ -89,10 +99,15 @@ async function fetchPicks(c, sig) {
 const havePicks = (c, sig) => !!PL[c.id] && (!apiSite() || (PLSIG[c.id] || []).includes(sig));
 async function aiPicks(c, sig) {
   if (havePicks(c, sig) || !canFetchPicks()) return false;
-  const got = await fetchPicks(c, sig), items = cleanPicks(got.raw, c);
+  let got = await fetchPicks(c, sig);
+  if (got.by === 'api' && plusOn() && trip && Array.isArray(got.raw.picks) && got.raw.picks.length) {
+    try { const cu = await claudePlus('curate', curateBody(trip, c, got.raw.picks)); if (cu && cu.ranked) got = {by:'plus', raw:cu}; } catch (x) {}
+  }
+  const items = cleanPicks(got.raw, c);
   if (items.length < (PL[c.id] ? 1 : 6)) return false;
-  const have = new Set((PL[c.id] || []).map(i => TL.placeKey(i[0])));
-  PL[c.id] = [...(PL[c.id] || []), ...items.filter(i => !have.has(TL.placeKey(i[0])))].slice(0, 60); PLBY[c.id] = got.by; PLSIG[c.id] = [...(PLSIG[c.id] || []), sig].slice(-6);
+  const old = PL[c.id] || [], keys = list => new Set(list.map(i => TL.placeKey(i[0])));
+  // Claude's order goes first; other fetches add new places after the ones we have.
+  PL[c.id] = (got.by === 'plus' ? [...items, ...old.filter(i => !keys(items).has(TL.placeKey(i[0])))] : [...old, ...items.filter(i => !keys(old).has(TL.placeKey(i[0])))]).slice(0, 60); PLBY[c.id] = got.by; PLSIG[c.id] = [...(PLSIG[c.id] || []), sig].slice(-6);
   try { localStorage.setItem(AI_KEY(c.id), JSON.stringify({by:got.by, items:PL[c.id], sigs:PLSIG[c.id]})); } catch (x) {}
   return true;
 }
@@ -506,6 +521,7 @@ function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPla
   $('#kinds').innerHTML = [['all','All'],...Object.entries(KINDS)].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${l}</button>`).join('');
   const ai = t.ai || {}, ids = t.stops.map(s => s.id), busy = ids.filter(id => ai[id] === 'loading').map(id => C(id).name);
   $('#aiNote').textContent = busy.length ? (SAMPLE ? `Claude is finding places in ${busy.join(' and ')} from the Michelin Guide, Lonely Planet and travel writers…` : `Finding popular places in ${busy.join(' and ')}…`)
+    : ids.some(id => PLBY[id] === 'plus') ? 'Places from Foursquare and OpenStreetMap, picked for your group by Claude, plus a few it found on the web. Check opening times before you go.'
     : ids.some(id => PLBY[id] === 'claude') ? 'Suggested by Claude from the sources shown. Check opening times before you go.'
     : ids.some(id => PLBY[id] === 'api') ? 'Popular places from Foursquare and OpenStreetMap contributors. Check opening times before you go.'
     : ids.some(id => ai[id] === 'failed') ? 'Claude couldn’t find picks just now, so some of these are general ideas. Add your own list any time.' : '';
@@ -630,7 +646,7 @@ const searchCity = () => stopFilter !== 'all' ? C(stopFilter) : trip.city;
 let qTimer = 0;
 $('#actQ').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { actQuery = e.target.value.trim(); $('#actRes').innerHTML = ''; renderOptions(); }, 150); });
 $('#actSearch').addEventListener('submit', async e => { e.preventDefault(); clearTimeout(qTimer); actQuery = $('#actQ').value.trim(); renderOptions();
-  const res = $('#actRes'), q = actQuery, c = searchCity(); found = [];
+  const res = $('#actRes'), q = actQuery, c = searchCity(); let plusFound = false; found = [];
   if (q.length < 2) { res.innerHTML = '<p class="meta">Type at least 2 letters.</p>'; return; }
   const addBtn = `<p class="meta">Can’t find it? <button class="link" type="button" id="aaOpen">Add “${E(q)}” yourself</button></p>`;
   if (!apiSite()) { res.innerHTML = addBtn; return; }
@@ -638,9 +654,13 @@ $('#actSearch').addEventListener('submit', async e => { e.preventDefault(); clea
   try { const r = await fetch(`/api/places?v=6&c=${encodeURIComponent(c.id)}&q=${encodeURIComponent(q.toLowerCase())}`); const j = r.ok ? await r.json() : { picks: [] };
     const have = new Set(trip.options.map(o => TL.placeKey(o.name)));
     found = (j.picks || []).filter(p => !have.has(TL.placeKey(p.name)) && Object.keys(KINDS).includes(p.kind));
+    if (plusOn() && q === actQuery) { res.innerHTML = `<p class="meta">Claude is finding the best matches in ${E(c.name)}…</p>`;
+      const cu = await claudePlus('curate', curateBody(trip, c, found, q)).catch(() => null);
+      if (cu && cu.ranked) { plusFound = true; found = cu.picks.filter(p => p && !have.has(TL.placeKey(p.name)) && Object.keys(KINDS).includes(p.kind)); } }
   } catch (x) { found = []; }
   if (q !== actQuery) return;
-  res.innerHTML = (found.length ? `<p class="meta">${found.length} more in ${E(c.name)} from Foursquare:</p><ul class="found">${found.map((p, i) => `<li><span><b>${E(p.name)}</b> <span class="pill k k-${p.kind}">${KINDS[p.kind]}</span></span><button class="btn sm" type="button" data-found="${i}" style="margin:0">Add<span class="sr"> ${E(p.name)}</span> to options</button></li>`).join('')}</ul>`
+  const from = plusFound ? 'picked by Claude from Foursquare and the web' : 'from Foursquare';
+  res.innerHTML = (found.length ? `<p class="meta">${found.length} more in ${E(c.name)} ${from}:</p><ul class="found">${found.map((p, i) => `<li><span><b>${E(p.name)}</b> <span class="pill k k-${p.kind}">${KINDS[p.kind]}</span>${p.source === 'Claude' ? ' <span class="pill">Found by Claude</span>' : ''}</span><button class="btn sm" type="button" data-found="${i}" style="margin:0">Add<span class="sr"> ${E(p.name)}</span> to options</button></li>`).join('')}</ul>`
     : `<p class="meta">Nothing else called “${E(q)}” found in ${E(c.name)}.</p>`) + addBtn; });
 $('#actRes').addEventListener('click', e => { const b = e.target.closest('[data-found],#aaOpen'); if (!b) return;
   if (b.id === 'aaOpen') { openAdd(actQuery); return; }
@@ -699,44 +719,19 @@ async function readFile(f) { if (!aiOpen) return; const msg = $('#upMsg');
   } catch (x) { msg.textContent = `We couldn’t read ${f.name}. Save it as .csv and try again, or paste the list below.`; } }
 $('#file').addEventListener('change', e => readFile(e.target.files[0]));
 const drop = $('#drop');
-// "Add your own list" stays locked until the access key is entered. On the live site the server checks the key
-// (it is never in the page) and hands back a token; the Claude version checks a salted PBKDF2 hash instead.
-const UNLOCK_STORE = 'traveller-ai-key', LOCAL_LOCK = {salt:'ecb196047a518aa963d59f1c4f57fa7c', hash:'feecc85b20d1d8a4504d30efd7a40f41757d7d214e522f89a0f2d71b9f46d9af'};
+// "Add your own list" and the Claude look-ups are for Traveller Plus members on the live site (the server checks the plan
+// on every call). The Claude version of the app, which uses the reader's own Claude, has no plans, so it's always open.
 let aiOpen = false;
-const hexOf = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-async function localKeyOk(key) {
-  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), 'PBKDF2', false, ['deriveBits']);
-  const salt = new Uint8Array(LOCAL_LOCK.salt.match(/../g).map(h => parseInt(h, 16)));
-  return hexOf(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt, iterations:210000}, k, 256)) === LOCAL_LOCK.hash; }
-async function serverUnlock(body) {
-  const r = await fetch('/api/unlock', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
-  const j = await r.json().catch(() => ({})); return {ok: r.ok && j.ok === true, token: j.token, error: j.error}; }
 function paintLock() { $('#lockBox').hidden = aiOpen; $('#upTools').hidden = !aiOpen; }
-async function restoreLock() { let saved = null; try { saved = localStorage.getItem(UNLOCK_STORE); } catch (x) {}
-  if (saved) {
-    if (apiSite()) { try { aiOpen = (await serverUnlock({token:saved})).ok; } catch (x) { aiOpen = false; } }
-    else aiOpen = saved === 'ok:' + LOCAL_LOCK.hash.slice(0, 16);
-    if (!aiOpen) try { localStorage.removeItem(UNLOCK_STORE); } catch (x) {} }
-  paintLock(); }
-$('#lockBox').addEventListener('submit', async e => { e.preventDefault(); const key = $('#lockKey').value, msg = $('#lockMsg'), btn = $('#lockBtn');
-  if (!key) { msg.textContent = 'Enter your access key.'; $('#lockKey').focus(); return; }
-  btn.disabled = true; msg.textContent = 'Checking…';
-  try {
-    let saved = null;
-    if (apiSite()) { const r = await serverUnlock({key}); if (r.ok) saved = r.token; else msg.textContent = r.error || 'That key didn’t work. Check it and try again.'; }
-    else if (await localKeyOk(key)) saved = 'ok:' + LOCAL_LOCK.hash.slice(0, 16); else msg.textContent = 'That key didn’t work. Check it and try again.';
-    if (saved) { aiOpen = true; try { localStorage.setItem(UNLOCK_STORE, saved); } catch (x) {} msg.textContent = ''; $('#lockKey').value = ''; paintLock(); $('#drop label').focus(); }
-  } catch (x) { msg.textContent = 'Couldn’t check the key just now. Try again in a moment.'; }
-  btn.disabled = false; });
-restoreLock();
+function restoreLock() { aiOpen = !!(window.claude && !apiSite()) || !!(apiSite() && PLAN && PLAN.paid); paintLock(); }
 // Traveller Plus: a monthly subscription through Stripe Checkout. The server and database decide who has it;
 // the page only shows the plan and opens Stripe's own pages to pay or manage it.
-let PLAN = null, PRICE = null;
+restoreLock();
 async function refreshPlus() {
   if (!LIVE || !apiSite() || !window.DB || !DB.myPlan || !DB.user) { paintPlan(); return; }
   try { PLAN = await DB.myPlan(); } catch (x) { PLAN = null; }
   if (PRICE === null) { try { const r = await fetch('/api/plus'); PRICE = r.ok ? await r.json() : false; } catch (x) { PRICE = false; } }
-  if (PLAN && PLAN.paid && !aiOpen) { aiOpen = true; paintLock(); }
+  restoreLock(); paintRefine();
   paintPlan();
 }
 function paintPlan() {
@@ -1113,6 +1108,22 @@ $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); i
   setDays(TL.moveItem(trip.days, dragId, +d.dataset.day, idx)); toast(`Moved to day ${+d.dataset.day+1}`); });
 $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (isMember(trip)) memberMove(trip); else if (LIVE) queueSave(trip); toast('Undone'); };
 $('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(routeDays(trip, TL.buildStops(all, trip.stops))); toast('Re-planned by distance'); };
+// Refine with Claude (Traveller Plus): Claude reorders the stops so each day flows; it can't add, drop or move them between cities.
+function paintRefine() { const b = $('#refine'); if (!b) return;
+  b.hidden = !(apiSite() && LIVE && window.DB && DB.user && (PRICE || plusOn())); b.textContent = plusOn() ? 'Refine with Claude' : 'Refine with Claude (Plus)'; }
+$('#refine').onclick = async () => { const b = $('#refine'), note = $('#refineNote');
+  if (!plusOn()) { toast('Refining with Claude is part of Traveller Plus'); location.hash = 'profile'; return; }
+  const plan = TL.planStops(trip.stops), okId = x => /^[A-Za-z0-9_.:-]{1,80}$/.test(String(x.id)) && Object.keys(KINDS).includes(x.kind) && isFinite(x.lat) && isFinite(x.lon);
+  if (!trip.days || !trip.days.length || trip.days.length > 31 || trip.days.some(d => d.length > 20 || !d.every(okId))) { toast('Claude can’t refine this itinerary. Try Re-plan instead.'); return; }
+  const days = trip.days.map((d, di) => ({city:plan[di] || trip.stops[0].id, items:d.map(x => ({id:String(x.id), name:x.name, kind:x.kind, lat:x.lat, lon:x.lon}))}));
+  b.disabled = true; b.setAttribute('aria-busy', 'true'); note.hidden = false; note.textContent = 'Claude is refining your days…';
+  try { const j = await claudePlus('refine', {days, mode:$('#itMode').value, tastes:tasteList(trip)});
+    if (!j || !Array.isArray(j.order)) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; return; }
+    setDays(TL.arrangeDays(trip.days, j.order));
+    const tips = (j.notes || []).map((n, i) => n ? `Day ${i + 1}: ${n}` : '').filter(Boolean);
+    note.textContent = 'Refined by Claude. Undo puts it back.' + (tips.length ? ' ' + tips.join(' ') : ''); toast('Refined by Claude');
+  } catch (x) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; }
+  finally { b.disabled = false; b.removeAttribute('aria-busy'); } };
 // "Help us grow our database": a traveller adds a place once. Claude looks it up on the web when the key is set
 // (/api/enrich on the live site, Claude in the Claude version); otherwise we use what they typed and find it on the map.
 let grVibes = new Set();
@@ -1121,15 +1132,15 @@ document.addEventListener('click', e => { if (!e.target.closest('[data-grow]')) 
   $('#grCity').innerHTML = [...CITIES].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}" ${c.id === def ? 'selected' : ''}>${E(c.name)}, ${E(c.country)}</option>`).join('');
   $('#grKind').innerHTML = '<option value="">Not sure</option>' + Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
   grVibes = new Set(); chipSet($('#grVibes'), [...VIBES, ...PREFS], grVibes); ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grMsg').textContent = '';
-  $('#grAi').textContent = aiOpen ? 'Claude will look this place up and fill in anything you leave out.' : 'Adding places by hand is free. Unlock with your access key in Add your own list to have Claude fill in the details for you.';
+  $('#grAi').textContent = aiOpen ? 'Claude will look this place up and fill in anything you leave out.' : 'Adding places by hand is free. With Traveller Plus, Claude fills in the details for you.';
   $('#growDlg').showModal(); $('#grName').focus(); });
 $('#grVibes').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; grVibes.has(v) ? grVibes.delete(v) : grVibes.add(v); b.setAttribute('aria-pressed', grVibes.has(v)); });
 $('#grClose').onclick = () => $('#growDlg').close();
 $('#growForm').addEventListener('input', () => { $('#grMsg').textContent = ''; });
 async function lookUp(c, name, url) {
-  if (!aiOpen) return null; // Claude look-ups sit behind the same access key as "Add your own list"; manual adds are free
-  if (apiSite()) { const token = DB.token ? await DB.token() : null; let unlock = ''; try { unlock = localStorage.getItem(UNLOCK_STORE) || ''; } catch (x) {}
-    const r = await fetch('/api/enrich', {method:'POST', headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer ' + token} : {})}, body:JSON.stringify({c:c.id, name, url, unlock})});
+  if (!aiOpen) return null; // Claude look-ups are for Traveller Plus, like "Add your own list"; manual adds are free
+  if (apiSite()) { const token = DB.token ? await DB.token() : null;
+    const r = await fetch('/api/enrich', {method:'POST', headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer ' + token} : {})}, body:JSON.stringify({c:c.id, name, url})});
     if (r.status === 402) { aiOpen = false; paintLock(); return null; }
     if (r.status === 429) throw new Error((await r.json()).error); return r.ok ? (await r.json()).place : null; }
   if (SAMPLE) { const j = await SAMPLE.json(`Find "${name}" in ${c.name}, ${c.country}${url ? ` (link: ${url})` : ''}. Reply with JSON only: {"found":true,"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"area":"","cost":"adult entry or meal price like 22 EUR, Free, or empty","note":"under 100 characters","vibes":["up to 4 of: ${[...VIBES, ...PREFS].join(', ')}"]}. If you are not sure it exists there, reply {"found":false}.`);

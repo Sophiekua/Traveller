@@ -20,13 +20,8 @@
       return null;
     },
 
-    keyProblem(key, again) {
-      key = String(key || '');
-      if (key.length < 12) return 'Use at least 12 characters.';
-      if (key.length > 100) return 'Use 100 characters or fewer.';
-      if (key !== again) return 'The two keys don’t match.';
-      return null;
-    },
+    // Members list filter: 'plus' (paying for Traveller Plus), 'free', or anything else for everyone.
+    byPlan(list, f) { return f === 'plus' ? list.filter(m => m.plus === true) : f === 'free' ? list.filter(m => m.plus !== true) : list; },
 
     statTiles: o => [
       { label: 'Members', value: n(o.members), note: `${n(o.new_7d)} new this week · ${n(o.new_30d)} this month` },
@@ -126,21 +121,25 @@ function start(K) {
         <div class="days" aria-hidden="true">${bars.map(b => `<span>${E(b.label)}</span>`).join('')}</div>`;
       const top = o.top_cities || [];
       $('#cities').innerHTML = top.length ? top.map(c => `<li><span>${E(c.city)}</span><b>${E(c.n)} trip${c.n == 1 ? '' : 's'}</b></li>`).join('') : '<li class="meta">No trips yet.</li>';
-      keyState(o.unlock_key_set);
     } catch (e) { tiles.innerHTML = `<li class="msg bad">${E(K.friendly(e))}</li>`; }
   }
   $('#refresh').addEventListener('click', overview);
 
+  let all = [];
   async function members() {
-    const q = $('#memQ').value.trim(), rows = $('#memRows');
+    const q = $('#memQ').value.trim();
     $('#memCount').textContent = 'Loading members…';
-    try {
-      const list = await rpc('admin_members', { q });
-      $('#memCount').textContent = `${list.length}${list.length >= 500 ? '+' : ''} member${list.length === 1 ? '' : 's'}${q ? ` matching “${q}”` : ''}.`;
-      rows.innerHTML = list.map(m => `<tr><td><b>${E(m.display_name)}</b> ${m.admin ? '<span class="pill">Admin</span>' : ''}${m.plus ? ' <span class="pill warn">Plus</span>' : ''}<br><span class="meta">@${E(m.username)}</span></td>
-        <td>${E(m.email)}</td><td>${E(new Date(m.joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td>${E(K.ago(m.last_seen))}</td><td>${E(m.trips)}</td></tr>`).join('');
-    } catch (e) { rows.innerHTML = ''; $('#memCount').textContent = K.friendly(e); }
+    try { all = await rpc('admin_members', { q }); paintMembers(q); }
+    catch (e) { all = []; $('#memRows').innerHTML = ''; $('#memCount').textContent = K.friendly(e); }
   }
+  function paintMembers(q = $('#memQ').value.trim()) {
+    const f = $('#memPlan').value, list = K.byPlan(all, f), paying = all.filter(m => m.plus === true).length;
+    const which = f === 'plus' ? ' on Traveller Plus' : f === 'free' ? ' on the free plan' : '';
+    $('#memCount').textContent = `${list.length}${all.length >= 500 ? '+' : ''} member${list.length === 1 ? '' : 's'}${which}${q ? ` matching “${q}”` : ''}. ${paying} of ${all.length} shown pay for Plus.`;
+    $('#memRows').innerHTML = list.map(m => `<tr><td><b>${E(m.display_name)}</b> ${m.admin ? '<span class="pill">Admin</span>' : ''}<br><span class="meta">@${E(m.username)}</span></td>
+        <td>${m.plus ? '<span class="pill warn">Plus</span>' : '<span class="meta">Free</span>'}</td><td>${E(m.email)}</td><td>${E(new Date(m.joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td>${E(K.ago(m.last_seen))}</td><td>${E(m.trips)}</td></tr>`).join('');
+  }
+  $('#memPlan').addEventListener('change', () => paintMembers());
   $('#memForm').addEventListener('submit', e => { e.preventDefault(); members(); });
 
   async function admins() {
@@ -169,12 +168,10 @@ function start(K) {
     busy(f, false);
   });
 
-  function keyState(set) { const s = $('#keyState'); s.textContent = set ? 'Set on this page' : 'Not set here yet (the server’s original key works)'; s.className = 'pill' + (set ? '' : ' warn'); }
-  async function settings() { if (!loaded.overview) { try { keyState((await rpc('admin_overview')).unlock_key_set); } catch (e) { /* shown elsewhere */ } } }
+  function settings() { /* nothing to load: just the password form */ }
 
   const showToggle = (box, ids) => box.addEventListener('change', () => ids.forEach(id => { $(id).type = box.checked ? 'text' : 'password'; }));
   showToggle($('#pwShow'), ['#pwOld', '#pwNew', '#pwAgain']);
-  showToggle($('#keyShow'), ['#keyNew', '#keyAgain']);
 
   $('#pwForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -189,22 +186,6 @@ function start(K) {
       const { error } = await sb.auth.updateUser({ password: pw });
       if (error) { say(msg, error.message && error.message.length < 140 ? error.message : 'Couldn’t change your password. Try again.'); return; }
       f.reset(); say(msg, 'Password changed. Use it next time you sign in.', true);
-    } catch (x) { say(msg, K.friendly(x)); } finally { busy(f, false); }
-  });
-
-  $('#keyForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const f = e.currentTarget, msg = $('#keyMsg'), key = $('#keyNew').value;
-    const p = K.keyProblem(key, $('#keyAgain').value);
-    if (p) { say(msg, p); $('#keyNew').focus(); return; }
-    busy(f, true); say(msg, 'Saving…', true);
-    try {
-      const { data } = await sb.auth.getSession();
-      if (!data.session) { say(msg, 'Your sign-in ran out. Sign in again.'); return; }
-      const r = await fetch('/api/admin-unlock', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify({ key }) });
-      const b = await r.json().catch(() => ({}));
-      if (!r.ok) { say(msg, b.error || 'Couldn’t save the key. Try again.'); return; }
-      f.reset(); keyState(true); say(msg, 'New access key set. The old one stops working within a minute.', true);
     } catch (x) { say(msg, K.friendly(x)); } finally { busy(f, false); }
   });
 
