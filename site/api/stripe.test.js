@@ -32,3 +32,13 @@ test('rowOf turns a subscription into what the database keeps, old and new API s
   assert.equal(S.rowOf({ id: 'evil', customer: 'cus_1', status: 'active', metadata: { user_id: u } }), null);
   assert.equal(S.rowOf({ id: 'sub_1', customer: 'cus_1', status: 'weird', metadata: { user_id: u } }), null);
 });
+
+test('a Stripe error is logged with its type, field and message (never the key)', async () => {
+  const saved = global.fetch, logged = [], err = console.error;
+  global.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { type: 'invalid_request_error', param: 'line_items[0][price]', message: 'No such price: price_x' } }) });
+  console.error = (...a) => logged.push(a.join(' '));
+  try { await assert.rejects(S.stripe('checkout/sessions', { STRIPE_SECRET_KEY: 'sk_test_secret' }, { mode: 'subscription' })); }
+  finally { global.fetch = saved; console.error = err; }
+  assert.match(logged[0], /checkout 400 invalid_request_error line_items\[0\]\[price\] No such price: price_x/);
+  assert.doesNotMatch(logged[0], /sk_test_secret/);
+});

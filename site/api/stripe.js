@@ -22,7 +22,11 @@ async function stripe(path, env, params, idem) {
   if (params) { headers['Content-Type'] = 'application/x-www-form-urlencoded'; if (idem) headers['Idempotency-Key'] = idem; }
   const r = await fetch('https://api.stripe.com/v1/' + path, { method: params ? 'POST' : 'GET', headers, body: params ? form(params) : undefined, signal: AbortSignal.timeout(10000) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { console.error('stripe', path.split('/')[0], r.status, j && j.error && j.error.code); throw new Error('stripe_failed'); }
+  if (!r.ok) {
+    const e = (j && j.error) || {}, clip = v => String(v || '').replace(/sk_(test|live)_[A-Za-z0-9]+/g, 'sk_…').slice(0, 300);
+    console.error('stripe', path.split('/')[0], r.status, ...[e.type, e.code, e.param, e.message].filter(Boolean).map(clip));
+    throw new Error('stripe_failed');
+  }
   return j;
 }
 
