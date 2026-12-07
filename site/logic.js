@@ -917,6 +917,21 @@
     return { lat: Math.round(cLat * 1e5) / 1e5, lon: Math.round((mid.x / W * 360 - 180) * 1e5) / 1e5, z };
   }
   const toPx = (p, v, w, h) => { const c = merc(v, v.z), q = merc(p, v.z); return { x: w / 2 + q.x - c.x, y: h / 2 + q.y - c.y }; };
-  const api = { liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  // Traveller Plus (paid through Stripe). price: {amount in minor units, currency, interval}; plan: from my_plan().
+  function priceText(p) {
+    if (!p || !Number.isFinite(p.amount) || !/^[a-z]{3}$/.test(p.currency || '')) return '';
+    let s; try { s = new Intl.NumberFormat('en-GB', { style: 'currency', currency: p.currency.toUpperCase(), minimumFractionDigits: p.amount % 100 ? 2 : 0 }).format(p.amount / 100); } catch (e) { return ''; }
+    return p.interval ? `${s} a ${p.interval}` : s;
+  }
+  function planView(plan, now = Date.now()) {
+    const day = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    if (!plan || !plan.paid) return { plus: false, title: 'Free plan',
+      detail: plan && plan.customer && plan.status ? 'Your Traveller Plus has ended. Upgrade again any time.' : 'Upgrade to Traveller Plus to have Claude read your own lists and look places up for you.', action: 'upgrade' };
+    const when = plan.renews && Date.parse(plan.renews) > now - 864e5 * 3 ? day(plan.renews) : null;
+    const detail = plan.status === 'past_due' ? 'Your last payment didn’t go through. Update your card to keep Traveller Plus.'
+      : plan.ends ? `Ends on ${when}. You can restart it any time before then.` : when ? `Renews on ${when}.` : 'Active.';
+    return { plus: true, title: 'Traveller Plus', detail, action: plan.customer ? 'manage' : null };
+  }
+  const api = { priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
