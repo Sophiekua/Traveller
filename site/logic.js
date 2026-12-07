@@ -309,6 +309,21 @@
 
   // Multi-stop and day trips: a trip is a list of stops [{id, nights}]. Each stop gets one day per night, the last stop one more.
   const planStops = stops => stops.flatMap((s, i) => Array(Math.max(1, s.nights) + (i === stops.length - 1 && s.nights > 0 ? 1 : 0)).fill(s.id));
+  // New trip length: the last stop gains or loses nights; earlier stops keep at least one night each.
+  function fitNights(stops, total) {
+    const out = stops.map(s => ({ ...s })), min = out.length > 1 ? 1 : 0; let left = Math.max(min * out.length, Math.round(total)) - out.reduce((a, s) => a + s.nights, 0);
+    for (let i = out.length - 1; i >= 0 && left !== 0; i--) { const n = Math.max(min, out[i].nights + left); left -= n - out[i].nights; out[i].nights = n; if (left > 0) break; }
+    return out;
+  }
+  // Re-fit planned days to new stop lengths: each stop keeps its days in order, extra days are empty, and stops on days that no longer exist come back.
+  function resizeDays(oldStops, days, newStops) {
+    if (!days) return { days: null, dropped: [] };
+    const oldPlan = planStops(oldStops), newPlan = planStops(newStops), by = {}, dropped = [];
+    oldPlan.forEach((id, i) => (by[id] = by[id] || []).push(days[i] || []));
+    const used = {}; const out = newPlan.map(id => { const k = used[id] = (used[id] || 0) + 1; return ((by[id] || [])[k - 1] || []).slice(); });
+    Object.keys(by).forEach(id => by[id].slice(used[id] || 0).forEach(d => dropped.push(...d)));
+    return { days: out, dropped };
+  }
   const stopOf = o => { const m = /^([a-z]{2,20})-\d+$/.exec(o.id); return m ? m[1] : null; };
   function buildStops(picks, stops, caps) {
     const plan = planStops(stops), ids = stops.map(s => s.id);
@@ -843,6 +858,6 @@
     out.vibes = Array.isArray(p.vibes) ? [...new Set(p.vibes)].filter(v => Object.prototype.hasOwnProperty.call(TASTES, v)).slice(0, 8) : [];
     return out;
   }
-  const api = { daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

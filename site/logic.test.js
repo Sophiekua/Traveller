@@ -941,3 +941,21 @@ test('cleanPlace checks a shared place: name, type, map point near the city, htt
 test('scorePlace uses the vibes travellers tagged a place with', () => {
   assert.equal(L.scorePlace({ name: 'Quiet bar', kind: 'food', vibes: ['Romantic'] }, { trip: ['Romantic'] }).score, 2);
 });
+
+test('fitNights changes the trip length from the last stop, keeping a night at each earlier stop', () => {
+  assert.deepEqual(L.fitNights([{ id: 'rome', nights: 3 }], 5), [{ id: 'rome', nights: 5 }]);
+  assert.deepEqual(L.fitNights([{ id: 'rome', nights: 3 }], 0), [{ id: 'rome', nights: 0 }], 'a day trip');
+  assert.deepEqual(L.fitNights([{ id: 'rome', nights: 2 }, { id: 'paris', nights: 3 }], 7), [{ id: 'rome', nights: 2 }, { id: 'paris', nights: 5 }]);
+  assert.deepEqual(L.fitNights([{ id: 'rome', nights: 3 }, { id: 'paris', nights: 3 }], 3), [{ id: 'rome', nights: 2 }, { id: 'paris', nights: 1 }]);
+  assert.deepEqual(L.fitNights([{ id: 'rome', nights: 3 }, { id: 'paris', nights: 3 }], 1), [{ id: 'rome', nights: 1 }, { id: 'paris', nights: 1 }], 'never below a night per stop');
+});
+
+test('resizeDays keeps each stop’s days, adds empty days, and hands back what no longer fits', () => {
+  const a = { id: 'rome-1' }, b = { id: 'rome-2' }, c = { id: 'paris-1' }, d = { id: 'paris-2' };
+  const old = [{ id: 'rome', nights: 1 }, { id: 'paris', nights: 2 }]; // plan: rome, paris, paris, paris
+  let r = L.resizeDays(old, [[a, b], [c], [], [d]], [{ id: 'rome', nights: 1 }, { id: 'paris', nights: 1 }]);
+  assert.deepEqual(r.days, [[a, b], [c], []]); assert.deepEqual(r.dropped, [d]);
+  r = L.resizeDays(old, [[a], [c], [], []], [{ id: 'rome', nights: 2 }, { id: 'paris', nights: 2 }]);
+  assert.deepEqual(r.days, [[a], [], [c], [], []]); assert.deepEqual(r.dropped, []);
+  assert.deepEqual(L.resizeDays([{ id: 'rome', nights: 2 }], null, [{ id: 'rome', nights: 3 }]), { days: null, dropped: [] });
+});
