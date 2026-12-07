@@ -443,7 +443,7 @@ $('#flFile').addEventListener('change', async e => { const f = e.target.files[0]
 const LEVELS = ['', 'a shoestring budget', 'a budget-friendly trip', 'a mid-range trip', 'a comfortable trip with room for treats'];
 const tripTier = t => TL.priceTier(C(t.stops[0].id).country), tripDays = t => TL.planStops(t.stops).length;
 const CUR = () => TL.cleanCur(trip && trip.cur), M = n => TL.money(n, CUR()), CT = n => TL.costText(n, CUR());
-const CUR_NAMES = {GBP:'British pound',EUR:'Euro',USD:'US dollar',CAD:'Canadian dollar',AUD:'Australian dollar',NZD:'New Zealand dollar',JPY:'Japanese yen',CNY:'Chinese yuan',HKD:'Hong Kong dollar',SGD:'Singapore dollar',INR:'Indian rupee',KRW:'South Korean won',THB:'Thai baht',AED:'UAE dirham',CHF:'Swiss franc',SEK:'Swedish krona',NOK:'Norwegian krone',DKK:'Danish krone',MXN:'Mexican peso',ZAR:'South African rand'};
+const CUR_NAMES = {GBP:'British pound',EUR:'Euro',USD:'US dollar',CAD:'Canadian dollar',AUD:'Australian dollar',NZD:'New Zealand dollar',JPY:'Japanese yen',CNY:'Chinese yuan',HKD:'Hong Kong dollar',SGD:'Singapore dollar',INR:'Indian rupee',KRW:'South Korean won',THB:'Thai baht',AED:'UAE dirham',CHF:'Swiss franc',SEK:'Swedish krona',NOK:'Norwegian krone',DKK:'Danish krone',MXN:'Mexican peso',ZAR:'South African rand',MYR:'Malaysian ringgit',IDR:'Indonesian rupiah',PHP:'Philippine peso',CZK:'Czech koruna',HUF:'Hungarian forint',PLN:'Polish złoty',TRY:'Turkish lira',ISK:'Icelandic króna',BRL:'Brazilian real',ILS:'Israeli shekel',QAR:'Qatari riyal',JOD:'Jordanian dinar'};
 $('#cur').innerHTML = Object.keys(TL.CURRENCIES).map(k => `<option value="${k}">${k} · ${CUR_NAMES[k]}</option>`).join('');
 $('#cur').addEventListener('change', () => { trip.cur = TL.cleanCur($('#cur').value); try { localStorage.setItem('traveller-cur', trip.cur); } catch (x) {} readBudget(); });
 // Live site: today's exchange rates (European Central Bank), in place of the rough built-in ones.
@@ -630,11 +630,14 @@ async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilte
     if (j && Array.isArray(j.places) && j.places.length) { const mine = new Map(entries.map(e => [TL.placeKey(e.name), e]));
       entries = j.places.map(p => { const c = TL.cleanCard({...p, where:p.area}); if (!c) return null; const own = mine.get(TL.placeKey(c.name));
         if (own && own.url) c.url = own.url; if (Array.isArray(p.vibes) && p.vibes.length) c.vibes = p.vibes.filter(v => TL.TASTES[v]).slice(0, 4);
-        if (c.cost) c.prices = {[PRICE_KEY[p.costFrom] || 'estimate']: c.cost}; return c; }).filter(Boolean);
+        // The traveller's own price for this place, as we read it from the list, always beats Claude's.
+        c.prices = c.cost ? {[PRICE_KEY[p.costFrom] || 'estimate']: c.cost} : {}; if (own && own.cost) c.prices.list = own.cost; return c; }).filter(Boolean);
       looked = true; }
     else if (!(j && j.capped)) toast('Claude couldn’t look your list up just now, so here is what we read from it.'); }
   if (!entries.length) { msg.textContent = 'We couldn’t find any places in that. Put one place or link on each line, or use a spreadsheet with a Name column.'; return; }
-  const items = entries.map(e => ({...e, on: true, prices: e.prices || (e.cost ? {list: e.cost} : {})}));
+  const items = entries.map(e => { const prices = {...(e.prices || (e.cost ? {list: e.cost} : {}))};
+    // "188 RM" or a bare "188" becomes "188 MYR", so it converts to pounds instead of falling back to a typical price.
+    if (prices.list) prices.list = TL.listPrice(prices.list, city.country) || prices.list; return {...e, on: true, prices}; });
   if (apiSite()) {
     const linked = items.filter(e => e.url && !TL.coordsFromUrl(e.url)).slice(0, 10), lookup = () => items.filter(e => e.where && e.lat === undefined).slice(0, 10);
     if (linked.length) { msg.textContent = `Reading ${linked.length} link${linked.length === 1 ? '' : 's'}…`;
@@ -659,6 +662,8 @@ async function sharedPrices(items, city) { if (!LIVE || !window.DB || !DB.placeI
       if (i && i.paid !== undefined) e.prices.paid = {gbp: i.paid, n: i.paidN}; if (s && s.cost) e.prices.saved = s.cost; }); } catch (x) { /* keep the other prices */ } }
 const rvCount = () => review ? review.items.filter(e => e.on && e.name.trim()).length : 0;
 // Distances on review cards are from the traveller's stay in that city when it's on the map, otherwise from the centre.
+// "188 MYR" also shows roughly what it is in the trip's currency.
+const approx = cost => { const g = TL.priceGBP(cost), code = (/\b([A-Z]{3})\b/.exec(String(cost)) || [])[1]; return g && code && code !== CUR() ? ` (about ${E(TL.money(g, CUR()))})` : ''; };
 const factsFrom = c => { const b = baseFor(trip, c.id); return b ? {lat:b.lat, lon:b.lon, label:'your stay'} : {lat:c.lat, lon:c.lon, label:`the centre of ${c.name}`}; };
 function renderReview() { const box = $('#upReview'); if (!review) { box.innerHTML = ''; return; } const r = review, n = rvCount(), from = factsFrom(r.city);
   box.innerHTML = `<section class="review" aria-labelledby="rvH"><h3 id="rvH" tabindex="-1">Check ${r.items.length} place${r.items.length === 1 ? '' : 's'} before adding</h3>
@@ -668,7 +673,7 @@ function renderReview() { const box = $('#upReview'); if (!review) { box.innerHT
         <div class="rvrow"><select data-rv="kind" data-i="${i}" aria-label="Type of ${E(e.name)}" ${e.on ? '' : 'disabled'}>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${k === e.kind ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <input type="text" data-rv="cost" data-i="${i}" value="${E(e.cost || '')}" maxlength="30" placeholder="Cost" aria-label="Cost of ${E(e.name)}" ${e.on ? '' : 'disabled'}>
         <input type="text" data-rv="where" data-i="${i}" value="${E(e.where || '')}" maxlength="80" placeholder="Area or address" aria-label="Area or address of ${E(e.name)}" ${e.on ? '' : 'disabled'}></div>
-        <p class="meta">${[...(e.lat !== undefined && TL.km(r.city, e) <= 150 ? ['📍 ' + E(TL.placeFacts({lat:e.lat, lon:e.lon}, from)[0])] : ['Location to confirm']), ...(e.cost && e.costFrom ? [`<span id="rvp${i}">${e.costFrom === 'estimate' ? 'Price: Claude’s estimate, please check' : 'Price: ' + E(e.costFrom)}</span>`] : []), ...TL.placeFacts({vibes:e.vibes}, from).map(E), e.url ? `${e.official ? 'Official site' : 'Link'}: ${E((() => { try { return new URL(e.url).hostname.replace(/^www\./, ''); } catch (x) { return ''; } })())}` : '', e.linkNote ? E(e.linkNote) : '', e.note ? E(e.note) : ''].filter(Boolean).join(' · ')}</p></div></li>`).join('')}</ul>
+        <p class="meta">${[...(e.lat !== undefined && TL.km(r.city, e) <= 150 ? ['📍 ' + E(TL.placeFacts({lat:e.lat, lon:e.lon}, from)[0])] : ['Location to confirm']), ...(e.cost && e.costFrom ? [`<span id="rvp${i}">${e.costFrom === 'estimate' ? 'Price: Claude’s estimate, please check' : 'Price: ' + E(e.costFrom)}${approx(e.cost)}</span>`] : []), ...TL.placeFacts({vibes:e.vibes}, from).map(E), e.url ? `${e.official ? 'Official site' : 'Link'}: ${E((() => { try { return new URL(e.url).hostname.replace(/^www\./, ''); } catch (x) { return ''; } })())}` : '', e.linkNote ? E(e.linkNote) : '', e.note ? E(e.note) : ''].filter(Boolean).join(' · ')}</p></div></li>`).join('')}</ul>
     <div class="row rvbtns"><button class="btn go" type="button" id="rvAdd" ${n ? '' : 'disabled'}>Add ${n} place${n === 1 ? '' : 's'}</button><button class="btn sm" type="button" id="rvCancel">Cancel</button></div></section>`; }
 $('#upReview').addEventListener('input', e => { const t = e.target, i = +t.dataset.i; if (!review || !t.dataset.rv || !review.items[i]) return;
   review.items[i][t.dataset.rv] = t.value; if (t.dataset.rv === 'cost') { review.items[i].costFrom = t.value.trim() ? 'you' : ''; const m = $(`#rvp${i}`); if (m) m.textContent = review.items[i].costFrom ? 'Price: yours' : ''; } if (t.dataset.rv === 'name') { const b = $('#rvAdd'), n = rvCount(); b.textContent = `Add ${n} place${n === 1 ? '' : 's'}`; b.disabled = !n; } });
@@ -676,7 +681,7 @@ $('#upReview').addEventListener('change', e => { const t = e.target; if (!review
   review.items[i].on = t.checked; renderReview(); const c = $(`#rv${i}`); c && c.focus(); });
 $('#upReview').addEventListener('click', e => { const b = e.target.closest('#rvAdd,#rvCancel'); if (!b || !review) return;
   if (b.id === 'rvCancel') { review = null; renderReview(); $('#upMsg').textContent = 'Nothing was added.'; $('#paste').focus(); return; }
-  const pick = review.items.filter(x => x.on && x.name.trim()).map(x => { const c = TL.cleanCard({...x, name: x.name.trim()}); return c && {...c, ...(x.official ? {official: true} : {}), ...(x.vibes && x.vibes.length ? {vibes: x.vibes} : {})}; }).filter(Boolean);
+  const pick = review.items.filter(x => x.on && x.name.trim()).map(x => { const c = TL.cleanCard({...x, name: x.name.trim(), cost: TL.listPrice(x.cost, review.city.country) || x.cost}); return c && {...c, ...(x.official ? {official: true} : {}), ...(x.vibes && x.vibes.length ? {vibes: x.vibes} : {})}; }).filter(Boolean);
   const city = review.city; review = null; renderReview(); addEntries(pick, city); $('#paste').value = ''; const m = $('#upMsg'); m.setAttribute('tabindex', '-1'); m.focus(); });
 // Adds confirmed places as options. Real coordinates are kept when they are near the city; otherwise the spot is marked "location to confirm".
 function addEntries(entries, listCity) { const msg = $('#upMsg'), shared = [];
