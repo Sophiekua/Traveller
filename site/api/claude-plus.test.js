@@ -205,3 +205,41 @@ test('suggest accepts ideas whose city is written as a name, or left out, by the
   assert.equal(r.code, 200);
   assert.deepEqual(r.body.ideas.map(x => [x.name, x.city]), [['Musée Rodin', 'paris'], ['Canal Saint-Martin', 'paris']]);
 });
+
+// POST /api/plus?do=prices: real prices for restaurants in a trip, from a shared cache first, then Google Maps (capped).
+async function prices(body, { cached = [], granted = 6, google = () => ({ places: [] }), env = { GOOGLE_PLACES_KEY: 'g', PLACES_KEY: 'pk' }, auth = AUTH, user = { id: '11111111-2222-4333-8444-555555555555' } } = {}) {
+  const saved = global.fetch, rpcs = [], calls = [];
+  global.fetch = async (u, init) => {
+    u = String(u);
+    if (u.startsWith('https://places.googleapis.com/')) { calls.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => google(JSON.parse(init.body)) }; }
+    if (u.endsWith('/auth/v1/user')) return { ok: !!user, status: user ? 200 : 401, json: async () => user };
+    const name = u.split('/rpc/')[1], args = JSON.parse(init.body); rpcs.push([name, args]);
+    return { ok: true, status: 200, json: async () => (name === 'google_prices_get' ? cached : name === 'use_google' ? granted : null) };
+  };
+  const r = res();
+  try { await P.prices({ method: 'POST', headers: auth ? { authorization: auth } : {}, body }, r, env); } finally { global.fetch = saved; }
+  return { r, rpcs, calls };
+}
+const FOOD = [{ name: 'Le Comptoir', lat: 48.852, lon: 2.339 }, { name: 'Café de Flore', lat: 48.854, lon: 2.333 }, { name: 'Septime', lat: 48.853, lon: 2.381 }];
+
+test('prices: cached prices cost nothing; only the rest go to Google, and every answer is cached', async () => {
+  const google = b => (/Flore/.test(b.textQuery) ? { places: [{ displayName: { text: 'Café de Flore' }, priceRange: { startPrice: { currencyCode: 'EUR', units: '20' }, endPrice: { currencyCode: 'EUR', units: '30' } } }] } : { places: [] });
+  const { r, rpcs, calls } = await prices({ c: 'paris', places: FOOD }, { cached: [{ name_key: 'lecomptoir', cost: '30–40 EUR' }], google });
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.prices, { lecomptoir: '30–40 EUR', cafedeflore: '20–30 EUR' });
+  assert.equal(calls.length, 2, 'Le Comptoir came from the cache');
+  assert.deepEqual(rpcs.find(x => x[0] === 'use_google')[1], { sku: 'places', want: 2 });
+  const put = rpcs.find(x => x[0] === 'google_prices_put')[1];
+  assert.equal(put.c, 'paris'); assert.ok(put.k && put.k !== 'pk', 'the server key is derived, never sent raw');
+  assert.deepEqual(put.rows, [{ name_key: 'cafedeflore', cost: '20–30 EUR' }, { name_key: 'septime', cost: '' }], 'no price is cached too, so it isn’t asked again');
+});
+
+test('prices: no Google allowance means cache only; bad input and signed-out are refused', async () => {
+  const { r, calls, rpcs } = await prices({ c: 'paris', places: FOOD }, { granted: 0, cached: [{ name_key: 'septime', cost: 'Pricey' }] });
+  assert.equal(r.code, 200); assert.deepEqual(r.body.prices, { septime: 'Pricey' }); assert.equal(calls.length, 0);
+  assert.equal(rpcs.some(x => x[0] === 'google_prices_put'), false);
+  assert.equal((await prices({ c: 'paris', places: FOOD }, { auth: null })).r.code, 401);
+  assert.equal((await prices({ c: 'atlantis', places: FOOD })).r.code, 400);
+  assert.equal((await prices({ c: 'paris', places: Array(21).fill(FOOD[0]) })).r.code, 400);
+  assert.equal((await prices({ c: 'paris', places: FOOD }, { env: {} })).r.code, 503);
+});

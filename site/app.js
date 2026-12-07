@@ -56,6 +56,18 @@ async function loadPlaceInfo(cid) { if (!LIVE || !window.DB || !DB.placeInfo || 
   try { const info = TL.cleanPlaceInfo(await DB.placeInfo(cid)), paths = Object.values(info).flatMap(v => v.photos.filter(p => p.path).map(p => p.path)), signed = paths.length ? await DB.sign(paths) : {};
     Object.values(info).forEach(v => { v.photos = v.photos.map(p => ({...p, src: p.src || signed[p.path], mine: !!(p.mine || (p.path && DB.user && p.path.startsWith(DB.user.id + '/')))})).filter(p => p.src); });
     PINFO[cid] = info; if (location.hash === '#options' && trip) renderOptions(); else if (location.hash === '#itinerary' && trip) renderDays(); } catch (x) { PINFO[cid] = {}; } finally { PINFO_LOADING[cid] = false; } }
+// Real restaurant prices (from Google Maps, through a shared cache; see prices in api/claude-plus.js) instead of one
+// typical price per country. Each restaurant is asked about once per visit; the answer is saved on the trip.
+const PRICED = new Set();
+async function loadFoodPrices(cid) { if (!apiSite() || !trip || !window.DB || !DB.token) return;
+  const all = [...trip.options, ...(trip.days || []).flat()].filter(o => o && o.kind === 'food' && !o.cost && isFinite(o.lat) && isFinite(o.lon) && cityOf(o).id === cid);
+  const need = [...new Map(all.map(o => [TL.placeKey(o.name), o])).entries()].filter(([k]) => k && !PRICED.has(cid + '|' + k)).slice(0, 20); if (!need.length) return;
+  need.forEach(([k]) => PRICED.add(cid + '|' + k));
+  try { const token = await DB.token(); if (!token) return;
+    const r = await fetch('/api/plus?do=prices', {method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'}, body:JSON.stringify({c:cid, places:need.map(([, o]) => ({name:o.name, lat:o.lat, lon:o.lon}))})});
+    const got = r.ok ? ((await r.json()) || {}).prices || {} : {}; let n = 0;
+    all.forEach(o => { const v = got[TL.placeKey(o.name)]; if (typeof v === 'string' && v && !/[<>]/.test(v)) { o.cost = v.slice(0, 30); n++; } });
+    if (n) { if (LIVE) queueSave(trip); if (location.hash === '#options') renderOptions(); else if (location.hash === '#itinerary') renderDays(); } } catch (x) { /* keep the typical price */ } }
 const placeInfoOf = o => ((PINFO[cityOf(o).id] || {})[TL.placeKey(o.name)]) || null;
 // What travellers typically spent there (from feedback), for price estimates. Your own spend still wins (see TL.itemCost).
 const withPaid = o => { const i = placeInfoOf(o); return i && i.paid != null ? {...o, paid:i.paid} : o; };
@@ -565,7 +577,7 @@ $('#detForm').addEventListener('submit', async e => { e.preventDefault();
 const members = () => [SELF, ...trip.friends.filter(f => f.st === 'in').map(f => f.h)];
 const dayCaps = t => TL.dayCaps(TL.planStops(t.stops).length, t.flights);
 const quota = () => Math.min(trip.options.length, Math.max(1, Math.round(dayCaps(trip).reduce((a, b) => a + b, 0) * 2)));
-function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPlaceInfo(s.id));
+function renderOptions() { steps(); const t = trip; t.stops.forEach(s => { loadPlaceInfo(s.id); loadFoodPrices(s.id); });
   if (!isMember(t)) t.stops.forEach(s => loadPicks(t, C(s.id))); // fetched again only when the group's tastes or budget change
   if (!isMember(t)) t.stops.forEach(s => { const k = (t.dbId || t.id) + '|' + s.id; if (!FED.has(k)) { FED.add(k); loadCommunity(t, C(s.id)); } }); // places travellers added, once per visit
   $('#h-opt').textContent = t.stops.length > 1 ? `Things to do on your trip` : `Things to do in ${t.city.name}`;
@@ -1056,7 +1068,7 @@ const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
-function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forEach(s => loadPlaceInfo(s.id)); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
+function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forEach(s => { loadPlaceInfo(s.id); loadFoodPrices(s.id); }); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
