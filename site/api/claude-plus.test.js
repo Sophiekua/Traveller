@@ -193,3 +193,14 @@ test('answers split into several text blocks by web search citations are read as
   assert.equal(r.code, 200);
   assert.equal(r.body.ideas[0].note, 'Sculpture garden, pairs with the Louvre day');
 });
+
+test('suggest accepts ideas whose city is written as a name, or left out, by the place’s map point', async () => {
+  const answer = JSON.stringify({ ideas: [
+    { name: 'Musée Rodin', kind: 'sight', lat: 48.855, lon: 2.316, city: 'Paris', note: 'Sculpture garden' },
+    { name: 'Canal Saint-Martin', kind: 'nature', lat: 48.871, lon: 2.365, note: 'Walk by the water' },
+    { name: 'Petra', kind: 'sight', lat: 30.33, lon: 35.44, city: 'Paris' },
+  ] });
+  const { r } = await run('suggest', PLAN, { answer });
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.ideas.map(x => [x.name, x.city]), [['Musée Rodin', 'paris'], ['Canal Saint-Martin', 'paris']]);
+});
