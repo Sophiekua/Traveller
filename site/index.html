@@ -1443,7 +1443,8 @@ function groupStayCard(t, id) { const c = C(id), g = groupStay(t, id), mine = (g
 $('#stayBox').addEventListener('submit', async e => { const f = e.target.closest('[data-gsform]'); if (!f) return; e.preventDefault(); const t = trip, id = f.dataset.gsform, inp = f.querySelector('input'), msg = f.querySelector('.hint'), text = inp.value.trim().slice(0, 120);
   if (!text) { msg.textContent = 'Type where you’re staying.'; inp.focus(); return; }
   f.querySelector('[type=submit]').disabled = true; msg.textContent = 'Finding it on the map…';
-  const got = await geocode(id, text), v = {text, ...(got ? {lat:got.lat, lon:got.lon, label:got.label} : {})};
+  const pick = f._pick && f._pick.text === text ? f._pick : null; f._pick = null;
+  const got = pick || await geocode(id, text), v = {text, ...(got ? {lat:got.lat, lon:got.lon, label:got.label} : {})};
   try { const row = await DB.setStay(t.dbId, id, v); ((t.mstays = t.mstays || {})[id] = t.mstays[id] || {})[SELF] = row; }
   catch (x) { f.querySelector('[type=submit]').disabled = false; msg.textContent = 'That didn’t save. Try again.'; return; }
   if (t.isOwner && got && !((t.stays || {})[id] || {}).lat) { t.stays = t.stays || {}; t.stays[id] = {kind:'address', text, lat:got.lat, lon:got.lon, label:got.label}; if (t.days) t.days = routeDays(t, t.days); queueSave(t); }
@@ -1455,25 +1456,28 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-gsed
     t.stays[id] = {kind:'area', text:'The middle of everyone’s stays', lat:g.mid.lat, lon:g.mid.lon}; setDays(routeDays(t, t.days)); toast('Days now start from the middle of everyone’s stays'); } });
 let stayEdit = null;
 function renderStayBox() { const t = trip, plan = TL.planStops(t.stops);
-  if (groupStayMode(t)) { $('#stayBox').innerHTML = t.stops.filter(s => s.nights > 0).map(s => groupStayCard(t, s.id)).join(''); return; }
+  if (groupStayMode(t)) { // until someone in the group has a place on the map, also suggest the most central area and hotels
+    $('#stayBox').innerHTML = t.stops.filter(s => s.nights > 0).map(s => groupStayCard(t, s.id) + (t.days && !groupStay(t, s.id).known.length ? staySuggest(t, s.id, '', true) : '')).join(''); hydrateStays(); return; }
   $('#stayBox').innerHTML = t.stops.filter(s => s.nights > 0 || (t.stays || {})[s.id]).map(s => { const id = s.id, c = C(id), st = (t.stays || {})[id] || {kind:'none'};
     if (stayEdit === id) return `<div class="staycard"><label for="se-${id}">Where are you staying in ${E(c.name)}?</label><input id="se-${id}" type="text" maxlength="120" value="${E(st.text||'')}" placeholder="Hotel name, address, area or Google Maps link">
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn go" type="button" data-staysave="${id}" style="margin:0">Save</button><button class="btn sm" type="button" data-staycancel style="margin:0">Cancel</button></div><p class="err" id="se-msg" role="status"></p></div>`;
     if (st.lat !== undefined) { const nm = /^https?:/i.test(st.text || '') ? 'Your map link' : TL.shortName(st.text || st.label), sub = st.label && !/^(Hotel|From your map link)$/i.test(st.label) && st.label !== st.text ? st.label : '';
       return `<div class="staycard sb"><span class="sbi" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="currentColor"/></svg></span><div><p class="eyebrow">Staying${t.stops.length > 1 ? ' in ' + E(c.name) : ''}</p><b>${E(nm)}</b>${sub ? `<span class="meta"> · ${E(sub)}</span>` : ''}</div><button class="link" type="button" data-staych="${id}">Change<span class="sr"> where you’re staying in ${E(c.name)}</span></button></div>`; }
-    const items = t.days.filter((d, di) => (plan[di] || t.stops[0].id) === id).flat(), best = TL.bestBase(items);
+    return staySuggest(t, id, st.kind !== 'none' && st.text ? ` We couldn’t find “${E(st.text)}” on the map.` : '', false); }).join(''); hydrateStays(); }
+// "Where to stay": the most central spot for a stop's plan, with nearby hotels. For groups, picking a hotel saves it as where you're staying.
+function staySuggest(t, id, missed, group) { const c = C(id), plan = TL.planStops(t.stops), items = t.days.filter((d, di) => (plan[di] || t.stops[0].id) === id).flat(), best = TL.bestBase(items);
     if (!best) return '';
-    const missed = st.kind !== 'none' && st.text ? ` We couldn’t find “${E(st.text)}” on the map.` : '';
-    return `<div class="staycard sv" data-best="${id}"><svg class="pmap" viewBox="0 0 220 150" role="img" aria-label="Map of your plan in ${E(c.name)}: ${items.length} places and the suggested area to stay"></svg>
+    return `<div class="staycard sv" data-best="${id}"${group ? ' data-group' : ''}><svg class="pmap" viewBox="0 0 220 150" role="img" aria-label="Map of your plan in ${E(c.name)}: ${items.length} places and the suggested area to stay"></svg>
       <div><p class="eyebrow">Where to stay${t.stops.length > 1 ? ' in ' + E(c.name) : ''}</p><h3 data-area-h>Near ${E(best.near)}</h3>
-      <p class="meta" style="margin:0" data-sub>The most central spot for your plan.${missed}</p>
+      <p class="meta" style="margin:0" data-sub>The most central spot for ${group ? 'the group’s' : 'your'} plan.${missed}${group ? ' Pick a hotel to say it’s where you’re staying.' : ''}</p>
       <div class="hchips" data-hotels></div>
-      <div class="svact"><button class="btn sm go" type="button" data-stayuse="${id}" style="margin:0">Plan from here</button><button class="link" type="button" data-staych="${id}">I’ve booked somewhere</button>
-      <a class="link" href="https://www.google.com/maps/search/hotels/@${best.lat.toFixed(4)},${best.lon.toFixed(4)},15z" target="_blank" rel="noopener noreferrer">More hotels${NEWTAB}</a></div></div></div>`; }).join('');
+      <div class="svact">${group ? '' : `<button class="btn sm go" type="button" data-stayuse="${id}" style="margin:0">Plan from here</button><button class="link" type="button" data-staych="${id}">I’ve booked somewhere</button>`}
+      <a class="link" href="https://www.google.com/maps/search/hotels/@${best.lat.toFixed(4)},${best.lon.toFixed(4)},15z" target="_blank" rel="noopener noreferrer">More hotels${NEWTAB}</a></div></div></div>`; }
+function hydrateStays() { const plan = TL.planStops(trip.stops);
   $$('#stayBox [data-best]').forEach(card => { const id = card.dataset.best, items = trip.days.filter((d, di) => (plan[di] || trip.stops[0].id) === id).flat(), best = TL.bestBase(items);
     drawPlan(card, items, best, []);
     hotelsNear(id, best).then(j => { if (!card.isConnected) return; const hs = (j.hotels || []).slice(0, 4); card._hotels = hs;
-      if (j.area) { card.querySelector('[data-area-h]').textContent = j.area; card.querySelector('[data-sub]').textContent = `The most central spot for your plan, near ${best.near}.`; }
+      if (j.area) { card.querySelector('[data-area-h]').textContent = j.area; card.querySelector('[data-sub]').textContent = card.hasAttribute('data-group') ? `The most central spot for the group’s plan, near ${best.near}. Pick a hotel to say it’s where you’re staying.` : `The most central spot for your plan, near ${best.near}.`; }
       card.querySelector('[data-hotels]').innerHTML = hs.map((h, i) => `<button class="hchip" type="button" data-hotel="${id}:${i}" aria-label="Stay at ${E(h.name)}"><span class="hn" aria-hidden="true">${i+1}</span><span class="t">${E(TL.shortName(h.name))}</span></button>`).join('');
       drawPlan(card, items, best, hs); }); }); }
 // The plan map: your places as coloured dots, the suggested area as a soft circle with a house, hotels as numbered markers.
@@ -1495,7 +1499,8 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
   if (b.dataset.stayuse) { const id = b.dataset.stayuse, plan = TL.planStops(t.stops), best = TL.bestBase(t.days.filter((d, di) => (plan[di] || t.stops[0].id) === id).flat()),
       area = (b.closest('.staycard').querySelector('[data-area-h]').textContent || '').replace(/^Near .*/, '');
     t.stays[id] = {kind:'area', text:`Near ${best.near}${area ? ', ' + area : ''}`, lat:best.lat, lon:best.lon}; replan(id, 'Planning from the most central area'); return; }
-  if (b.dataset.hotel) { const [id, i] = b.dataset.hotel.split(':'), h = (b.closest('.staycard')._hotels || [])[+i]; if (!h) return;
+  if (b.dataset.hotel) { const [id, i] = b.dataset.hotel.split(':'), card = b.closest('.staycard'), h = (card._hotels || [])[+i]; if (!h) return;
+    if (card.hasAttribute('data-group')) { const f = $(`[data-gsform="${id}"]`); if (!f) return; f.querySelector('input').value = h.name; f._pick = {text:h.name, lat:h.lat, lon:h.lon, label:h.note || h.name}; f.requestSubmit(); return; }
     t.stays[id] = {kind:'address', text:h.name, lat:h.lat, lon:h.lon, label:h.note || h.name}; replan(id, `Days now start from ${h.name}`); } });
 
 /* ---------- itinerary ---------- */
