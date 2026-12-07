@@ -2,13 +2,17 @@
 -- places (source 'list'), and who added each one is in place_adders. Places from itineraries people save are added
 -- too (source 'api'). Feedback (stars and what people spent) adjusts each place's rating and typical price.
 
+-- Postgres regexes allow at most 255 repeats, so the earlier {1,290} link check failed on every link. Check length separately.
+alter table public.places drop constraint places_url_check,
+  add constraint places_url_check check (url ~ '^https://[^\s<>"'']+$' and char_length(url) <= 298);
+
 alter table public.places add column source text not null default 'traveller' check (source in ('traveller','claude','list','api'));
 update public.places set source = checked;
 
 create table public.place_adders (
   place_id bigint not null references public.places (id) on delete cascade,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  url text check (url is null or (url ~ '^https://[^\s<>"'']{1,290}$')),
+  url text check (url is null or (url ~ '^https://[^\s<>"'']+$' and char_length(url) <= 298)),
   created_at timestamptz not null default now(),
   primary key (place_id, user_id)
 );
@@ -24,7 +28,7 @@ insert into public.places (city_id, name, name_key, kind, lat, lon, added_by, so
   from public.shared_places order by city_id, name_key, created_at
   on conflict (city_id, name_key) do nothing;
 insert into public.place_adders (place_id, user_id, url, created_at)
-  select p.id, s.added_by, case when s.url ~ '^https://[^\s<>"'']{1,290}$' then s.url end, s.created_at
+  select p.id, s.added_by, case when s.url ~ '^https://[^\s<>"'']+$' and char_length(s.url) <= 298 then s.url end, s.created_at
   from public.shared_places s join public.places p on p.city_id = s.city_id and p.name_key = s.name_key
   on conflict do nothing;
 
@@ -38,7 +42,7 @@ returns table (city_id text, name text, name_key text, kind text, lat float8, lo
 language sql immutable set search_path = '' as $$
   select distinct on (r.city_id, r.name_key) r.city_id, left(btrim(r.name), 80), r.name_key,
          case when r.kind in ('food','sight','nature','activity','workshop','shopping','beauty') then r.kind else 'activity' end, r.lat, r.lon,
-         case when r.url ~ '^https://[^\s<>"'']{1,290}$' then r.url end, nullif(left(r.cost, 30), ''), nullif(left(r.note, 120), ''), nullif(left(r.area, 60), '')
+         case when r.url ~ '^https://[^\s<>"'']+$' and char_length(r.url) <= 298 then r.url end, nullif(left(r.cost, 30), ''), nullif(left(r.note, 120), ''), nullif(left(r.area, 60), '')
   from (select * from jsonb_to_recordset(case when jsonb_typeof(rows) = 'array' then rows else '[]'::jsonb end)
           as x(city_id text, name text, name_key text, kind text, lat float8, lon float8, url text, cost text, note text, area text) limit 60) r
   where r.city_id ~ '^[a-z]{2,20}$' and r.name_key ~ '^[a-z0-9]{1,80}$' and char_length(btrim(coalesce(r.name, ''))) between 1 and 80
