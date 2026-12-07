@@ -953,6 +953,22 @@
     return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === m[2] - 1 && d.getUTCDate() === +m[3] ? t : null; }
   function nightsBetween(start, end) { const a = utcDay(start), b = utcDay(end); return a === null || b === null || b < a ? null : Math.round((b - a) / 864e5); }
   function endDate(start, nights) { const a = utcDay(start); return a === null ? '' : new Date(a + (nights || 0) * 864e5).toISOString().slice(0, 10); }
-  const api = { nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  // A place Claude looked up from an uploaded list: like cleanPlace, but a place without a usable map point is kept
+  // (the app finds it later or marks it "location to confirm"). At most 4 vibes. null when there is no real name.
+  function cleanFound(p, city) {
+    if (!p || typeof p !== 'object' || String(p.name == null ? '' : p.name).replace(/\s+/g, ' ').trim().length < 2 || /[<>]/.test(p.name)) return null;
+    let out; try { out = cleanPlace(p, city); } catch (e) { out = cleanPlace({ ...p, lat: city.lat, lon: city.lon }, city); delete out.lat; delete out.lon; }
+    out.vibes = out.vibes.slice(0, 4); return out;
+  }
+  // Pricing, distance and vibe for a review card. from: {lat, lon, label} (the stay, or the city centre).
+  function placeFacts(p, from) {
+    const out = []; if (p.cost) out.push(String(p.cost));
+    if (from && isFinite(p.lat) && isFinite(p.lon) && p.lat !== undefined) { const d = km(from, p);
+      out.push(d < 0.2 ? `Under 200 m from ${from.label}` : `${d < 10 ? +d.toFixed(1) : Math.round(d)} km from ${from.label}`); }
+    if (Array.isArray(p.vibes) && p.vibes.length) out.push('Vibe: ' + p.vibes.join(', '));
+    return out;
+  }
+
+  const api = { cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

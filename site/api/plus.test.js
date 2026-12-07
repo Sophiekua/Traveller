@@ -26,6 +26,7 @@ test('routes: price, checkout, portal, webhook; anything else is 404', async () 
     assert.equal((await call('/api/plus', { method: 'POST', headers: { 'stripe-signature': 't=1,v1=00' }, body: '{}' }, env)).code, 400, 'webhook checks the signature');
     assert.equal((await call('/api/plus?do=curate', { method: 'POST', body: JSON.stringify({ c: 'paris', picks: [] }) }, { ...env, ANTHROPIC_API_KEY: 'k' })).code, 401, 'curate gets its body and needs sign-in');
     assert.equal((await call('/api/plus?do=refine', { method: 'POST', body: '{"days":"x"}' }, { ...env, ANTHROPIC_API_KEY: 'k' })).code, 400, 'refine checks its body');
+    assert.equal((await call('/api/plus?do=analyse', { method: 'POST', body: '{"c":"paris","text":"Louvre"}' }, { ...env, ANTHROPIC_API_KEY: 'k' })).code, 401, 'analyse gets its body and needs sign-in');
     assert.equal((await call('/api/plus?do=nope', { method: 'POST' }, env)).code, 404);
   } finally { global.fetch = saved; }
 });
