@@ -1027,3 +1027,38 @@ test('levelGain says how many points a check-in earned and whether you levelled 
   assert.equal(L.levelGain(50, 50).gained, 0);
   assert.equal(L.levelGain(90, 40).gained, 0, 'never negative');
 });
+
+test('packDays keeps a suggestion’s server signature, so a reloaded trip can still share it', () => {
+  const sig = 'c'.repeat(32);
+  assert.equal(L.packDays([[{ id: 'a', name: 'X', kind: 'food', lat: 1, lon: 2, sig }]])[0][0].sig, sig);
+});
+
+test('signedRows sends only server-signed suggestions, exactly as they were signed', () => {
+  const sig = 'b'.repeat(32), src = ['OpenStreetMap', 'https://www.openstreetmap.org/way/1'];
+  const items = [
+    { name: 'Louvre', kind: 'sight', lat: 48.86, lon: 2.33, blurb: 'Museum', src: 'rec', source: src, cost: '22 EUR', sig, stop: 'paris' },
+    { name: 'Louvre', kind: 'sight', lat: 48.86, lon: 2.33, blurb: 'Museum', src: 'rec', sig, stop: 'paris' },
+    { name: 'Café', kind: 'food', lat: 48.85, lon: 2.34, blurb: '', src: 'rec', sig, stop: 'paris' },
+    { name: 'Unsigned', kind: 'food', lat: 48.85, lon: 2.34, src: 'rec', stop: 'paris' },
+    { name: 'Bad sig', kind: 'food', lat: 48.85, lon: 2.34, src: 'rec', sig: 'zz', stop: 'paris' },
+    { name: 'Mine', kind: 'food', lat: 48.85, lon: 2.34, src: 'added', stop: 'paris' },
+    { name: 'Hidden gem', kind: 'food', lat: 48.85, lon: 2.34, src: 'rec', sig, stop: 'paris' },
+  ];
+  const out = L.signedRows(items, x => x.stop, new Set(['Hidden gem']));
+  assert.deepEqual(out, [
+    { c: 'paris', p: ['Louvre', 'sight', 48.86, 2.33, 'Museum', src, '22 EUR'], s: sig },
+    { c: 'paris', p: ['Café', 'food', 48.85, 2.34, '', null, null], s: sig },
+  ]);
+  assert.equal(L.signedRows(Array.from({ length: 80 }, (_, i) => ({ name: 'P' + i, kind: 'food', lat: 1, lon: 1, blurb: '', src: 'rec', sig })), () => 'paris').length, 60);
+});
+
+test('liveRefresh: reload an open trip now, later (while someone is typing, saving or away) or not at all', () => {
+  const base = { hasTrip: true, view: 'options', hidden: false, editing: false, saving: false };
+  assert.equal(L.liveRefresh(base), 'now');
+  assert.equal(L.liveRefresh({ ...base, view: 'itinerary' }), 'now');
+  assert.equal(L.liveRefresh({ ...base, editing: true }), 'later', 'never swaps the page under a half-typed field');
+  assert.equal(L.liveRefresh({ ...base, saving: true }), 'later', 'never overwrites unsaved changes');
+  assert.equal(L.liveRefresh({ ...base, hidden: true }), 'later');
+  assert.equal(L.liveRefresh({ ...base, view: 'home' }), 'skip');
+  assert.equal(L.liveRefresh({ ...base, hasTrip: false }), 'skip');
+});

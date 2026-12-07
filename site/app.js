@@ -68,8 +68,8 @@ const GENERIC = [['Old town walk','activity','Get your bearings on foot'],['Cent
 Object.entries(window.PLACES || {}).forEach(([id, p]) => { PL[id] = p.items.map(([n,k,la,lo,b,s]) => [n,k,la,lo,b,p.src[s]]); });
 // Claude version: ask Claude for picks once per city, when the trip starts, and keep them in this browser.
 let SAMPLE = null; if (window.claude && claude.use) claude.use('sample').then(s => { SAMPLE = s; }, () => {});
-const AI_KEY = id => 'traveller-picks3-' + id, PLBY = {}, PLSIG = {};
-try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks3-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(17), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; PLSIG[id] = Array.isArray(v && v.sigs) ? v.sigs.filter(x => typeof x === 'string') : []; } }); } catch (x) {}
+const AI_KEY = id => 'traveller-picks4-' + id, PLBY = {}, PLSIG = {};
+try { Object.keys(localStorage).filter(k => k.startsWith('traveller-picks4-')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); const id = k.slice(17), items = Array.isArray(v) ? v : v && v.items, by = Array.isArray(v) ? 'claude' : v && v.by; if (Array.isArray(items) && items.length && !PL[id]) { PL[id] = items; PLBY[id] = by; PLSIG[id] = Array.isArray(v && v.sigs) ? v.sigs.filter(x => typeof x === 'string') : []; } }); } catch (x) {}
 // Picks come from Claude in the Claude version, and from Foursquare and OpenStreetMap (via /api/places) on the live site.
 const apiSite = () => LIVE && !window.TRAVELLER_CONFIG.local;
 const canFetchPicks = () => !!SAMPLE || apiSite();
@@ -81,7 +81,7 @@ const pickSig = t => { const g = groupTastes(t); return TL.tasteKeys([g.trip, ..
 async function fetchPicks(c, sig) {
   if (SAMPLE) return { by:'claude', raw: await SAMPLE.json(picksPrompt(c, trip && trip.budget ? budgetLevel(trip) : undefined)) };
   const [i, p] = (sig || '|').split('|');
-  const r = await fetch('/api/places?v=5&c=' + encodeURIComponent(c.id) + (i ? '&i=' + encodeURIComponent(i) : '') + (p ? '&p=' + p : ''));
+  const r = await fetch('/api/places?v=6&c=' + encodeURIComponent(c.id) + (i ? '&i=' + encodeURIComponent(i) : '') + (p ? '&p=' + p : ''));
   if (!r.ok) throw new Error('Places service ' + r.status);
   return { by:'api', raw: await r.json() };
 }
@@ -135,7 +135,7 @@ async function renderMine() { const box = $('#mineBox'); if (!LIVE || !DB.myShar
 $('#mineList').addEventListener('click', async e => { const b = e.target.closest('[data-unshare]'); if (!b) return; b.disabled = true;
   try { await DB.unsharePlace(isNaN(+b.dataset.unshare) ? b.dataset.unshare : +b.dataset.unshare); toast('No longer shared'); } catch (x) { toast('That didn’t work. Try again.'); }
   renderMine(); $('#paste').focus(); });
-const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb,source,cost],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=(PL[c.id] ? 40 : 8),...(source ? {source} : {}),...(cost ? {cost} : {})}));
+const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb,source,cost,sig],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=(PL[c.id] ? 40 : 8),...(source ? {source} : {}),...(cost ? {cost} : {}),...(sig ? {sig} : {})}));
 const USERS = [['mia_travels','Mia','#ffc2cc'],['raj.k','Raj','#ffe08a'],['lena.w','Lena','#b5f0d3'],['tomo_t','Tomo','#d9d3ff'],['ade.o','Ade','#c9ebff'],['priya','Priya','#ffd6a8']].map(([h,n,c])=>({h,n,c}));
 const VIBES = ['Relaxed','Adventure','Foodie','Culture','Nightlife','Nature','Romantic','Family'], PREFS = ['Museums','Markets','Hidden gems','Shopping','Spa & beauty','Photo spots','Beaches','Live music','Hikes'], DIET = ['Vegetarian','Vegan','Halal','Kosher','Gluten-free','Nut allergy','Dairy-free'];
 const MODES = [['walk','Walking'],['cycle','Cycling'],['transit','Public transport'],['car','Car or taxi']];
@@ -635,7 +635,7 @@ $('#actSearch').addEventListener('submit', async e => { e.preventDefault(); clea
   const addBtn = `<p class="meta">Can’t find it? <button class="link" type="button" id="aaOpen">Add “${E(q)}” yourself</button></p>`;
   if (!apiSite()) { res.innerHTML = addBtn; return; }
   res.innerHTML = `<p class="meta">Searching ${E(c.name)}…</p>`;
-  try { const r = await fetch(`/api/places?c=${encodeURIComponent(c.id)}&q=${encodeURIComponent(q.toLowerCase())}`); const j = r.ok ? await r.json() : { picks: [] };
+  try { const r = await fetch(`/api/places?v=6&c=${encodeURIComponent(c.id)}&q=${encodeURIComponent(q.toLowerCase())}`); const j = r.ok ? await r.json() : { picks: [] };
     const have = new Set(trip.options.map(o => TL.placeKey(o.name)));
     found = (j.picks || []).filter(p => !have.has(TL.placeKey(p.name)) && Object.keys(KINDS).includes(p.kind));
   } catch (x) { found = []; }
@@ -645,7 +645,8 @@ $('#actSearch').addEventListener('submit', async e => { e.preventDefault(); clea
 $('#actRes').addEventListener('click', e => { const b = e.target.closest('[data-found],#aaOpen'); if (!b) return;
   if (b.id === 'aaOpen') { openAdd(actQuery); return; }
   const p = found[+b.dataset.found], c = searchCity(); if (!p) return;
-  trip.options.push({id:`${c.id}-${Date.now()}`, name:p.name, kind:p.kind, lat:p.lat, lon:p.lon, blurb:p.note || 'Found in search', src:'rec', ...(p.url ? {source:[p.source || 'Foursquare', p.url]} : {})});
+  const [name, kind, lat, lon, note, source, cost, sig] = cleanPicks({picks:[p]}, c)[0] || [p.name, p.kind, p.lat, p.lon, p.note];
+  trip.options.push({id:`${c.id}-${Date.now()}`, name, kind, lat, lon, blurb:note || 'Found in search', src:'rec', ...(source ? {source} : p.url ? {source:[p.source || 'Foursquare', p.url]} : {}), ...(cost ? {cost} : {}), ...(sig && note ? {sig} : {})});
   found.splice(+b.dataset.found, 1); b.closest('li').remove(); toast(`Added ${p.name}`); if (LIVE) queueSave(trip); renderOptions(); $('#actQ').focus(); });
 function openAdd(name) { const box = $('#actAdd'); box.hidden = false; $('#aaName').value = name || ''; $('#aaUrl').value = ''; $('#aaMsg').textContent = '';
   $('#aaKind').innerHTML = Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join(''); $('#aaKind').value = TL.guessKind(name || '');
@@ -1453,8 +1454,13 @@ const LV_DONE = {all:'Added. Every traveller can see it on this place', pub:'Add
 // The places database row for an itinerary stop (made on first use).
 // Places in an itinerary you save join the places database (once each), so later trips need fewer API calls.
 const GENERIC_NAMES = new Set(GENERIC.map(g => g[0]));
-function savePlacesOf(t) { if (!LIVE || !DB.savePlaces || !t || !t.days) return; const rows = TL.placeRows(t.days.flat(), x => cityOfItem(x).id, GENERIC_NAMES);
-  if (rows.length) DB.savePlaces(rows).then(() => { t.stops.forEach(s => { delete DBP[s.id]; }); }, () => {}); }
+// Saving an itinerary adds its suggestions to the shared places database. On the live site only places /api/places
+// signed can be added (the server checks), so nobody can slip made-up places or links in for other travellers.
+async function savePlacesOf(t) { if (!LIVE || !t || !t.days) return; const forget = () => t.stops.forEach(s => { delete DBP[s.id]; });
+  if (apiSite()) { const rows = TL.signedRows(t.days.flat(), x => cityOfItem(x).id, GENERIC_NAMES), token = rows.length && DB.token ? await DB.token() : null; if (!token) return;
+    fetch('/api/save-places', {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token}, body:JSON.stringify({rows})}).then(r => r.ok && forget(), () => {}); return; }
+  if (!DB.savePlaces) return; const rows = TL.placeRows(t.days.flat(), x => cityOfItem(x).id, GENERIC_NAMES);
+  if (rows.length) DB.savePlaces(rows).then(forget, () => {}); }
 const cityOfItem = x => { const s = TL.stopOf(x), t = tripOfItem(x); return s && CITIES.some(c => c.id === s) ? C(s) : t ? t.city : trip.city; };
 async function placeIdOf(x) { const c = cityOfItem(x), key = TL.placeKey(x.name); if (!key || !isFinite(x.lat) || !isFinite(x.lon)) throw new Error('no place');
   return DB.ensurePlace({city_id:c.id, name:x.name.slice(0, 80), name_key:key.slice(0, 80), kind:KINDS[x.kind] ? x.kind : 'activity', lat:x.lat, lon:x.lon}); }
@@ -1530,7 +1536,7 @@ let TRIPS = [];
 const ID2H = {};
 const keyOf = id => id === DB.user.id ? SELF : ID2H[id] || 'id:' + id;
 const idOf = h => h === SELF ? DB.user.id : /^id:/.test(h) ? h.slice(3) : (USERS.find(u => u.h === h) || {}).id;
-const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where,vibes}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {}),...(Array.isArray(vibes) && vibes.length ? {vibes:vibes.slice(0, 8)} : {})}));
+const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where,vibes,sig}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {}),...(Array.isArray(vibes) && vibes.length ? {vibes:vibes.slice(0, 8)} : {}),...(typeof sig === 'string' && /^[0-9a-f]{32}$/.test(sig) ? {sig} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
     prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed), times:TL.cleanTimes(t.times, (t.days || []).length), ...(t.sig ? {sig:t.sig} : {})}, options:packOpts(t.options), days:TL.packDays(t.days),
@@ -1620,7 +1626,7 @@ function liveHomeCards() {
   $('#waitTrips').innerHTML = invites.map(t => { const h = keyOf(t.ownerId), u = user(h); return `<div class="note">${av(u.n,u.c)}<p><b>${E(u.n)}</b> invited you to ${E(t.city.name)}</p><button class="btn sm go" type="button" data-trip="${t.dbId}">Vote</button></div>`; }).join('');
   paintDueCheckins();
 }
-async function openTrip(id, view) {
+async function openTrip(id, view, quiet) {
   let t = TRIPS.find(x => x.dbId === id); if (!t) return;
   try { if (t.myStatus === 'invited') { await DB.join(t.dbId); t.myStatus = 'joined'; }
     if (!t.isOwner) { const rows = await DB.trips(), r = rows.find(x => x.id === id); if (r) { const mem = await DB.members([id]), fresh = rowToTrip(r, mem); TRIPS = TRIPS.map(x => x.dbId === id ? fresh : x); t = fresh;
@@ -1632,9 +1638,33 @@ async function openTrip(id, view) {
     t.votes = {}; (await DB.votes(t.dbId)).forEach(v => (t.votes[v.option_id] = t.votes[v.option_id] || []).push(keyOf(v.user_id)));
     t.removals = {}; if (t.days) try { (await DB.removals(t.dbId)).forEach(r => (t.removals[r.item_id] = t.removals[r.item_id] || []).push(keyOf(r.requested_by))); } catch (x) { /* requests show once they load */ }
     t.mstays = {}; try { (await DB.stays(t.dbId)).forEach(r => { (t.mstays[r.stop_id] = t.mstays[r.stop_id] || {})[keyOf(r.user_id)] = r; }); } catch (x) { /* stays show once they load */ }
-    t.going = {}; if (t.days) try { (await DB.attendance(t.dbId)).forEach(a => { (t.going[a.item_id] = t.going[a.item_id] || {})[keyOf(a.user_id)] = !!a.going; }); } catch (x) { /* answers show once they load */ } } catch (x) { toast('Couldn’t load that trip. Try again.'); return; }
-  trip = t; if (!(await regenerate(t))) syncMajority(t); go(view || (t.days ? 'itinerary' : 'options'));
+    t.going = {}; if (t.days) try { (await DB.attendance(t.dbId)).forEach(a => { (t.going[a.item_id] = t.going[a.item_id] || {})[keyOf(a.user_id)] = !!a.going; }); } catch (x) { /* answers show once they load */ } } catch (x) { if (!quiet) toast('Couldn’t load that trip. Try again.'); return; }
+  trip = t; loadedAt = Date.now(); if (!(await regenerate(t))) syncMajority(t); watchTrip(t);
+  if (!quiet) go(view || (t.days ? 'itinerary' : 'options'));
+  return t;
 }
+/* ---------- live group updates: friends' votes, places and itinerary changes show up without a reload ---------- */
+let loadedAt = 0, watching = null, refreshTimer = 0, refreshWanted = false;
+function watchTrip(t) { if (!LIVE || !DB.watchTrip || watching === t.dbId) return; watching = t.dbId;
+  DB.watchTrip(t.dbId, p => { if (!p.by || p.by !== (DB.user || {}).id) queueRefresh(); }).catch(() => { watching = null; }); }
+const queueRefresh = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => refreshTrip(true), 1500); };
+const editing = () => !!$('dialog[open]') || !!(document.activeElement && document.activeElement.matches('input,textarea,select,[contenteditable="true"]'));
+async function refreshTrip(announce) {
+  const plan = TL.liveRefresh({hasTrip:!!(LIVE && trip && trip.dbId), view:location.hash.slice(1), hidden:document.hidden, editing:editing(), saving:pending.size > 0});
+  refreshWanted = plan === 'later'; if (plan !== 'now') return;
+  const view = location.hash.slice(1), a = document.activeElement, focusId = a && a.id, x = scrollX, y = scrollY;
+  const t = await openTrip(trip.dbId, view, true); if (!t || location.hash.slice(1) !== view) return;
+  (view === 'options' ? renderOptions : renderDays)(); scrollTo(x, y);
+  const back = focusId && document.getElementById(focusId); if (back && back !== document.activeElement) back.focus({preventScroll:true});
+  if (announce) toast('Updated with your group’s latest changes');
+}
+// Catch up on anything missed while the tab was in the background, and save straight away when it's being hidden or closed.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (pending.size) { clearTimeout(saveTimer); flushSaves(); } return; }
+  if (refreshWanted || Date.now() - loadedAt > 30000) refreshTrip(refreshWanted);
+});
+addEventListener('pagehide', () => { if (pending.size) { clearTimeout(saveTimer); flushSaves(); } });
+document.addEventListener('focusout', () => { if (refreshWanted) setTimeout(() => refreshWanted && refreshTrip(true), 400); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-trip]'); if (b && LIVE) openTrip(b.dataset.trip); });
 async function liveVote(optionId, on) { try { await DB.vote(trip.dbId, optionId, on); } catch (x) { toast('Your vote didn’t save. Try again.'); const v = trip.votes[optionId] || [], i = v.indexOf(SELF); on ? i > -1 && v.splice(i,1) : v.push(SELF); renderOptions(); } }
 async function liveSaveTrip(t) {
@@ -1652,7 +1682,8 @@ async function syncMemberOptions(t) { const known = t.knownIds = t.knownIds || n
   try { await DB.addMemberOptions(t.dbId, rows); } catch (x) { rows.forEach(r => known.delete(r.id)); toast('Your new places didn’t save. Try again.'); } }
 function queueSave(t) { if (t && t.dbId && !t.isOwner) { syncMemberOptions(t); return; } if (!t || !t.dbId || !t.isOwner) return; pending.set(t.dbId, t); clearTimeout(saveTimer); saveTimer = setTimeout(flushSaves, 700); }
 async function flushSaves() { const list = [...pending.values()]; pending.clear();
-  for (const t of list) { try { await DB.updateTrip(t.dbId, {start_date:t.start, nights:t.nights, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), days:TL.packDays(t.days), options:packOpts(t.options), prefs:tripRow(t).prefs, mode:t.mode, max_km:t.maxKm, saved:!!t.saved}); } catch (x) { toast('Some changes didn’t save. Check your connection.'); } } }
+  for (const t of list) { try { await DB.updateTrip(t.dbId, {start_date:t.start, nights:t.nights, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), days:TL.packDays(t.days), options:packOpts(t.options), prefs:tripRow(t).prefs, mode:t.mode, max_km:t.maxKm, saved:!!t.saved}); } catch (x) { toast('Some changes didn’t save. Check your connection.'); } }
+  if (refreshWanted) refreshTrip(true); }
 async function saveNow(t) { if (t) { pending.set(t.dbId, t); clearTimeout(saveTimer); await flushSaves(); } }
 const tripOfItem = x => TRIPS.find(t => (t.days || []).some(d => d.includes(x))) || trip;
 async function liveRegister(t) {

@@ -50,6 +50,8 @@
       if (typeof p.url === 'string' && trusted(p.url)) item.push([cut(p.source, 40) || new URL(p.url).hostname, p.url]);
       const cost = typeof p.cost === 'string' && /^(Free|[£€$¥₹₩฿]?\s?\d[\d,.]{0,8}(\s?[A-Z]{3})?)$/.test(p.cost.trim()) ? p.cost.trim() : undefined;
       if (cost) { if (item.length < 6) item.push(null); item.push(cost); }
+      // A signature from /api/places, so the server can later check this suggestion is one it gave out.
+      if (typeof p.sig === 'string' && /^[0-9a-f]{32}$/.test(p.sig)) { while (item.length < 7) item.push(null); item.push(p.sig); }
       out.push(item);
     }
     return out;

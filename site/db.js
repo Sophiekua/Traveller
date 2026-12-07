@@ -2,7 +2,10 @@
 (function () {
   const cfg = window.TRAVELLER_CONFIG;
   if (!cfg || !window.supabase) return;
-  const sb = window.supabase.createClient(cfg.url, cfg.key);
+  // keepalive lets a small save finish even if the tab is closing (browsers cap keepalive bodies at 64 KB).
+  const send = (u, o = {}) => fetch(u, typeof o.body === 'string' && o.body.length < 60000 ? { ...o, keepalive: true } : o);
+  const sb = window.supabase.createClient(cfg.url, cfg.key, { global: { fetch: send } });
+  let tripChannel = null;
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const BUCKET = 'photos';
 
@@ -86,6 +89,14 @@
     async findPlace(cityId, key) { return ok(await sb.from('places').select('id,name,kind,listed').eq('city_id', cityId).eq('name_key', key).maybeSingle()); },
     async listedPlaces(cityId) { return ok(await sb.from('places').select('id,name,name_key,kind,lat,lon,url,cost,note,area,vibes,checked').eq('city_id', cityId).eq('listed', true).limit(200)) || []; },
     async contributePlace(p) { return ok(await sb.rpc('contribute_place', { p })); },
+    // Hear when someone else changes a trip (votes, places, members, the itinerary). The database sends a bare
+    // 'changed' ping, with who made the change, on a private channel only that trip's members can join.
+    async watchTrip(id, cb) {
+      if (tripChannel) { sb.removeChannel(tripChannel); tripChannel = null; }
+      if (!id) return;
+      await sb.realtime.setAuth();
+      tripChannel = sb.channel('trip:' + id, { config: { private: true } }).on('broadcast', { event: 'changed' }, m => cb((m && m.payload) || {})).subscribe();
+    },
     async token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : null; },
     async ensurePlace(p) { const row = { city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: this.user.id };
       ok(await sb.from('places').upsert(row, { onConflict: 'city_id,name_key', ignoreDuplicates: true }));

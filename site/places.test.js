@@ -5,14 +5,14 @@ const { MORE_CITIES, PLACES } = require('./places.js');
 const P = require('./places.js');
 const fs = require('node:fs');
 
-// cities already defined in index.html
-const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
+// cities already defined in app.js
+const html = fs.readFileSync(__dirname + '/app.js', 'utf8');
 const BASE = [...html.match(/const CITIES = \[(.*?)\]\.concat/s)[1].matchAll(/\['([a-z]+)','[^']+','[^']+',(-?[\d.]+),(-?[\d.]+)\]/g)].map(m => ({ id: m[1], lat: +m[2], lon: +m[3] }));
 const ALL = [...BASE, ...MORE_CITIES.map(([id, , , lat, lon]) => ({ id, lat, lon }))];
 const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop'];
 const km = (a, b) => { const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 
-test('index.html cities were found', () => assert.ok(BASE.length > 40));
+test('app.js cities were found', () => assert.ok(BASE.length > 40));
 
 test('city ids are unique, short lowercase words, with real coordinates', () => {
   const ids = ALL.map(c => c.id);
@@ -101,4 +101,12 @@ test('picksPrompt mentions the budget when there is one', () => {
 test('cleanPicks keeps a plain entry price', () => {
   const out = cleanPicks({ picks: [good(1, { cost: '22 EUR' }), good(2, { cost: 'Free' }), good(3, { cost: '<script>' }), good(4)] }, LIS);
   assert.deepEqual(out.map(i => i[6]), ['22 EUR', 'Free', undefined, undefined]);
+});
+
+test('cleanPicks keeps a server signature as the 8th field, padding link and cost with null', () => {
+  const sig = 'a'.repeat(32);
+  const [a] = cleanPicks({ picks: [good(1, { sig })] }, LIS);
+  assert.equal(a.length, 8); assert.equal(a[7], sig);
+  const [b] = cleanPicks({ picks: [good(1, { sig: 'not hex!', url: undefined })] }, LIS);
+  assert.ok(b.length <= 7, 'a bad signature is dropped');
 });
