@@ -49,8 +49,24 @@ test('the itinerary has one Add a stop button back to options, not one per day',
 
 test('the itinerary carousel is keyboard friendly and has an expand-all view', () => {
   const app = read('app.js');
-  assert.match(app, /\['carousel', '5 at a time'\]/);
-  assert.match(app, /\['full', 'See all days'\]/);
+  assert.match(app, /\['carousel', 'Carousel'\]/);
+  assert.match(app, /\['full', 'All days'\]/);
   assert.match(app, /ArrowRight/);
   assert.match(html, /id="itRecs"/);
+});
+
+test('the itinerary toolbar is a few icon buttons plus a More menu', () => {
+  assert.match(html, /<details class="menu tbm" id="itMore">/);
+  const more = html.slice(html.indexOf('id="itMore"'), html.indexOf('</details>', html.indexOf('id="itMore"')));
+  for (const id of ['rebuild', 'refine', 'itPeople', 'itDel', 'itLeave']) assert.match(more, new RegExp(`id="${id}"`), id + ' is in More');
+  assert.match(html, /id="undo"[^>]*aria-label="Undo"/);
+  assert.match(html, /id="share"[^>]*aria-label="Share or export"/);
+});
+
+test('stops are compact with an expand button and a small price adjust icon', () => {
+  const app = read('app.js');
+  assert.match(app, /data-xp="\$\{E\(x\.id\)\}" aria-expanded="\$\{open\}" aria-controls="\$\{xid\}"/);
+  assert.match(app, /class="adj"/);
+  assert.doesNotMatch(app, /Set spend/);
+  assert.match(app, /Log spend/, 'asks for actual spend once the day has come');
 });

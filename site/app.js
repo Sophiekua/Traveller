@@ -28,7 +28,12 @@ const ICON_PATHS = {
   spark:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/>',
   list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
-  people:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/>'};
+  people:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/>',
+  chev:'<path d="M6 9l6 6 6-6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  route:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>', check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  slides:'<rect x="3" y="5" width="5" height="14" rx="1.5"/><rect x="9.5" y="5" width="5" height="14" rx="1.5"/><rect x="16" y="5" width="5" height="14" rx="1.5"/>',
+  oneday:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16M9 13h6"/>', alldays:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>',
+  today:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'};
 const ico = (k, cls) => `<svg class="gi${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICON_PATHS[k] || ICON_PATHS.activity}</svg>`;
 // Photo carousel: swipe or scroll on touch, Previous and Next buttons, and a counter for screen readers and sighted users alike.
 function carousel(photos, label, report) { if (!photos.length) return ''; const many = photos.length > 1;
@@ -1038,21 +1043,24 @@ function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forE
     const seq = [...(from0 ? [from0] : []), ...d, ...(tail ? [outA || base] : [])], real = TL.realLegs(est.filter(Boolean), routesFor(cid, seq, [...new Set(est.filter(Boolean).map(l => l.mode))]));
     let ri = 0; const lg = est.map(l => { if (!l) return null; const r = real[ri++], cost = TL.legCost(r.km, r.mode, fares); tMins += r.mins; tCost += cost; anyReal = anyReal || r.real;
       return {...l, km: r.km, mins: r.mins, cost, real: r.real, via: TL.viaText(r.via), over: r.km > t.maxKm && !/(^|>)air/.test(l.key)}; });
-    const tl = tail ? lg.pop() : null, legRow = (l, to) => `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(to)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}${l.via ? `<span class="via">${E(l.via)}</span>` : ''}</span></li>`;
+    const tl = tail ? lg.pop() : null, legRow = (l, to) => `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(to)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)}${l.over ? ` · ${l.km.toFixed(1)} km, over your limit` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>`;
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
     const tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map(x => (t.times && t.times.i[x.id]) || {}), mins, win[1], tl ? tl.mins : 0), canT = canTime(t);
-    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span>${canT ? `<button class="link dr" type="button" data-dr="${di}" aria-label="Day ${di+1} hours, ${hm(win[0])} to ${hm(win[1])}. Change">${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="link ci" type="button" data-ci="${di}">${checksOf(t).some(c => c.day === di) ? 'Edit check-in' : 'Check in'}<span class="sr"> for day ${di+1}</span></button>` : ''}</h3>` +
-     ((sp => { spendAll += sp; return `<p class="meta" style="margin:-4px 0 8px">${d.length > 1 || base ? `Travel: ${tMins} min · ${CT(tCost)} · ` : ''}Spend ~${M(sp)} each</p>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
+    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 class="dh" id="dh${di}"><span class="dn">Day ${di+1}</span> <span class="dd">${dayStr(addDays(start,di))}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''}</span></h3>` +
+     `<div class="dtools">${canT ? `<button class="chipb dr" type="button" data-dr="${di}" aria-label="Day ${di+1} hours, ${hm(win[0])} to ${hm(win[1])}. Change">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? 'Edit check-in' : 'Check in'}<span class="sr"> for day ${di+1}</span></button>` : ''}` +
+     ((sp => { spendAll += sp; return `<p class="dsum">${d.length > 1 || base ? `<span>${ico('route')}${tMins} min<span class="sr"> travelling</span></span>` : ''}<span>${ico('coin')}~${M(sp)}<span class="sr"> each</span></span></p></div>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
      (tms.over && d.length ? `<p class="meta tight" style="margin:-4px 0 8px">Runs until ${hm(tms.end % 1440)}, past ${hm(win[1])}. Shorten a stay or move something to another day.</p>` : '') + '<ol>' +
      (inA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">Land at ${E(arrA.name)} (${E(arrA.code)})${fl.arr.time ? ' at ' + E(fl.arr.time) : ''}${fl.arr.flight ? ' · ' + E(fl.arr.flight) : ''}</span></li>`
        : base && d.length ? `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Start: ${E(base.name)}</span></li>` : '') +
      d.map((x,i) => { const l = lg[i], sl = tms.slots[i], time = `${hm(sl.start % 1440)}–${hm(sl.end % 1440)}`, tightTxt = sl.tight ? 'Tight: travel from the last stop takes longer' : '';
-      return (l ? `<li class="leg${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)} · ${l.km.toFixed(1)} km${l.over?' · over your limit':''}${l.via ? `<span class="via">${E(l.via)}</span>` : ''}</span></li>` : '') +
-      `<li class="item" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span>${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(x.name)} from ${time.replace('–', ' to ')}${sl.set ? ', set by you' : ''}${tightTxt ? '. ' + tightTxt : ''}. Change timing">${time}${sl.tight ? '<small>Tight</small>' : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}
-       <details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
+      const lr = (l ? `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)}${l.over ? ` · ${l.km.toFixed(1)} km, over your limit` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>` : '');
+      const open = OPEN.has(x.id), xid = `xp-${di}-${i}`;
+      return lr + `<li class="item cmp" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span>
+       <div class="im"><b>${E(x.name)}</b><span class="isub">${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(x.name)} from ${time.replace('–', ' to ')}${sl.set ? ', set by you' : ''}${tightTxt ? '. ' + tightTxt : ''}. Change timing">${time}${sl.tight ? ' <small>Tight</small>' : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}${priceBit(t, x, di, i, started)}</span></div>
+       <span class="iact"><button type="button" class="xp" data-xp="${E(x.id)}" aria-expanded="${open}" aria-controls="${xid}" aria-label="Details for ${E(x.name)}">${ico('chev')}</button><details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
-       ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `<button type="button" data-rmv>Remove</button>`}</div></details>
-       <b style="grid-column:2/4">${E(x.name)}</b>${spendBit(t, x, di, i)}<span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${askBits(x, t)}${goingBits(x)}${started ? rateBits(x) : ''}</li>`; }).join('') +
+       ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `<button type="button" data-rmv>Remove</button>`}</div></details></span>${askBits(x, t)}
+       <div class="ixp" id="${xid}"${open ? '' : ' hidden'}>${priceNote(t, x)}<span>${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${goingBits(x)}${started ? rateBits(x) : ''}</div></li>`; }).join('') +
      (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? `Leave for ${E(depA.name)} by ${hm(Math.max(0, Math.floor(leaveBy / 15) * 15))}` : `Fly from ${E(depA.name)}`} · flight ${fl.dep.time ? 'at ' + E(fl.dep.time) : ''}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
        : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Check in: ${E(base.name)}</span></li>`) : '') +
      `</ol>${d.length ? '' : inA || outA ? '<p class="meta">Travel day. Drag something here if you have time.</p>' : '<p class="meta">Free day. Drag something here, or use Add a stop above.</p>'}` + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
@@ -1060,28 +1068,37 @@ function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forE
 $('#itAdd').onclick = () => go('options');
 // Views: "Today" while the trip is on (that day plus a map), "5 at a time" (a carousel of day cards, the default),
 // "One day + map", or "See all days" (every card at once).
-let itFor = null, itView = 'carousel', itDay = 0, itPage = 0, itDir = 0;
+let itFor = null, itView = 'carousel', itDay = 0, itPage = 0, itDir = 0, itPer = 5;
+const OPEN = new Set(), VICO = {today:'today', carousel:'slides', day:'oneday', full:'alldays'};
 function todayIndex(t) { const n = (t.days || []).length, i = Math.round((today - parseDate(t.start)) / 864e5); return TL.tripOn(t.start, n, new Date()) && i >= 0 && i < n ? i : -1; }
 function applyView(t) { const n = t.days.length, ti = todayIndex(t);
-  if (itFor !== t) { itFor = t; itView = ti >= 0 ? 'today' : 'carousel'; itDay = Math.max(0, ti); itPage = TL.carouselPageOf(itDay); }
+  if (itFor !== t) { itFor = t; itView = ti >= 0 ? 'today' : 'carousel'; itDay = Math.max(0, ti); itPage = TL.carouselPageOf(itDay, itPer); }
   if (itView === 'today' && ti < 0) itView = 'carousel'; if (itView === 'today') itDay = ti; itDay = Math.max(0, Math.min(n - 1, itDay));
-  const cp = TL.carousel(n, itPage); itPage = cp.page;
-  const views = [...(ti >= 0 ? [['today', 'Today']] : []), ['carousel', '5 at a time'], ['day', 'One day + map'], ['full', 'See all days']];
+  const per = TL.carouselPer($('#days').clientWidth || innerWidth); if (per !== itPer) { itPage = TL.carouselPageOf(TL.carousel(n, itPage, itPer).from, per); itPer = per; }
+  const cp = TL.carousel(n, itPage, itPer); itPage = cp.page;
+  const views = [...(ti >= 0 ? [['today', 'Today']] : []), ['carousel', 'Carousel'], ['day', 'One day'], ['full', 'All days']];
   const range = cp.to - cp.from > 1 ? `Days ${cp.from + 1}–${cp.to} of ${n}` : `Day ${cp.from + 1} of ${n}`;
-  $('#itNav').innerHTML = (n > 1 || ti >= 0 ? `<div class="chips" role="group" aria-label="Show">${views.map(([k, l]) => `<button type="button" class="chip" data-itv="${k}" aria-pressed="${itView === k}">${l}</button>`).join('')}</div>` : '') +
+  $('#itNav').innerHTML = (n > 1 || ti >= 0 ? `<div class="chips" role="group" aria-label="Show">${views.map(([k, l]) => `<button type="button" class="chip" data-itv="${k}" aria-pressed="${itView === k}">${ico(VICO[k])}${l}</button>`).join('')}</div>` : '') +
     (itView === 'day' ? `<div class="dnav"><button class="btn sm" type="button" data-itd="-1" ${itDay ? '' : 'disabled'} aria-label="Previous day">‹</button><b aria-live="polite">Day ${itDay + 1} of ${n}</b><button class="btn sm" type="button" data-itd="1" ${itDay < n - 1 ? '' : 'disabled'} aria-label="Next day">›</button></div>` : '') +
     (itView === 'carousel' && cp.pages > 1 ? `<div class="dnav cnav" role="group" aria-label="Pages of days. Left and right arrow keys move between pages"><button class="btn sm" type="button" data-itp="-1" ${cp.page ? '' : 'disabled'} aria-label="Previous days">‹</button><b aria-live="polite">${range}</b><button class="btn sm" type="button" data-itp="1" ${cp.page < cp.pages - 1 ? '' : 'disabled'} aria-label="Next days">›</button>` +
-      `<span class="pdots">${Array.from({length:cp.pages}, (_, i) => `<button type="button" data-itpg="${i}" aria-label="Days ${i * 5 + 1} to ${Math.min(n, i * 5 + 5)}" aria-current="${i === cp.page}"></button>`).join('')}</span></div>` : '');
-  const one = itView === 'day' || itView === 'today', car = itView === 'carousel', box = $('#days'); box.classList.toggle('one', one); box.classList.toggle('car', car);
+      `<span class="pdots">${Array.from({length:cp.pages}, (_, i) => `<button type="button" data-itpg="${i}" aria-label="Days ${i * itPer + 1} to ${Math.min(n, i * itPer + itPer)}" aria-current="${i === cp.page}"></button>`).join('')}</span></div>` : '');
+  const one = itView === 'day' || itView === 'today', car = itView === 'carousel', box = $('#days'); box.classList.toggle('one', one); box.classList.toggle('car', car); box.style.setProperty('--per', itPer);
   box.dataset.dir = itDir < 0 ? 'back' : 'fwd'; box.classList.toggle('anim', !!itDir); itDir = 0;
   if (car) { box.setAttribute('aria-roledescription', 'carousel'); box.setAttribute('aria-label', range); } else { box.removeAttribute('aria-roledescription'); box.removeAttribute('aria-label'); }
   $$('#days > section.day').forEach(sec => { const di = +sec.dataset.day; sec.hidden = one ? di !== itDay : car ? di < cp.from || di >= cp.to : false; if (car) sec.style.setProperty('--n', di - cp.from); });
   if (one) box.insertAdjacentHTML('beforeend', dayMap(t, itDay)); }
-function itPageBy(step, to) { const cp = TL.carousel(trip.days.length, to != null ? to : itPage + step); if (cp.page === itPage) return false; itDir = cp.page - itPage; itPage = cp.page; renderDays(); return true; }
+function itPageBy(step, to) { const cp = TL.carousel(trip.days.length, to != null ? to : itPage + step, itPer); if (cp.page === itPage) return false; itDir = cp.page - itPage; itPage = cp.page; renderDays(); return true; }
 $('#itNav').addEventListener('click', e => { const v = e.target.closest('[data-itv]'), d = e.target.closest('[data-itd]'), p = e.target.closest('[data-itp],[data-itpg]'); if (!v && !d && !p) return;
   if (p) { const pg = p.dataset.itpg, st = p.dataset.itp; itPageBy(+st || 0, pg != null ? +pg : null); const f = $(pg != null ? `[data-itpg="${pg}"]` : `[data-itp="${st}"]:not([disabled])`) || $('[data-itp]:not([disabled])'); f && f.focus(); return; }
-  if (v) { const was = itView; itView = v.dataset.itv; if (itView === 'day' && todayIndex(trip) >= 0) itDay = todayIndex(trip); else if (itView === 'day' && was === 'carousel') itDay = TL.carousel(trip.days.length, itPage).from; if (itView === 'carousel' && was !== 'carousel') itPage = TL.carouselPageOf(itDay); } else itDay += +d.dataset.itd;
+  if (v) { const was = itView; itView = v.dataset.itv; if (itView === 'day' && todayIndex(trip) >= 0) itDay = todayIndex(trip); else if (itView === 'day' && was === 'carousel') itDay = TL.carousel(trip.days.length, itPage, itPer).from; if (itView === 'carousel' && was !== 'carousel') itPage = TL.carouselPageOf(itDay, itPer); } else itDay += +d.dataset.itd;
   renderDays(); const f = $(v ? `[data-itv="${itView}"]` : `[data-itd="${d.dataset.itd}"]:not([disabled])`) || $('[data-itd]:not([disabled])') || $('[data-itv]'); f && f.focus(); });
+// A different screen width can fit a different number of cards.
+let itRz = 0; addEventListener('resize', () => { clearTimeout(itRz); itRz = setTimeout(() => { if (trip && location.hash === '#itinerary' && itView === 'carousel' && TL.carouselPer($('#days').clientWidth) !== itPer) renderDays(); }, 200); });
+// The More menu closes after a choice; focus goes back to it unless a dialog opened.
+$('#itMore').addEventListener('click', e => { if (!e.target.closest('div button')) return; setTimeout(() => { const m = $('#itMore'); m.open = false; if (!document.querySelector('dialog[open]') && !document.activeElement.closest('dialog')) m.querySelector('summary').focus(); }); });
+// On touch screens a sideways swipe on the cards pages the carousel.
+let swX = null, swY = 0; $('#days').addEventListener('touchstart', e => { swX = itView === 'carousel' && e.touches.length === 1 ? e.touches[0].clientX : null; swY = e.touches[0].clientY; }, {passive:true});
+$('#days').addEventListener('touchend', e => { if (swX == null) return; const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; swX = null; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) itPageBy(dx < 0 ? 1 : -1); }, {passive:true});
 // Left and right arrow keys page the carousel from its controls.
 $('#itNav').addEventListener('keydown', e => { if (itView !== 'carousel' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !e.target.closest('.cnav')) return;
   e.preventDefault(); if (itPageBy(e.key === 'ArrowRight' ? 1 : -1)) { const f = $(`[data-itpg="${itPage}"]`); f && f.focus(); } });
@@ -1126,6 +1143,8 @@ document.addEventListener('toggle', e => { const m = e.target; if (!(m instanceo
 document.addEventListener('click', e => { if (!e.target.closest('details.menu')) $$('details.menu[open]').forEach(x => { x.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const m = document.activeElement && document.activeElement.closest && document.activeElement.closest('details.menu[open]'); if (m) { m.open = false; m.querySelector('summary').focus(); } });
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
+  if (b.dataset.xp) { const on = b.getAttribute('aria-expanded') !== 'true', panel = document.getElementById(b.getAttribute('aria-controls')); on ? OPEN.add(b.dataset.xp) : OPEN.delete(b.dataset.xp);
+    b.setAttribute('aria-expanded', on); if (panel) panel.hidden = !on; return; }
   if (b.dataset.go) { setGoing(b.dataset.go, b.dataset.v === '1'); return; }
   if (b.dataset.mv) { const [d,i] = b.dataset.mv.split(',').map(Number), id = it.dataset.id, cur = trip.days.findIndex(x => x.some(y => y.id === id)), ci = trip.days[cur].findIndex(y => y.id === id);
     setDays(TL.moveItem(trip.days, id, d, d === cur && i > ci ? i-1 : i)); toast(`Moved to day ${d+1}`); }
@@ -1287,16 +1306,21 @@ $('#tmClose').onclick = () => { $('#tmDlg').close(); const b = $(tmNow.b); b && 
 // Spend per stop: what you spent (once the day has come) or plan to spend, per person. It replaces our estimate in the day's total,
 // and what people actually spent becomes the place's typical price for other travellers.
 const dayCome = (t, di) => addDays(parseDate(t.start), di) <= today;
-function spendBit(t, x, di, i) { const tier = TL.priceTier(cityOfItem(x).country), own = typeof x.spend === 'number', c = TL.itemCost(withPaid(x), tier), word = dayCome(t, di) ? 'Spent' : 'Plan to spend';
-  const txt = own ? `${word} ${c === 0 ? 'nothing' : M(c) + ' each'}` : c === 0 ? 'Probably free' : `About ${M(c)} each`;
-  return canTime(t) ? `<button type="button" class="link sp" data-sp="${di},${i}" aria-label="${E(x.name)}: ${txt}. ${own ? 'Change' : 'Set what you spent or plan to spend'}">${ico('coin')}<span>${txt}<span aria-hidden="true">${own ? ' · Change' : ' · Set spend'}</span></span></button>`
-    : `<span class="meta sp">${ico('coin')}<span>${txt}</span></span>`; }
+function priceBit(t, x, di, i, started) { const tier = TL.priceTier(cityOfItem(x).country), own = typeof x.spend === 'number', c = TL.itemCost(withPaid(x), tier);
+  const txt = c === 0 ? 'Free' : (own ? '' : '~') + M(c), said = own ? `${dayCome(t, di) ? 'You spent' : 'You plan to spend'} ${c === 0 ? 'nothing' : M(c) + ' each'}` : c === 0 ? 'Probably free' : `About ${M(c)} each`;
+  const pill = `<span class="pr${own ? ' own' : ''}" title="${said}">${ico('coin')}<span aria-hidden="true">${txt}</span><span class="sr">${said}</span></span>`;
+  if (!canTime(t)) return pill;
+  if (started && dayCome(t, di) && !own) return pill + `<button type="button" class="logsp" data-sp="${di},${i}">Log spend<span class="sr"> at ${E(x.name)}</span></button>`;
+  return pill + `<button type="button" class="adj" data-sp="${di},${i}" aria-label="Adjust price for ${E(x.name)}" title="Adjust price">${ico('edit')}</button>`; }
+// In a stop's details: where its price comes from.
+function priceNote(t, x) { const src = TL.priceSource(withPaid(x));
+  return `<p class="psrc">${ico('coin')}<span>${src.key === 'you' ? 'Your price' : 'Estimate'} from ${E(src.text)}${src.key === 'typical' ? ` in ${E(cityOfItem(x).country)}` : ''}.</span></p>`; }
 let spNow = null;
 document.addEventListener('click', e => { const b = e.target.closest('[data-sp]'); if (!b || !trip) return; const t = trip, [di, i] = b.dataset.sp.split(',').map(Number), x = t.days[di][i]; if (!x) return;
   spNow = {t, x, di, b:`[data-sp="${di},${i}"]`}; const past = dayCome(t, di), cur = TL.CURRENCIES[CUR()];
-  $('#spTitle').textContent = x.name; $('#spLbl').textContent = past ? 'What did you spend there, per person?' : 'What do you plan to spend there, per person?';
+  $('#spTitle').textContent = x.name; $('#spLbl').textContent = past ? 'What did you spend there, per person?' : 'What does it really cost, per person?';
   $('#spSym').textContent = cur.s.trim(); $('#spAmt').value = typeof x.spend === 'number' ? String(Math.round(x.spend * cur.r)) : '';
-  $('#spHint').textContent = past ? 'Other travellers see a typical price once a few people have said what they spent. Your name is never shown.' : 'This replaces our estimate in your day’s spend. Leave empty to use the estimate.';
+  $('#spHint').textContent = past ? 'Other travellers see a typical price once a few people have said what they spent. Your name is never shown.' : 'Price looks off? Enter the right one and it replaces our estimate. Leave it empty to go back to the estimate.';
   $('#spMsg').textContent = ''; $('#spDlg').showModal(); $('#spAmt').focus(); });
 function spDone(v) { const {t, x, di} = spNow; if (v == null) delete x.spend; else x.spend = v; $('#spDlg').close(); renderDays(); if (LIVE && t.dbId) queueSave(t);
   if (LIVE && dayCome(t, di)) placeIdOf(x).then(id => DB.spentAt(id, v == null ? null : v)).then(() => { delete PINFO[cityOfItem(x).id]; }).catch(() => {});
