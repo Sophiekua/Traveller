@@ -391,13 +391,40 @@ $('#topList').addEventListener('click', e => { const b = e.target.closest('[data
 $('#cityList').addEventListener('click', e => { const b = e.target.closest('[data-city]'); b && pick(C(b.dataset.city)); });
 
 /* ---------- details ---------- */
+// Popular picks stay as chips; anything else found by search joins them once picked.
+const chipsFor = (k, set) => k === 'diet' ? DIET : TL.shownStyles(k === 'vibes' ? VIBES : PREFS, set);
+// Holiday style search: an ARIA 1.2 combobox with a listbox of matches. k is the chip group's data attribute
+// (set: trip details, ts: trip settings, ed: edit profile); its sets are read when used, since they're rebuilt on open.
+const SF_SETS = {set:() => trip, ts:() => tsDraft, ed:() => draft};
+function styleFind(box) { const k = box.dataset.sf, inp = box.querySelector('input'), ul = box.querySelector('[role=listbox]'), say = box.querySelector('[role=status]'); let res = [], act = -1;
+  const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); act = -1; };
+  const mark = () => { [...ul.querySelectorAll('[role=option]')].forEach((li, i) => li.setAttribute('aria-selected', i === act));
+    if (act >= 0) { inp.setAttribute('aria-activedescendant', `${ul.id}-${act}`); ul.children[act].scrollIntoView({block:'nearest'}); } else inp.removeAttribute('aria-activedescendant'); };
+  const show = () => { const s = SF_SETS[k](), q = inp.value.trim(); if (!s || !q) { close(); say.textContent = ''; return; }
+    res = TL.searchStyles(q, {exclude:[...s.vibes, ...s.prefs]}); act = res.length ? 0 : -1;
+    ul.innerHTML = res.length ? res.map((n, i) => `<li role="option" id="${ul.id}-${i}" data-sfv="${E(n)}" aria-selected="false">${E(n)} <span class="hint">${TL.styleGroup(n) === 'vibes' ? 'vibe' : 'interest'}</span></li>`).join('')
+      : `<li class="sfnone">No styles match “${E(q)}”. Try a shorter or different word.</li>`;
+    ul.hidden = false; inp.setAttribute('aria-expanded', 'true'); mark();
+    say.textContent = res.length ? `${res.length} style${res.length === 1 ? '' : 's'} found. Use the up and down arrows to choose, then Enter.` : 'No styles found.'; };
+  const pick = n => { const s = SF_SETS[k](), g = TL.styleGroup(n); if (!s || !g) return; s[g].add(n);
+    const el = document.querySelector(`[data-${k}="${g}"]`); chipSet(el, chipsFor(g, s[g]), s[g]); const b = [...el.children].find(c => c.dataset.v === n); if (b) b.classList.add('new');
+    inp.value = ''; close(); say.textContent = `Added ${n} to ${g === 'vibes' ? 'holiday vibe' : 'things you love'}.`; inp.focus(); };
+  inp.addEventListener('input', show);
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (ul.hidden) show(); else if (res.length) { act = (act + (e.key === 'ArrowDown' ? 1 : -1) + res.length) % res.length; mark(); } }
+    else if (e.key === 'Enter' && !ul.hidden) { e.preventDefault(); if (act >= 0) pick(res[act]); }
+    else if (e.key === 'Escape' && !ul.hidden) { e.preventDefault(); e.stopPropagation(); close(); } });
+  inp.addEventListener('blur', close);
+  ul.addEventListener('mousedown', e => e.preventDefault());
+  ul.addEventListener('click', e => { const li = e.target.closest('[data-sfv]'); if (li) pick(li.dataset.sfv); }); }
+$$('[data-sf]').forEach(styleFind);
 function chipSet(el, all, set) { el.innerHTML = all.map(v => `<button type="button" class="chip" aria-pressed="${set.has(v)}" data-v="${E(v)}">${E(v)}</button>`).join(''); }
 function renderDetails() { steps(); const t = trip;
   const multi = t.multi || t.stops.length > 1;
   $('#detSub').textContent = `${multi ? t.stops.map(s => C(s.id).name).join(' → ') : `${t.city.name}, ${t.city.country}`}${t.nights === 0 ? ', day trip' : ''}. We filled this in from your saved travel style.`;
   $('#lenBox').hidden = multi; $('#stopsBox').hidden = !multi; renderStops();
   $('#start').value = t.start; $('#start').min = isoLocal(today); showEnd(); $('#people').textContent = t.people === 1 ? 'Just me' : `${t.people} people`;
-  $$('[data-set]').forEach(el => chipSet(el, {vibes:VIBES,prefs:PREFS,diet:DIET}[el.dataset.set], t[el.dataset.set]));
+  $$('[data-set]').forEach(el => chipSet(el, chipsFor(el.dataset.set, t[el.dataset.set]), t[el.dataset.set]));
   $('#modes').innerHTML = MODES.map(([k,l]) => `<button type="button" class="chip" role="radio" aria-checked="${t.mode===k}" data-mode="${k}">${l}</button>`).join('');
   $('#range').value = t.maxKm; rangeText(); renderFriends(); renderStays(); renderFlights(); renderBudget(); }
 /* ---------- flights: start day 1 at the airport and end the last day in time to fly ---------- */
@@ -577,7 +604,7 @@ function budgetPill(o) { const b = TL.cleanBudget(trip.budget), tier = TL.priceT
   return `<li class="${pricey ? 'pricey' : 'fits'}">${ico(pricey ? 'warn' : 'ok')}<span>${price} · ${pricey ? '<b>pricey for your budget</b>' : 'fits your budget'}</span></li>`; }
 function optCard(o, r, size) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
   r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; const match = r.tags.length > 0;
-  const why = match ? `Suits ${r.tags.slice(0, 3).map(E).join(', ')}${size > 1 && r.fans ? ` · ${r.fans} of ${size} of you` : ''}` : '';
+  const why = match ? `Suits ${[...new Set([...(r.why || []), ...r.tags])].slice(0, 3).map(E).join(', ')}${size > 1 && r.fans ? ` · ${r.fans} of ${size} of you` : ''}` : '';
   const from = o.src==='list' ? ['list','From your list'] : o.src==='community' ? ['people','From travellers'] : o.src==='db' ? ['people','From the Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
   const info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${r.top ? `<span class="vibe top">${ico('star')}Top pick${size > 1 ? ' for your group' : ''}</span>` : match ? `<span class="vibe">${ico('spark')}Your vibe</span>` : ''}</div>
@@ -1398,7 +1425,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-ci]'
 let tsDraft = null;
 document.addEventListener('click', e => { if (!e.target.closest('[data-ts-open]') || !trip) return; const t = trip, b = TL.cleanBudget(t.budget), ro = isMember(t);
   tsDraft = {vibes:new Set(t.vibes), prefs:new Set(t.prefs), diet:new Set(t.diet)};
-  $$('[data-ts]').forEach(el => chipSet(el, {vibes:VIBES,prefs:PREFS,diet:DIET}[el.dataset.ts], tsDraft[el.dataset.ts]));
+  $$('[data-ts]').forEach(el => chipSet(el, chipsFor(el.dataset.ts, tsDraft[el.dataset.ts]), tsDraft[el.dataset.ts]));
   $('#tsCur').innerHTML = $('#cur').innerHTML; $('#tsCur').value = CUR(); $('#tsBud').value = b ? b.amount : '';
   $$('[name=tsPer]').forEach(r => { r.checked = r.value === (b ? b.per : 'person'); });
   $('#tsMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}</option>`).join('');
@@ -1675,7 +1702,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-prof
 /* edit profile */
 let draft = null;
 function edPaint() { $('#edAv').innerHTML = draft.photo ? `<span class="av xl" aria-hidden="true"><img src="${draft.photo}" alt=""></span>` : av(draft.name || '?','var(--peach)').replace('class="av"','class="av xl"');
-  $$('[data-ed]').forEach(el => chipSet(el, {vibes:VIBES,prefs:PREFS,diet:DIET}[el.dataset.ed], draft[el.dataset.ed])); $('#edKmOut').textContent = draft.maxKm + ' km'; }
+  $$('[data-ed]').forEach(el => chipSet(el, chipsFor(el.dataset.ed, draft[el.dataset.ed]), draft[el.dataset.ed])); $('#edKmOut').textContent = draft.maxKm + ' km'; }
 $('#profile').addEventListener('click', e => { if (!e.target.closest('#edOpen')) return;
   draft = {...ME, file:null, vibes:new Set(ME.vibes), prefs:new Set(ME.prefs), diet:new Set(ME.diet)};
   const own = LIVE && window.TRAVELLER_CONFIG.local; $('#edUserBox').hidden = !own; $('#edUser').value = ME.handle || '';

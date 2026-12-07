@@ -1261,6 +1261,78 @@ test('priceSource says where a stop’s price comes from, most trustworthy first
   assert.deepEqual(L.priceSource({ kind: 'food', name: 'Ramen' }), { key: 'typical', text: 'typical prices nearby' });
 });
 
+test('searchStyles finds holiday styles by name, word start or synonym, best match first', () => {
+  assert.equal(L.searchStyles('street')[0], 'Street food');
+  assert.ok(L.searchStyles('food').includes('Foodie'), 'name starts with it');
+  assert.ok(L.searchStyles('honeymoon').includes('Romantic'), 'synonym');
+  assert.ok(L.searchStyles('party').includes('Nightlife'), 'synonym');
+  assert.ok(L.searchStyles('snorkel').includes('Snorkelling & diving'), 'word inside a name');
+  assert.equal(L.searchStyles('CAFE')[0], 'Coffee & cafés', 'case and accents ignored');
+  assert.ok(L.searchStyles('spa and beauty').includes('Spa & beauty'), '"and" matches "&"');
+});
+
+test('searchStyles leaves out picked styles, diets and junk, and caps the list', () => {
+  assert.ok(!L.searchStyles('food', { exclude: ['Foodie'] }).includes('Foodie'));
+  assert.deepEqual(L.searchStyles(''), []);
+  assert.deepEqual(L.searchStyles('   '), []);
+  assert.deepEqual(L.searchStyles('zzqx'), []);
+  assert.ok(!L.searchStyles('vegan').includes('Vegan'), 'diets have their own chips');
+  assert.ok(L.searchStyles('a', { limit: 3 }).length <= 3);
+  assert.ok(L.searchStyles('a').length <= 8, 'default cap');
+  assert.deepEqual(L.searchStyles('<script>'), []);
+});
+
+test('the style catalogue is much bigger than the quick picks, and every style ranks places', () => {
+  const all = Object.keys(L.TASTES).filter(k => L.styleGroup(k));
+  assert.ok(all.length >= 50, String(all.length));
+  all.forEach(k => assert.ok(L.TASTES[k].re instanceof RegExp, k));
+  assert.equal(L.styleGroup('Foodie'), 'vibes');
+  assert.equal(L.styleGroup('Street food'), 'prefs');
+  assert.equal(L.styleGroup('Vegan'), null);
+  assert.equal(L.styleGroup('Made up'), null);
+  assert.equal(L.scorePlace({ name: 'Brick Lane street food stalls', kind: 'food' }, { trip: ['Street food'] }).score, 2);
+});
+
+test('shownStyles keeps the quick picks and adds styles found by search', () => {
+  assert.deepEqual(L.shownStyles(['Relaxed', 'Foodie'], new Set(['Foodie', 'Surfing'])), ['Relaxed', 'Foodie', 'Surfing']);
+  assert.deepEqual(L.shownStyles(['Relaxed'], new Set()), ['Relaxed']);
+  assert.deepEqual(L.shownStyles(['Relaxed'], new Set(['Bogus'])), ['Relaxed'], 'unknown saved names are dropped');
+});
+
+test('rankPlaces lifts places that fit a specific taste over ones that fit a broad one', () => {
+  // Culture fits almost everything here, Street art fits one place: that one is the more interesting pick.
+  const list = [
+    { id: 'a', name: 'City museum', kind: 'sight' }, { id: 'b', name: 'Old palace', kind: 'sight' },
+    { id: 'c', name: 'Cathedral', kind: 'sight' }, { id: 'd', name: 'Gallery of maps', kind: 'sight' },
+    { id: 'e', name: 'Shoreditch street art walk', kind: 'sight' }];
+  const r = L.rankPlaces(list, { trip: [], people: [['Culture', 'Street art']] });
+  assert.equal(r[0].o.id, 'e');
+  assert.ok(r[0].why && r[0].why.includes('Street art'), 'says which taste made it stand out');
+});
+
+test('rankPlaces lifts places that fit tastes shared across the group', () => {
+  const list = [{ id: 'm', name: 'Night market', kind: 'food' }, { id: 's', name: 'Surf school', kind: 'activity' }];
+  const r = L.rankPlaces(list, { trip: [], people: [['Markets'], ['Markets'], ['Surfing']] });
+  assert.equal(r[0].o.id, 'm');
+});
+
+test('rankPlaces mixes up the top picks instead of showing one type over and over', () => {
+  const list = [...Array(6)].map((_, i) => ({ id: 'f' + i, name: 'Food market ' + i, kind: 'food' }))
+    .concat([{ id: 'g', name: 'Botanic garden', kind: 'nature' }, { id: 'h', name: 'Mountain trail', kind: 'nature' }]);
+  const r = L.rankPlaces(list, { trip: [], people: [['Foodie'], ['Foodie'], ['Nature']] });
+  const firstFour = r.slice(0, 4).map(x => x.o.kind);
+  assert.ok(firstFour.includes('nature'), firstFour.join());
+  assert.equal(r.length, 8, 'nothing dropped');
+  assert.equal(new Set(r.map(x => x.o.id)).size, 8);
+});
+
+test('rankPlaces still puts places nobody would like last', () => {
+  const list = [{ id: 'x', name: 'Car park', kind: 'activity' }, { id: 'y', name: 'Jazz club', kind: 'activity' }];
+  const r = L.rankPlaces(list, { trip: [], people: [['Live music']] });
+  assert.deepEqual(r.map(x => x.o.id), ['y', 'x']);
+  assert.equal(r[1].top, false);
+});
+
 test('listPrice reads local currencies the way travellers write them', () => {
   assert.equal(L.listPrice('188 RM', 'Malaysia'), '188 MYR');
   assert.equal(L.listPrice('RM188', 'Malaysia'), '188 MYR');
