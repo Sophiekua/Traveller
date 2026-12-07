@@ -1,0 +1,68 @@
+// Pure helpers behind the admin page (admin.js). The page itself is checked by hand; every admin action is checked again by the database.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path');
+const K = require('./admin.js');
+
+test('emailOk accepts real-looking emails only', () => {
+  assert.equal(K.emailOk('a.b@example.co.uk'), true);
+  assert.equal(K.emailOk(' Friend@Example.com '), true);
+  for (const e of ['', 'nope', 'a@b', 'a b@c.com', 'a@@b.com', 'x'.repeat(70) + '@a.com', null]) assert.equal(K.emailOk(e), false, String(e));
+});
+
+test('passwordProblem explains what is wrong, in plain words', () => {
+  assert.equal(K.passwordProblem('Sunny-beach-42', 'Sunny-beach-42', 'me@x.com'), null);
+  assert.match(K.passwordProblem('short1', 'short1'), /at least 10/);
+  assert.match(K.passwordProblem('onlyletterslong', 'onlyletterslong'), /number/);
+  assert.match(K.passwordProblem('1234567890123', '1234567890123'), /letter/);
+  assert.match(K.passwordProblem('Sunny-beach-42', 'Sunny-beach-43'), /match/);
+  assert.match(K.passwordProblem('traveller99xx', 'traveller99xx', 'traveller99@x.com'), /email/);
+});
+
+test('keyProblem: 12 to 100 characters, typed twice', () => {
+  assert.equal(K.keyProblem('golden-ticket-2027', 'golden-ticket-2027'), null);
+  assert.match(K.keyProblem('short', 'short'), /12/);
+  assert.match(K.keyProblem('x'.repeat(101), 'x'.repeat(101)), /100/);
+  assert.match(K.keyProblem('golden-ticket-2027', 'golden-ticket-2028'), /match/);
+});
+
+test('statTiles turns the overview into labelled numbers', () => {
+  const t = K.statTiles({ members: 1200, new_7d: 4, new_30d: 10, active_7d: 3, trips: 9, saved_trips: 2, upcoming_trips: 5, group_trips: 1, friendships: 6, places: 70, photos: 8 });
+  assert.equal(t[0].label, 'Members'); assert.equal(t[0].value, '1,200'); assert.match(t[0].note, /4 new this week/);
+  assert.ok(t.every(x => x.label && typeof x.value === 'string'));
+  assert.equal(K.statTiles({})[0].value, '0', 'missing numbers show as 0');
+});
+
+test('signupBars scales to the busiest day and labels each day', () => {
+  const b = K.signupBars([{ day: '2026-12-06', n: 2 }, { day: '2026-12-07', n: 4 }, { day: '2026-12-08', n: 0 }]);
+  assert.deepEqual(b.map(x => x.pct), [50, 100, 0]);
+  assert.equal(b[1].label, '7 Dec'); assert.equal(b[1].n, 4);
+  assert.deepEqual(K.signupBars([{ day: '2026-12-06', n: 0 }]).map(x => x.pct), [0], 'no divide by zero');
+  assert.deepEqual(K.signupBars(null), []);
+});
+
+test('ago says how long since someone was last seen', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  assert.equal(K.ago(null, now), 'Never');
+  assert.equal(K.ago('2026-12-07T11:59:30Z', now), 'Just now');
+  assert.equal(K.ago('2026-12-07T09:00:00Z', now), '3 hours ago');
+  assert.equal(K.ago('2026-12-06T09:00:00Z', now), 'Yesterday');
+  assert.equal(K.ago('2026-11-27T12:00:00Z', now), '10 days ago');
+});
+
+test('friendly turns database errors into words, without leaking internals', () => {
+  assert.match(K.friendly({ code: '42501', message: 'Admins only' }), /admin/i);
+  assert.match(K.friendly({ code: '23514', message: 'new row violates check constraint "admins_email_check"' }), /email/i);
+  assert.equal(K.friendly({ code: 'P0001', message: 'You can’t remove yourself. Ask another admin.' }), 'You can’t remove yourself. Ask another admin.');
+  assert.match(K.friendly(new Error('Failed to fetch')), /try again/i);
+});
+
+test('admin.html: no inline scripts or handlers, labelled fields, a main landmark', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
+  for (const t of html.match(/<script\b[^>]*>/gi) || []) assert.match(t, /\ssrc="[a-z]+\.js"/, t);
+  assert.doesNotMatch(html, /\son[a-z]{3,20}\s*=\s*["']/i);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'admin.js'), 'utf8'), /\son[a-z]{3,20}\s*=\s*["'\\]/i);
+  assert.match(html, /<main\b/); assert.match(html, /<html lang="en"/);
+  for (const [, id] of html.matchAll(/<input[^>]*\sid="([^"]+)"/g)) assert.match(html, new RegExp(`for="${id}"`), 'label for #' + id);
+  assert.doesNotMatch(html, /Travell3r|kuasspam/i, 'no admin password or email in the page');
+});

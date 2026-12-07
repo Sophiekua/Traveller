@@ -34,7 +34,7 @@ async function handler(req, res) {
   const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), url = /^https:\/\/[^\s<>"']{1,290}$/i.test(String(b.url || '')) ? String(b.url) : '';
   const user = await userOf(req);
   if (!user) return res.status(401).json({ error: 'Sign in to add places' });
-  if (!tokenOk(b.unlock)) return res.status(402).json({ error: 'locked' });
+  if (!(await tokenOk(b.unlock))) return res.status(402).json({ error: 'locked' });
   if (!city || name.length < 2) return res.status(400).json({ error: 'Choose a city and type the place’s name' });
   if (overLimit(user)) return res.status(429).json({ error: 'That’s a lot of places! Try again in an hour.' });
   const where = `${id.charAt(0).toUpperCase() + id.slice(1)} (near ${city[0]}, ${city[1]})`, client = module.exports.makeClient();

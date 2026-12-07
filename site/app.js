@@ -1310,7 +1310,8 @@ function renderProfile() {
   $('#prAv').innerHTML = avOf(h).replace('class="av"', 'class="av xl"');
   $('#h-pr').textContent = mine ? 'My profile' : u.n;
   $('#prLocked').hidden = ok; $('#prBody').hidden = !ok;
-  $('#prActs').innerHTML = mine ? '<button class="btn go" type="button" id="edOpen">Edit profile</button>' + (LIVE && !window.TRAVELLER_CONFIG.local ? '<button class="btn" type="button" id="signOut">Sign out</button>' : '') : `<a class="btn" href="#friends">Back to friends</a>${ok?`<button class="btn go" type="button" data-fr="plan" data-h="${E(h)}">Plan a trip together</button>`:''}`;
+  $('#prActs').innerHTML = mine ? '<button class="btn go" type="button" id="edOpen">Edit profile</button>' + (LIVE && !window.TRAVELLER_CONFIG.local ? '<a class="btn" href="admin.html" id="adminLink" hidden>Admin dashboard</a><button class="btn" type="button" id="signOut">Sign out</button>' : '') : `<a class="btn" href="#friends">Back to friends</a>${ok?`<button class="btn go" type="button" data-fr="plan" data-h="${E(h)}">Plan a trip together</button>`:''}`;
+  if (mine && window.DB && DB.isAdmin && $('#adminLink')) DB.isAdmin().then(a => { const l = $('#adminLink'); if (l) l.hidden = !a; });
   if (!ok) { $('#prSub').textContent = '@' + h; return; }
   const loc = mine ? ME.loc : LOCS[h] || '';
   $('#prSub').textContent = `@${mine ? ME.handle : h}${loc ? ' · Based in ' + loc : ''}`;
