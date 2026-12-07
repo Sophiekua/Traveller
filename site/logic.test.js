@@ -1476,3 +1476,14 @@ test('openDays moves stops off days they are closed, to the nearest day they are
   assert.deepEqual(never.map(d => d.map(x => x.id)), [['a', 'm'], ['b'], ['c']]);
   assert.equal(L.openDays(days, () => null, [1, 2, 3]), days, 'nothing known, nothing changes');
 });
+
+test('restaurant prices: a range counts as its middle, and a price level scales the local typical meal', () => {
+  assert.equal(L.priceGBP('30–40 EUR'), Math.round(35 / L.CURRENCIES.EUR.r));
+  assert.equal(L.priceGBP('20-30 MYR'), Math.round(25 / L.CURRENCIES.MYR.r));
+  const tier = 3, mid = L.itemCost({ kind: 'food', name: 'Bistro' }, tier);
+  assert.equal(L.itemCost({ kind: 'food', cost: 'Mid-range' }, tier), mid);
+  assert.ok(L.itemCost({ kind: 'food', cost: 'Budget' }, tier) < mid);
+  assert.ok(L.itemCost({ kind: 'food', cost: 'Pricey' }, tier) > mid);
+  assert.ok(L.itemCost({ kind: 'food', cost: 'Splurge' }, tier) > L.itemCost({ kind: 'food', cost: 'Pricey' }, tier));
+  assert.equal(L.itemCost({ kind: 'food', cost: 'Free' }, tier), 0);
+});
