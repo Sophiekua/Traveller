@@ -6,6 +6,7 @@
 //   POST ?do=refine              Claude rearranges an itinerary (claude-plus.js, Plus members)
 //   POST ?do=suggest             Claude suggests extra places beside a finished itinerary (claude-plus.js, Plus members)
 //   POST ?do=analyse             Claude turns an uploaded list into place cards (claude-plus.js, Plus members)
+//   POST ?do=prices              restaurant prices: shared cache, then Google Maps within the monthly cap (claude-plus.js)
 //   POST with Stripe-Signature   Stripe's webhook (stripe-webhook.js), which needs the raw body
 const C = require('./checkout.js'), B = require('./billing-portal.js'), W = require('./stripe-webhook.js'), AI = require('./claude-plus.js');
 
@@ -28,6 +29,7 @@ async function plus(request, env = process.env) {
   if (request.method === 'POST' && what === 'curate') return run(AI.curate, request, env);
   if (request.method === 'POST' && what === 'refine') return run(AI.refine, request, env);
   if (request.method === 'POST' && what === 'suggest') return run(AI.suggest, request, env);
+  if (request.method === 'POST' && what === 'prices') return run(AI.prices, request, env);
   if (request.method === 'POST' && what === 'analyse') return run(AI.analyse, request, env);
   return new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }

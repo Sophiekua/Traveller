@@ -689,6 +689,9 @@
   function priceGBP(text) {
     const t = String(text || '').trim(); if (/^free\b/i.test(t)) return 0;
     const num = x => parseFloat(x.replace(/,/g, ''));
+    // A range like "30–40 EUR" (Google's price per person) counts as its middle.
+    const range = /^(\d[\d,]*(?:\.\d+)?)\s?[-–]\s?(\d[\d,]*(?:\.\d+)?)\s?([A-Z]{3})\b/.exec(t);
+    if (range && CURRENCIES[range[3]]) return Math.round((num(range[1]) + num(range[2])) / 2 / CURRENCIES[range[3]].r);
     let m = /([£€$¥₹₩฿])\s?(\d[\d,]*(?:\.\d+)?)/.exec(t);
     if (m) return Math.round(num(m[2]) / CURRENCIES[SYMBOL_CUR[m[1]]].r);
     m = /(\d[\d,]*(?:\.\d+)?)\s?([A-Z]{3})\b|\b([A-Z]{3})\s?(\d[\d,]*(?:\.\d+)?)/.exec(t);
@@ -698,6 +701,7 @@
     return null;
   }
   const MEALS = [6, 15, 30, 45];
+  const LEVEL_MULT = { Budget: 0.5, 'Mid-range': 1, Pricey: 2, Splurge: 3.5 };
   const tierIx = t => Math.max(1, Math.min(4, Math.round(Number(t) || 2))) - 1;
   // Outdoor places you just walk around are free unless someone gave a price (tours and tickets say so in their price).
   const FREEISH = /\b(walk|walks|walking|trail|shore|coast|beach|park|garden|gardens|promenade|boardwalk|harbou?r|viewpoint|lookout|sculptures?|statues?|street art|square|running track)\b/i;
@@ -707,6 +711,8 @@
     if (o && isGBP(o.spend)) return o.spend;
     if (o && isGBP(o.paid)) return o.paid;
     const p = priceGBP(o && o.cost); if (p != null) return p;
+    // A price level from Google Maps scales the typical meal or visit for this country.
+    const lv = o && LEVEL_MULT[String(o.cost || '').replace(/\s*\(est\.\)$/, '')]; if (lv) return Math.round((SPEND[o.kind] || SPEND.activity)[tierIx(tier)] * lv);
     if (o && o.kind !== 'food' && o.kind !== 'workshop' && o.kind !== 'beauty' && FREEISH.test(o.name || '') && !/\btour\b/i.test(o.name || '')) return 0;
     return (SPEND[o && o.kind] || SPEND.activity)[tierIx(tier)];
   }
