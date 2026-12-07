@@ -611,6 +611,21 @@ test('buildItinerary puts fewer places on short days', () => {
   assert.deepEqual(L.buildItinerary(picks, 4).map(d => d.length), [2, 2, 2, 2]);
 });
 
+test('itemCost treats walks, parks, shores and sculptures as free unless a price was given', () => {
+  assert.equal(L.itemCost({ kind: 'activity', name: 'Sculpture & Shore Walk' }, 4), 0);
+  assert.equal(L.itemCost({ kind: 'sight', name: 'Harpa harbour promenade' }, 4), 0);
+  assert.equal(L.itemCost({ kind: 'activity', name: 'Old town walking tour', cost: '€15' }, 4), 13, 'a given price still wins');
+  assert.ok(L.itemCost({ kind: 'activity', name: 'Perlan' }, 4) > 0);
+});
+
+test('daySpend counts food stops as the day’s meals, not on top of them', () => {
+  const four = L.mealsPerDay(4);
+  assert.equal(L.daySpend([{ kind: 'food', name: 'Café Loki' }], 4), four, 'a café is one of the meals');
+  assert.equal(L.daySpend([], 4), four);
+  assert.equal(L.daySpend([{ kind: 'food', cost: '£30' }, { kind: 'food', cost: '£40' }], 4), 70, 'priced food above the allowance counts in full');
+  assert.equal(L.daySpend([{ kind: 'activity', name: 'Perlan', cost: '£31' }, { kind: 'food', name: 'Bakery' }], 4), 31 + four);
+});
+
 test('itemCost uses the price people gave, else a rough figure for the kind of place and country', () => {
   assert.equal(L.itemCost({ kind: 'food', cost: '£25 per person' }, 3), 25);
   assert.equal(L.itemCost({ kind: 'sight', cost: 'Free' }, 3), 0);
