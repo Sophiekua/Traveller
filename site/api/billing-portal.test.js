@@ -38,3 +38,12 @@ test('someone who never paid gets a 404, not a portal', async () => {
   const { r, calls } = await call({ customer: null });
   assert.equal(r.code, 404); assert.equal(calls.length, 1);
 });
+
+test('a plan made in Stripe test mode explains itself instead of failing', async () => {
+  const saved = global.fetch;
+  global.fetch = async u => u.endsWith('/rpc/my_stripe_customer') ? { ok: true, status: 200, json: async () => 'cus_test1' }
+    : { ok: false, status: 400, json: async () => ({ error: { type: 'invalid_request_error', code: 'resource_missing', param: 'customer', message: 'No such customer' } }) };
+  const r = res();
+  try { await B.handler({ method: 'POST', headers: { authorization: TOKEN } }, r, ENV); } finally { global.fetch = saved; }
+  assert.equal(r.code, 404); assert.match(r.body.error, /test/);
+});

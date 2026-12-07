@@ -25,7 +25,7 @@ async function stripe(path, env, params, idem) {
   if (!r.ok) {
     const e = (j && j.error) || {}, clip = v => String(v || '').replace(/sk_(test|live)_[A-Za-z0-9]+/g, 'sk_…').slice(0, 300);
     console.error('stripe', path.split('/')[0], r.status, ...[e.type, e.code, e.param, e.message].filter(Boolean).map(clip));
-    throw new Error('stripe_failed');
+    throw Object.assign(new Error('stripe_failed'), { stripeStatus: r.status, code: e.code, param: e.param });
   }
   return j;
 }
@@ -67,4 +67,6 @@ async function userOf(auth) {
   return u && UUID.test(u.id || '') ? u : null;
 }
 
-module.exports = { SITE, form, stripe, sigOk, rowOf, bearer, rpc, userOf, serverKey: env => dbKey(env.PLACES_KEY) };
+// Stripe doesn't know this customer: it was made in test mode (or another account), so it can't be used with this key.
+const missingCustomer = e => !!e && e.code === 'resource_missing' && e.param === 'customer';
+module.exports = { missingCustomer, SITE, form, stripe, sigOk, rowOf, bearer, rpc, userOf, serverKey: env => dbKey(env.PLACES_KEY) };

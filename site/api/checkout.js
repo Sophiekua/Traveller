@@ -24,17 +24,21 @@ async function handler(req, res, env = process.env) {
     const plan = await S.rpc('my_plan', {}, auth);
     if (plan && plan.paid) return res.status(409).json({ error: 'You already have Traveller Plus' });
     const customer = await S.rpc('my_stripe_customer', { k: S.serverKey(env) }, auth);
-    const session = await S.stripe('checkout/sessions', env, {
+    const params = who => ({
       mode: 'subscription',
       line_items: [{ price: env.STRIPE_PRICE_ID, quantity: 1 }],
       client_reference_id: user.id,
-      ...(customer ? { customer } : { customer_email: user.email || undefined }),
+      ...(who ? { customer: who } : { customer_email: user.email || undefined }),
       subscription_data: { metadata: { user_id: user.id } },
       metadata: { user_id: user.id },
       allow_promotion_codes: 'true',
       success_url: S.SITE + '/?plus=done#profile',
       cancel_url: S.SITE + '/?plus=cancelled#profile',
-    }, crypto.randomUUID());
+    });
+    let session;
+    // A customer saved while Stripe was in test mode doesn't exist for the live key: start fresh with their email.
+    try { session = await S.stripe('checkout/sessions', env, params(customer), crypto.randomUUID()); }
+    catch (e) { if (!customer || !S.missingCustomer(e)) throw e; session = await S.stripe('checkout/sessions', env, params(null), crypto.randomUUID()); }
     if (!session || typeof session.url !== 'string' || !session.url.startsWith('https://checkout.stripe.com/')) throw new Error('no url');
     return res.status(200).json({ url: session.url });
   } catch (e) {
