@@ -169,6 +169,13 @@ const av = (txt,col,label) => `<span class="av" style="background:${col}" ${labe
 let trip = null, kindFilter = 'all', stopFilter = 'all', tripKind = 'stay', actQuery = '', found = [];
 const TRIP_KINDS = [['stay','Holiday','Stay a few nights in one place.'],['day','Day trip','One day out, no overnight stay.'],['multi','Multi-city','Pick your first stop, then add more cities or countries.']];
 const syncNights = t => { t.nights = t.stops.reduce((a, s) => a + s.nights, 0); };
+const MAX_NIGHTS = 21;
+// One city: the end date sets the length. Keep it in step with the start date and the nights.
+function showEnd() { const t = trip, n = t.stops[0].nights, end = $('#end');
+  end.value = TL.endDate(t.start, n); end.min = t.start || isoLocal(today); end.max = TL.endDate(t.start, MAX_NIGHTS);
+  $('#nights').textContent = n ? TL.lengthText(n) : 'Day trip, back the same day'; $('#endErr').textContent = ''; }
+function endProblem(v) { const n = TL.nightsBetween(trip.start, v);
+  return n === null ? (v ? 'Pick an end date on or after the start date.' : 'Pick an end date.') : n > MAX_NIGHTS ? `Trips can be up to ${MAX_NIGHTS} nights. Pick an earlier end date.` : ''; }
 const stopOpts = (t, c) => t.options.filter(o => TL.stopOf(o) === c);
 function renderKinds() {
   $('#tripKind').innerHTML = TRIP_KINDS.map(([k,l]) => `<button type="button" class="chip" role="radio" aria-checked="${tripKind===k}" tabindex="${tripKind===k?0:-1}" data-tk="${k}">${l}</button>`).join('');
@@ -384,8 +391,7 @@ function renderDetails() { steps(); const t = trip;
   const multi = t.multi || t.stops.length > 1;
   $('#detSub').textContent = `${multi ? t.stops.map(s => C(s.id).name).join(' → ') : `${t.city.name}, ${t.city.country}`}${t.nights === 0 ? ', day trip' : ''}. We filled this in from your saved travel style.`;
   $('#lenBox').hidden = multi; $('#stopsBox').hidden = !multi; renderStops();
-  $('#start').value = t.start; $('#start').min = isoLocal(today);
-  $('#nights').textContent = TL.lengthText(t.nights); $('#people').textContent = t.people === 1 ? 'Just me' : `${t.people} people`;
+  $('#start').value = t.start; $('#start').min = isoLocal(today); showEnd(); $('#people').textContent = t.people === 1 ? 'Just me' : `${t.people} people`;
   $$('[data-set]').forEach(el => chipSet(el, {vibes:VIBES,prefs:PREFS,diet:DIET}[el.dataset.set], t[el.dataset.set]));
   $('#modes').innerHTML = MODES.map(([k,l]) => `<button type="button" class="chip" role="radio" aria-checked="${t.mode===k}" data-mode="${k}">${l}</button>`).join('');
   $('#range').value = t.maxKm; rangeText(); renderFriends(); renderStays(); renderFlights(); renderBudget(); }
@@ -412,7 +418,7 @@ function readFlightForm() { const v = id => $('#' + id).value.trim(), f = TL.cle
 function applyFlightDates() { const f = trip.flights; if (!f) return;
   if (f.arr && f.arr.date && f.arr.date >= isoLocal(today)) { trip.start = f.arr.date; $('#start').value = f.arr.date; }
   if (f.arr && f.dep && f.arr.date && f.dep.date && f.dep.date >= f.arr.date && trip.stops.length === 1) {
-    const n = Math.round((parseDate(f.dep.date) - parseDate(f.arr.date)) / 864e5); if (n <= 21) { trip.stops[0].nights = n; syncNights(trip); $('#nights').textContent = TL.lengthText(trip.nights); } } }
+    const n = Math.round((parseDate(f.dep.date) - parseDate(f.arr.date)) / 864e5); if (n <= 21) { trip.stops[0].nights = n; syncNights(trip); showEnd(); } } }
 $('#detForm').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.fl) readFlightForm(); });
 $('#flPasteOpen').onclick = () => { const b = $('#flPasteOpen'), box = $('#flPasteBox'), open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', open); if (open) $('#flPaste').focus(); };
 function useFlights(text) { const msg = $('#flMsg'), t = trip;
@@ -451,8 +457,6 @@ function rangeText() { const k = trip.maxKm; $('#rangeOut').textContent = `${k} 
 $('#detForm').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !trip) return;
   if (b.dataset.v !== undefined) { const set = trip[b.closest('[data-set]').dataset.set]; set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.setAttribute('aria-pressed', set.has(b.dataset.v)); }
   if (b.dataset.mode) { trip.mode = b.dataset.mode; $$('#modes .chip').forEach(c => c.setAttribute('aria-checked', c === b)); rangeText(); }
-  if (b.dataset.stepN) { trip.stops[0].nights = Math.max(0, Math.min(21, trip.stops[0].nights + +b.dataset.stepN)); syncNights(trip); $('#nights').textContent = TL.lengthText(trip.nights);
-    $('#detSub').textContent = `${trip.city.name}, ${trip.city.country}${trip.nights === 0 ? ', day trip' : ''}. We filled this in from your saved travel style.`; }
   if (b.id === 'toMulti') { trip.multi = true; if (!trip.stops[0].nights) trip.stops[0].nights = 2; syncNights(trip); renderDetails(); $('#sq').focus(); }
   if (b.dataset.stopN) { const [i, d] = b.dataset.stopN.split(',').map(Number); trip.stops[i].nights = Math.max(0, Math.min(21, trip.stops[i].nights + d)); syncNights(trip); renderStops(); $(`[data-stop-n="${i},${d}"]`).focus(); }
   if (b.dataset.stopMv) { const [i, d] = b.dataset.stopMv.split(',').map(Number), s = trip.stops; [s[i], s[i+d]] = [s[i+d], s[i]]; setFirst(); renderDetails(); toast(`${C(s[i+d].id).name} moved ${d < 0 ? 'up' : 'down'}`); }
@@ -480,7 +484,10 @@ function renderStopSearch() { const q = $('#sq').value.trim().toLowerCase(), hav
   $('#sqRes').innerHTML = list.map(c => `<button class="chip" type="button" data-add-stop="${c.id}">+ ${E(c.name)} <span class="hint">${E(c.country)}</span></button>`).join('') || (q ? '<p class="hint">No matches. Try a country name.</p>' : ''); }
 $('#sq').addEventListener('input', renderStopSearch);
 $('#sq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('#sqRes [data-add-stop]'); b && b.click(); } });
-$('#start').addEventListener('change', e => { trip.start = e.target.value; });
+$('#start').addEventListener('change', e => { trip.start = e.target.value; if (!(trip.multi || trip.stops.length > 1)) showEnd(); });
+$('#end').addEventListener('change', e => { const msg = endProblem(e.target.value); $('#endErr').textContent = msg; if (msg) return;
+  trip.stops[0].nights = TL.nightsBetween(trip.start, e.target.value); syncNights(trip); showEnd();
+  $('#detSub').textContent = `${trip.city.name}, ${trip.city.country}${trip.nights === 0 ? ', day trip' : ''}. We filled this in from your saved travel style.`; });
 function renderFriends() { const t = trip, box = $('#friendBox'); box.hidden = t.people < 2; if (box.hidden) return;
   const room = t.people - 1 - t.friends.length;
   $('#fList').innerHTML = (t.friends.length ? '' : '<p class="meta" style="margin-top:8px">Nobody added yet.</p>') + t.friends.map((f,i) => { const u = user(f.h);
@@ -494,7 +501,7 @@ const goneWith = t => [LIVE && t.ownerId ? keyOf(t.ownerId) : SELF, ...t.friends
 function renderSuggestions(room) { const t = trip, box = $('#fSug');
   const past = TRIPS.filter(x => x !== t && !(t.dbId && x.dbId === t.dbId)).map(goneWith);
   const sug = room > 0 ? TL.suggestCompanions(FR.friends, past, [SELF, ...t.friends.map(f => f.h).filter(Boolean)]) : [];
-  box.hidden = !sug.length;
+  const none = room > 0 && !FR.friends.length; box.hidden = !sug.length && !none; $('#fSugNone').hidden = !none;
   box.querySelector('ul').innerHTML = sug.map(({h, n}) => { const u = user(h), with_ = n ? `${n} trip${n > 1 ? 's' : ''} together` : `@${E(h)}`;
     return `<li><button class="sug" type="button" data-add="${E(h)}" aria-label="Add ${E(u.n)} (@${E(h)}) to this trip${n ? `, ${n} trip${n > 1 ? 's' : ''} together` : ''}">${av(u.n, u.c)}<span><b>${E(u.n)}</b><small>${with_}</small></span><span class="plus" aria-hidden="true">+</span></button></li>`; }).join('');
 }
@@ -517,6 +524,7 @@ $('#gAdd').onclick = () => { const n = $('#gName').value.trim().slice(0,40);
   trip.friends.push({name:n, st:'guest'}); $('#gName').value = ''; $('#fErr').textContent = ''; renderFriends(); };
 $('#detForm').addEventListener('submit', async e => { e.preventDefault();
   if (!trip.start || parseDate(trip.start) < today) { toast('Pick a start date from today on'); $('#start').focus(); return; }
+  if (!$('#lenBox').hidden) { const msg = endProblem($('#end').value); if (msg) { $('#endErr').textContent = msg; $('#end').focus(); return; } }
   const fl = trip.flights; if (fl && fl.arr && fl.dep && fl.arr.date && fl.dep.date && fl.dep.date < fl.arr.date) { toast('Your leaving flight is before you arrive. Check the dates.'); $('#flDepDate').focus(); return; }
   if (LIVE) { const b = e.submitter; b && (b.disabled = true); try { await liveSaveTrip(trip); } catch (x) { toast('Couldn’t save the trip. Try again.'); return; } finally { b && (b.disabled = false); } }
   t_locateAll(trip); go('options'); });
