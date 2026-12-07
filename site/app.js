@@ -487,6 +487,16 @@ function renderFriends() { const t = trip, box = $('#friendBox'); box.hidden = t
     const name = u ? u.n : f.name, st = {in:'Joined',pending:'Request sent',guest:'No account · gets the exported itinerary'}[f.st];
     return `<div class="friend">${av(name, u?u.c:'#e3e8f2')}<p><b>${E(name)}</b>${u?` <span class="hint">@${E(u.h)}</span>`:''}<br><span class="hint">${st}</span></p><button class="link" type="button" data-rm="${i}" aria-label="Remove ${E(name)}">Remove</button></div>`; }).join('') +
     `<p class="hint" style="margin-top:6px">${room > 0 ? `Room for ${room} more` : 'Group is full. Add a traveller above to invite more.'}</p>`;
+  renderSuggestions(room);
+}
+// One-tap adds from your friends, the people you travel with most first.
+const goneWith = t => [LIVE && t.ownerId ? keyOf(t.ownerId) : SELF, ...t.friends.filter(f => f.h && f.st === 'in').map(f => f.h)];
+function renderSuggestions(room) { const t = trip, box = $('#fSug');
+  const past = TRIPS.filter(x => x !== t && !(t.dbId && x.dbId === t.dbId)).map(goneWith);
+  const sug = room > 0 ? TL.suggestCompanions(FR.friends, past, [SELF, ...t.friends.map(f => f.h).filter(Boolean)]) : [];
+  box.hidden = !sug.length;
+  box.querySelector('ul').innerHTML = sug.map(({h, n}) => { const u = user(h), with_ = n ? `${n} trip${n > 1 ? 's' : ''} together` : `@${E(h)}`;
+    return `<li><button class="sug" type="button" data-add="${E(h)}" aria-label="Add ${E(u.n)} (@${E(h)}) to this trip${n ? `, ${n} trip${n > 1 ? 's' : ''} together` : ''}">${av(u.n, u.c)}<span><b>${E(u.n)}</b><small>${with_}</small></span><span class="plus" aria-hidden="true">+</span></button></li>`; }).join('');
 }
 function findFriend() { const q = $('#fq').value.trim().replace(/^@/,''), err = $('#fErr'); $('#fRes').innerHTML = '';
   if (!TL.validUsername(q)) { err.textContent = 'Usernames are 3 to 20 letters, numbers, dots or underscores.'; return; }
@@ -498,7 +508,8 @@ $('#fq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDe
 $('#friendBox').addEventListener('click', e => { const b = e.target.closest('[data-add],[data-rm]'); if (!b) return;
   if (b.dataset.rm) { trip.friends.splice(+b.dataset.rm,1); renderFriends(); return; }
   if (trip.friends.length >= trip.people - 1) { $('#fErr').textContent = 'Your group is full. Add another traveller first.'; return; }
-  const f = {h:b.dataset.add, st:'pending'}; trip.friends.push(f); $('#fRes').innerHTML = ''; $('#fq').value = ''; renderFriends(); toast(LIVE ? `@${f.h} will be invited when you continue` : `Request sent to @${f.h}`);
+  const fromSug = !!b.closest('#fSug'), f = {h:b.dataset.add, st:'pending'}; trip.friends.push(f); $('#fRes').innerHTML = ''; $('#fq').value = ''; renderFriends();
+  if (fromSug) ($('#fSug').hidden ? $('#fq') : $('#fSug .sug')).focus(); // keep keyboard users in place after the list redraws toast(LIVE ? `@${f.h} will be invited when you continue` : `Request sent to @${f.h}`);
   if (!LIVE) setTimeout(() => { if (f.st === 'pending') { f.st = 'in'; trip.options.slice(0,6).forEach((o,i) => { if (i % 2 === trip.friends.indexOf(f) % 2) (trip.votes[o.id] = trip.votes[o.id] || []).push(f.h); }); if (!$('#friendBox').hidden) renderFriends(); toast(`${user(f.h).n} accepted and is voting`); } }, 2500); });
 $('#gAdd').onclick = () => { const n = $('#gName').value.trim().slice(0,40);
   if (!n) { $('#fErr').textContent = 'Type their name first.'; return; }
