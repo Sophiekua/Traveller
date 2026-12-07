@@ -27,7 +27,7 @@ async function gate(req, res, env) {
   const auth = S.bearer(req), user = await S.userOf(auth);
   if (!user) { res.status(401).json({ error: 'Sign in to use Traveller Plus' }); return null; }
   if (overLimit(user.id)) { res.status(429).json({ error: 'That’s a lot of Claude requests! Try again in an hour.' }); return null; }
-  // The database checks Plus and counts this request against the member's 40 a month (see use_claude).
+  // The database checks Plus and counts this request against the member's 30 a month (see use_claude).
   let use = null; try { use = await S.rpc('use_claude', {}, auth); } catch (e) { use = null; }
   if (use && use.reason === 'month_cap') { res.status(429).json({ error: 'month_cap' }); return null; }
   if (!use || use.ok !== true) { res.status(402).json({ error: 'plus_only' }); return null; }

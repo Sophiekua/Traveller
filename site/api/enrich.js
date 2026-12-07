@@ -19,7 +19,7 @@ const overLimit = id => { const now = Date.now(), list = (used.get(id) || []).fi
 
 const S = require('./stripe.js');
 // Only Traveller Plus members (paid through Stripe). Checked as the traveller, so it's their own plan.
-// Checks Plus and counts this look-up against the member's 40 Claude requests a month (use_claude in the database).
+// Checks Plus and counts this look-up against the member's 30 Claude requests a month (use_claude in the database).
 const useClaude = async req => { try { return await S.rpc('use_claude', {}, S.bearer(req)); } catch (e) { return null; } };
 const prompt = (name, where, url) => `Find this place in ${where}: "${name}"${url ? ` (the traveller gave this link: ${url})` : ''}.
 Use web search to check it is a real place that is open, and where it is. Reply with JSON only, no other text:

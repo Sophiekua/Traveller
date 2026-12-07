@@ -1,4 +1,4 @@
--- Claude requests for Traveller Plus: 40 per member per calendar month (UTC), to keep the Claude bill inside the budget.
+-- Claude requests for Traveller Plus: 30 per member per calendar month (UTC), to keep the Claude bill inside the budget.
 -- The server calls use_claude() with the traveller's own sign-in before every Claude request; it can only count that traveller.
 create table if not exists private.claude_uses (
   id bigserial primary key,
@@ -10,7 +10,7 @@ revoke all on private.claude_uses from public, anon, authenticated;
 
 create or replace function private.claude_left(u uuid) returns int
 language sql stable security definer set search_path = '' as $$
-  select greatest(0, 40 - (select count(*) from private.claude_uses c where c.user_id = u and c.at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'))::int;
+  select greatest(0, 30 - (select count(*) from private.claude_uses c where c.user_id = u and c.at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'))::int;
 $$;
 revoke execute on function private.claude_left(uuid) from public, anon, authenticated;
 

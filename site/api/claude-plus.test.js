@@ -29,7 +29,7 @@ test('only signed-in Plus members, and only when Claude is set up', async () => 
   assert.equal((await run('refine', { days: [{ city: 'paris', items: [] }] }, { plan: { ok: false, reason: 'plus_only', left: 0 } })).r.code, 402);
 });
 
-test('each Plus member gets 40 Claude requests a month, then a clear message', async () => {
+test('each Plus member gets 30 Claude requests a month, then a clear message', async () => {
   const capped = await run('curate', { c: 'paris', picks: PICKS }, { plan: { ok: false, reason: 'month_cap', left: 0 } });
   assert.equal(capped.r.code, 429); assert.equal(capped.r.body.error, 'month_cap'); assert.equal(capped.sent.length, 0);
 });

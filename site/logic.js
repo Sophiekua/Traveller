@@ -924,7 +924,7 @@
     return p.interval ? `${s} a ${p.interval}` : s;
   }
   // Each Plus member gets this many Claude requests a month (counted by use_claude in the database).
-  const CLAUDE_MONTH = 40, CLAUDE_CAP_MSG = `You’ve used this month’s ${CLAUDE_MONTH} Claude requests. More on the 1st.`;
+  const CLAUDE_MONTH = 30, CLAUDE_CAP_MSG = `You’ve used this month’s ${CLAUDE_MONTH} Claude requests. More on the 1st.`;
   function planView(plan, now = Date.now()) {
     const day = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     if (!plan || !plan.paid) return { plus: false, title: 'Free plan',
