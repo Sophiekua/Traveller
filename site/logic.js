@@ -92,6 +92,24 @@
     (days || []).forEach((d, i) => { if (!d.length) return; const k = d.reduce((a, x) => a + km(x, o), 0) / d.length; if (k < bd) { bd = k; best = i; } });
     return best;
   }
+  // The itinerary carousel: which days show on a page of `per` (5 by default), with the page kept in range.
+  function carousel(n, page, per = 5) {
+    const pages = Math.max(1, Math.ceil(Math.max(0, n) / per)), p = Math.min(pages - 1, Math.max(0, Math.floor(Number(page) || 0)));
+    return { page: p, pages, from: p * per, to: Math.min(Math.max(0, n), (p + 1) * per) };
+  }
+  const carouselPageOf = (di, per = 5) => Math.max(0, Math.floor(di / per));
+  // Claude's extra ideas for an itinerary: real map points in one of the trip's cities, nothing already planned, at most 6.
+  function cleanIdeas(list, have, cities) {
+    const seen = new Set((have || []).map(placeKey)), out = [];
+    for (const x of Array.isArray(list) ? list : []) {
+      if (!x || typeof x.name !== 'string' || !(cities || []).includes(x.city)) continue;
+      const lat = Number(x.lat), lon = Number(x.lon), k = placeKey(x.name);
+      if (x.lat == null || x.lon == null || !isFinite(lat) || !isFinite(lon) || !k || seen.has(k)) continue;
+      seen.add(k); const { url, ...rest } = x; out.push(typeof url === 'string' && /^https:\/\/[^\s<>"']+$/i.test(url) ? x : rest);
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
   // A short fingerprint of a group's options and votes, to tell when the itinerary needs rebuilding.
   function voteSig(options, votes) {
     const ids = (options || []).filter(o => o && !o.extra).map(o => String(o.id)).sort();
@@ -990,6 +1008,6 @@
     return LEVELS[g.priceLevel] || '';
   }
 
-  const api = { pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { carousel, carouselPageOf, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

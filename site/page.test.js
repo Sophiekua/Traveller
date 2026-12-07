@@ -39,3 +39,18 @@ test('the profile links to the admin page only after the database says the trave
   assert.match(app, /DB\.isAdmin\(\)\.then/);
   assert.match(read('db.js'), /rpc\('is_admin'\)/);
 });
+
+test('the itinerary has one Add a stop button back to options, not one per day', () => {
+  const app = read('app.js');
+  assert.doesNotMatch(app, /data-addto=/, 'no per-day add menus');
+  assert.match(html, /id="itAdd"/);
+  assert.match(app, /\$\('#itAdd'\)\.onclick = \(\) => go\('options'\)/);
+});
+
+test('the itinerary carousel is keyboard friendly and has an expand-all view', () => {
+  const app = read('app.js');
+  assert.match(app, /\['carousel', '5 at a time'\]/);
+  assert.match(app, /\['full', 'See all days'\]/);
+  assert.match(app, /ArrowRight/);
+  assert.match(html, /id="itRecs"/);
+});

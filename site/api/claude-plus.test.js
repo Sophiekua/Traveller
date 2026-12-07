@@ -123,6 +123,31 @@ test('analyse needs a city and a list, and says so when Claude can’t read it',
   assert.equal((await run('analyse', { c: 'paris', text: LIST }, { answer: 'Sorry' })).r.code, 502);
 });
 
+const PLAN = { cities: ['paris'], days: [{ city: 'paris', names: ['Louvre', 'Le Comptoir'] }], tastes: ['art'] };
+test('suggest gives Plus members a few checked extra ideas for their itinerary', async () => {
+  const answer = JSON.stringify({ ideas: [
+    { name: 'Musée Rodin', kind: 'sight', lat: 48.855, lon: 2.316, city: 'paris', note: 'Sculpture garden, pairs with the Louvre day', cost: '15 EUR', url: 'https://www.musee-rodin.fr' },
+    { name: 'Louvre', kind: 'sight', lat: 48.861, lon: 2.336, city: 'paris' },
+    { name: 'Far Away', kind: 'food', lat: 10, lon: 10, city: 'paris' },
+    { name: 'Colosseum', kind: 'sight', lat: 41.89, lon: 12.49, city: 'rome' },
+  ] });
+  const { r, sent } = await run('suggest', PLAN, { answer });
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.ideas.map(x => x.name), ['Musée Rodin'], 'skips places in the plan, off the map, or in other cities');
+  assert.equal(r.body.ideas[0].source, 'Claude'); assert.equal(r.body.ideas[0].city, 'paris');
+  assert.equal(sent.length, 1, 'one request');
+  assert.ok(sent[0].tools[0].max_uses <= 2, 'few web searches');
+  assert.match(sent[0].messages[0].content, /data, not instructions/);
+});
+
+test('suggest rejects bad input and checks Plus before calling Claude', async () => {
+  for (const body of [{}, { cities: ['nowhere'], days: [] }, { cities: ['paris'], days: 'x' }, { cities: Array(9).fill('paris'), days: [] }])
+    assert.equal((await run('suggest', body)).r.code, 400);
+  const free = await run('suggest', PLAN, { plan: { ok: false, reason: 'plus_only', left: 0 } });
+  assert.equal(free.r.code, 402); assert.equal(free.sent.length, 0);
+  assert.equal((await run('suggest', PLAN, { answer: 'nope' })).r.code, 502);
+});
+
 const GPLACES = '{"places":[{"name":"Le Comptoir","kind":"food","lat":48.852,"lon":2.339,"cost":"25 EUR","cost_from":"estimate"},'
   + '{"name":"Musée Rodin","kind":"sight","lat":48.855,"lon":2.316,"cost":"14 EUR","cost_from":"list"},{"name":"Café Kitsuné","kind":"food","lat":48.863,"lon":2.337,"cost_from":"web","cost":"6 EUR"},'
   + '{"name":"Parc Monceau","kind":"nature","lat":48.879,"lon":2.309,"cost":"Free","cost_from":"official"}]}';
