@@ -994,14 +994,74 @@
     return -1;
   }
   // Times for a day's stops, in minutes after midnight. legMins[i] is the travel to stop i; a stop can have a chosen
-  // start time (at) and a length of stay (dur, 90 min by default). tail is travel after the last stop.
-  function dayTimes(legMins, items, from, to, tail) {
+  // start time (at), a length of stay (dur, 90 min by default) and that day's opening hours (open: [[from, to], ...], [] when closed).
+  // tail is travel after the last stop. firm: the day can't start earlier than `from` (you land then); otherwise a time you set
+  // for the first stop just means leaving earlier, so it is never "tight".
+  // Automatic times wait for a place to open and skip a break it can't fit into. Each slot says when you'd get there (arrive)
+  // and any clash with the hours: 'closed' that day, 'notOpen' at that time (opens: next opening), 'closesSoon' before you're done (closes).
+  function dayTimes(legMins, items, from, to, tail, firm) {
     let cur = from; const slots = (items || []).map((x, i) => {
-      const arrive = cur + (legMins[i] || 0), set = Number.isInteger(x && x.at), start = set ? x.at : Math.ceil(arrive / 15) * 15, dur = (x && x.dur) || 90;
-      cur = start + dur; return { start, end: cur, set, tight: set && x.at < arrive };
+      const arrive = cur + (legMins[i] || 0), set = Number.isInteger(x && x.at), dur = (x && x.dur) || 90, open = x && Array.isArray(x.open) ? x.open : null;
+      let start = set ? x.at : Math.ceil(arrive / 15) * 15;
+      if (!set && open) { const q = start, fit = open.find(([a, b]) => Math.max(q, a) + dur <= b) || open.find(([, b]) => b > q);
+        if (fit) start = Math.ceil(Math.max(q, fit[0]) / 15) * 15; }
+      cur = start + dur;
+      const slot = { start, end: cur, set, arrive, tight: set && x.at < arrive && (i > 0 || !!firm), hours: null };
+      if (open && !open.length) slot.hours = 'closed';
+      else if (open) { const w = open.find(([a, b]) => a <= start && start < b);
+        if (!w) { slot.hours = 'notOpen'; const nx = open.find(([a]) => a > start) || open[0]; slot.opens = nx[0]; }
+        else if (cur > w[1]) { slot.hours = 'closesSoon'; slot.closes = w[1]; } }
+      return slot;
     });
     const end = cur + (slots.length ? tail || 0 : 0);
     return { slots, end, over: end > to };
+  }
+  // Opening hours from OpenStreetMap's opening_hours tag, as a week of [from, to] minute pairs (0 = Sunday; [] = closed).
+  // Reads days, day ranges, times, "off" and 24/7; skips public-holiday rules. Anything else (months, sunrise, "+") gives null:
+  // unknown hours never block a plan.
+  const OSM_DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  function parseHours(text) {
+    const s = String(text == null ? '' : text).trim(); if (!s || s.length > 200) return null;
+    if (/^24\/7$/.test(s)) return Array.from({ length: 7 }, () => [[0, 1440]]);
+    const week = Array.from({ length: 7 }, () => null);
+    for (const raw of s.split(';')) { const rule = raw.trim(); if (!rule) continue;
+      if (/^PH\b/.test(rule)) continue;
+      const m = /^(?:((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:,(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)(?:,PH)?\s+)?(off|closed|\d\d:\d\d-\d\d:\d\d(?:,\d\d:\d\d-\d\d:\d\d)*)$/.exec(rule);
+      if (!m) return null;
+      const days = new Set();
+      if (!m[1]) for (let d = 0; d < 7; d++) days.add(d);
+      else for (const part of m[1].split(',')) { const [a, b] = part.split('-').map(d => OSM_DAYS.indexOf(d));
+        if (b === undefined) days.add(a); else for (let d = a; ; d = (d + 1) % 7) { days.add(d); if (d === b) break; } }
+      let times = [];
+      if (!/^(off|closed)$/.test(m[2])) for (const r of m[2].split(',')) {
+        const [h1, n1, h2, n2] = r.match(/\d\d/g).map(Number);
+        if (h1 > 24 || h2 > 24 || n1 > 59 || n2 > 59) return null;
+        const a = h1 * 60 + n1; let b = h2 * 60 + n2; if (b <= a) b += 1440;
+        times.push([a, b]); }
+      times = times.sort((x, y) => x[0] - y[0]);
+      days.forEach(d => { week[d] = times.map(t => t.slice()); });
+    }
+    return week.some(Boolean) ? week.map(d => d || []) : null;
+  }
+  // When a place is closed on the day it's planned for, move it to the nearest day of the trip it's open (by distance to that
+  // day's stops). weekOf(stop) gives a week from parseHours, or null; weekdays[i] is day i's weekday. Returns `days` when nothing moves.
+  function openDays(days, weekOf, weekdays) {
+    let out = null;
+    (days || []).forEach((d, i) => d.forEach(x => {
+      const w = weekOf(x); if (!w || !w[weekdays[i]] || w[weekdays[i]].length) return;
+      const cur = out || days, ok = cur.map((_, j) => j !== i && w[weekdays[j]] && w[weekdays[j]].length > 0);
+      if (!ok.some(Boolean)) return;
+      const dist = cur.map((dd, j) => !ok[j] ? Infinity : dd.length ? dd.reduce((a, y) => a + km(y, x), 0) / dd.length : 1e6);
+      const to = dist.indexOf(Math.min(...dist));
+      out = cur.map((dd, j) => j === i ? dd.filter(y => y !== x) : j === to ? [...dd, x] : dd);
+    }));
+    return out || days;
+  }
+  // A start time set for one day means nothing on another, so it goes when a stop changes day; the length of stay stays.
+  function timesAfterMove(times, id, fromDay, toDay) {
+    const t = { d: { ...((times && times.d) || {}) }, i: { ...((times && times.i) || {}) } };
+    if (fromDay !== toDay && t.i[id]) { const { at, ...rest } = t.i[id]; if (Object.keys(rest).length) t.i[id] = rest; else delete t.i[id]; }
+    return t;
   }
   const isMin = v => Number.isInteger(v) && v >= 0 && v < 1440;
   function cleanTimes(t, nDays) {
@@ -1165,6 +1225,6 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  const api = { navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
