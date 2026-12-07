@@ -1081,3 +1081,11 @@ test('planView says what plan a traveller has and what they can do next', () => 
   assert.equal(lapsed.action, 'upgrade'); assert.match(lapsed.detail, /ended/);
   assert.equal(L.planView(null, now).action, 'upgrade');
 });
+
+test('planView says how many Claude requests are left this month', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z'), base = { paid: true, status: 'active', renews: '2027-01-07T12:00:00Z', customer: true };
+  assert.equal(L.planView({ ...base, claude_left: 39 }, now).detail, 'Renews on 7 January 2027. 39 of 40 Claude requests left this month.');
+  assert.equal(L.planView({ ...base, claude_left: 1 }, now).detail, 'Renews on 7 January 2027. 1 of 40 Claude requests left this month.');
+  assert.equal(L.planView({ ...base, claude_left: 0 }, now).detail, 'Renews on 7 January 2027. You’ve used this month’s 40 Claude requests. More on the 1st.');
+  assert.equal(L.planView({ ...base, claude_left: 'x' }, now).detail, 'Renews on 7 January 2027.');
+});

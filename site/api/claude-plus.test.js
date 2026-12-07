@@ -11,9 +11,9 @@ const PICKS = [
   { name: 'Parc Monceau', kind: 'nature', lat: 48.879, lon: 2.309, note: 'Park', sig: 'cc' },
 ];
 
-async function run(fn, body, { plan = { paid: true }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH } = {}) {
+async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH } = {}) {
   const saved = global.fetch, sent = [];
-  global.fetch = async u => ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/my_plan') ? plan : user) });
+  global.fetch = async u => ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : user) });
   P.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); return reply(answer); } } } });
   P._reset();
   const r = res();
@@ -24,9 +24,19 @@ async function run(fn, body, { plan = { paid: true }, user = { id: '11111111-222
 test('only signed-in Plus members, and only when Claude is set up', async () => {
   assert.equal((await run('curate', { c: 'paris', picks: PICKS }, { env: {} })).r.code, 503);
   assert.equal((await run('curate', { c: 'paris', picks: PICKS }, { auth: null })).r.code, 401);
-  const free = await run('curate', { c: 'paris', picks: PICKS }, { plan: { paid: false } });
+  const free = await run('curate', { c: 'paris', picks: PICKS }, { plan: { ok: false, reason: 'plus_only', left: 0 } });
   assert.equal(free.r.code, 402); assert.equal(free.sent.length, 0, 'Claude is never called for free members');
-  assert.equal((await run('refine', { days: [{ city: 'paris', items: [] }] }, { plan: { paid: false } })).r.code, 402);
+  assert.equal((await run('refine', { days: [{ city: 'paris', items: [] }] }, { plan: { ok: false, reason: 'plus_only', left: 0 } })).r.code, 402);
+});
+
+test('each Plus member gets 40 Claude requests a month, then a clear message', async () => {
+  const capped = await run('curate', { c: 'paris', picks: PICKS }, { plan: { ok: false, reason: 'month_cap', left: 0 } });
+  assert.equal(capped.r.code, 429); assert.equal(capped.r.body.error, 'month_cap'); assert.equal(capped.sent.length, 0);
+});
+
+test('Claude runs on Sonnet 5.5 at low effort with refusal fallbacks', async () => {
+  const { sent } = await run('refine', { days: [{ city: 'paris', items: [{ id: 'a', name: 'Louvre', kind: 'sight', lat: 48.86, lon: 2.33 }] }] }, { answer: '{"order":[["a"]],"notes":["Go early"]}' });
+  assert.equal(sent[0].model, 'claude-sonnet-5-5'); assert.equal(sent[0].output_config.effort, 'low'); assert.equal(sent[0].fallbacks, 'default');
 });
 
 test('curate puts Claude’s most relevant picks first, then checked extras, then the rest', async () => {

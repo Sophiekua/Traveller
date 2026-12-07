@@ -79,6 +79,7 @@ const plusOn = () => apiSite() && !!(PLAN && PLAN.paid);
 async function claudePlus(what, body) {
   const token = window.DB && DB.token ? await DB.token() : null; if (!token) return null;
   const r = await fetch('/api/plus?do=' + what, {method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (r.status === 429) { const j = await r.json().catch(() => ({})); if (j.error === 'month_cap') { PLAN = PLAN && {...PLAN, claude_left:0}; paintPlan(); return {capped:true}; } }
   return r.ok ? r.json() : null;
 }
 const tasteList = t => { const g = groupTastes(t); return [...new Set([...g.trip, ...g.people.flat(), ...g.diet])].filter(x => typeof x === 'string').slice(0, 20); };
@@ -1118,6 +1119,7 @@ $('#refine').onclick = async () => { const b = $('#refine'), note = $('#refineNo
   const days = trip.days.map((d, di) => ({city:plan[di] || trip.stops[0].id, items:d.map(x => ({id:String(x.id), name:x.name, kind:x.kind, lat:x.lat, lon:x.lon}))}));
   b.disabled = true; b.setAttribute('aria-busy', 'true'); note.hidden = false; note.textContent = 'Claude is refining your days…';
   try { const j = await claudePlus('refine', {days, mode:$('#itMode').value, tastes:tasteList(trip)});
+    if (j && j.capped) { note.textContent = TL.CLAUDE_CAP_MSG; return; }
     if (!j || !Array.isArray(j.order)) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; return; }
     setDays(TL.arrangeDays(trip.days, j.order));
     const tips = (j.notes || []).map((n, i) => n ? `Day ${i + 1}: ${n}` : '').filter(Boolean);
@@ -1142,7 +1144,7 @@ async function lookUp(c, name, url) {
   if (apiSite()) { const token = DB.token ? await DB.token() : null;
     const r = await fetch('/api/enrich', {method:'POST', headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer ' + token} : {})}, body:JSON.stringify({c:c.id, name, url})});
     if (r.status === 402) { aiOpen = false; paintLock(); return null; }
-    if (r.status === 429) throw new Error((await r.json()).error); return r.ok ? (await r.json()).place : null; }
+    if (r.status === 429) { const e = (await r.json()).error; throw new Error(e === 'month_cap' ? TL.CLAUDE_CAP_MSG : e); } return r.ok ? (await r.json()).place : null; }
   if (SAMPLE) { const j = await SAMPLE.json(`Find "${name}" in ${c.name}, ${c.country}${url ? ` (link: ${url})` : ''}. Reply with JSON only: {"found":true,"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"area":"","cost":"adult entry or meal price like 22 EUR, Free, or empty","note":"under 100 characters","vibes":["up to 4 of: ${[...VIBES, ...PREFS].join(', ')}"]}. If you are not sure it exists there, reply {"found":false}.`);
     if (!j || !j.found) return null; try { return TL.cleanPlace({...j, url}, c); } catch (x) { return null; } }
   return null; }

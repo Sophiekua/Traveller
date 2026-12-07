@@ -9,7 +9,7 @@ const { CITIES } = require('./places.js');
 const { cleanPlace, placeKey } = require('../logic.js');
 const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping', 'beauty'], MODES = ['walk', 'cycle', 'transit', 'car'];
 const LIMIT = 30, WINDOW = 60 * 60 * 1000, used = new Map();
-const MODEL = { model: 'claude-opus-5-5', output_config: { effort: 'low' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' };
+const MODEL = { model: 'claude-sonnet-5-5', output_config: { effort: 'low' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' };
 
 function realClient() { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic(); }
 const t = (x, n) => String(x == null ? '' : x).replace(/[\s<>]+/g, ' ').trim().slice(0, n);
@@ -26,9 +26,11 @@ async function gate(req, res, env) {
   if (!env.ANTHROPIC_API_KEY) { res.status(503).json({ error: 'not_configured' }); return null; }
   const auth = S.bearer(req), user = await S.userOf(auth);
   if (!user) { res.status(401).json({ error: 'Sign in to use Traveller Plus' }); return null; }
-  let plan = null; try { plan = await S.rpc('my_plan', {}, auth); } catch (e) { plan = null; }
-  if (!plan || plan.paid !== true) { res.status(402).json({ error: 'plus_only' }); return null; }
   if (overLimit(user.id)) { res.status(429).json({ error: 'That’s a lot of Claude requests! Try again in an hour.' }); return null; }
+  // The database checks Plus and counts this request against the member's 40 a month (see use_claude).
+  let use = null; try { use = await S.rpc('use_claude', {}, auth); } catch (e) { use = null; }
+  if (use && use.reason === 'month_cap') { res.status(429).json({ error: 'month_cap' }); return null; }
+  if (!use || use.ok !== true) { res.status(402).json({ error: 'plus_only' }); return null; }
   return user;
 }
 
