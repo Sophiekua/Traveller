@@ -543,7 +543,6 @@ function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPla
   if (!isMember(t)) t.stops.forEach(s => { const k = (t.dbId || t.id) + '|' + s.id; if (!FED.has(k)) { FED.add(k); loadCommunity(t, C(s.id)); } }); // places travellers added, once per visit
   $('#h-opt').textContent = t.stops.length > 1 ? `Things to do on your trip` : `Things to do in ${t.city.name}`;
   $('#optAv').innerHTML = av(ME.name,'#ffe4cc','You') + t.friends.map(f => { const u = user(f.h); return u ? av(u.n,u.c,u.n) : av(f.name,'#e3e8f2',f.name+' (no account)'); }).join('');
-  $('#kinds').innerHTML = [['all','All'],...Object.entries(KINDS)].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${l}</button>`).join('');
   const ai = t.ai || {}, ids = t.stops.map(s => s.id), busy = ids.filter(id => ai[id] === 'loading').map(id => C(id).name);
   $('#aiNote').textContent = busy.length ? (SAMPLE ? `Claude is finding places in ${busy.join(' and ')} from the Michelin Guide, Lonely Planet and travel writers…` : `Finding popular places in ${busy.join(' and ')}…`)
     : ids.some(id => PLBY[id] === 'plus') ? 'Places from Foursquare and OpenStreetMap, picked for your group by Claude, plus a few it found on the web. Check opening times before you go.'
@@ -553,12 +552,21 @@ function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPla
   if (stopFilter !== 'all' && !ids.includes(stopFilter)) stopFilter = 'all';
   $('#stopChips').hidden = ids.length < 2;
   $('#stopChips').innerHTML = ids.length < 2 ? '' : [['all','All stops'],...ids.map(id => [id, C(id).name])].map(([k,l]) => `<button type="button" class="chip" aria-pressed="${stopFilter===k}" data-stopf="${k}">${E(l)}</button>`).join('');
-  const q = TL.placeKey(actQuery), list = t.options.filter(o => !o.extra && (stopFilter === 'all' || TL.stopOf(o) === stopFilter) && (kindFilter === 'all' || o.kind === kindFilter) && (!q || TL.placeKey(o.name).includes(q)));
+  const q = TL.placeKey(actQuery), list = t.options.filter(o => !o.extra && (stopFilter === 'all' || TL.stopOf(o) === stopFilter) && (!q || TL.placeKey(o.name).includes(q)));
   $('#gsAsk').innerHTML = groupStayMode(t) ? t.stops.filter(s => s.nights > 0 && (!((t.mstays || {})[s.id] || {})[SELF] || gsEdit === s.id)).map(s => groupStayCard(t, s.id)).join('') : '';
   const mids = {}; ids.forEach(id => { mids[id] = midFor(t, id); });
   const g = groupTastes(t), ranked = TL.rankPlaces(list, g, o => { const m = mids[TL.stopOf(o)]; return {pricey:isPricey(o), rating:(placeInfoOf(o) || {}).rating, ...(m && typeof o.lat === 'number' ? {km:TL.km(m, o)} : {})}; }), size = g.people.length;
-  $('#rankNote').hidden = !ranked.some(r => r.top);
-  $('#optList').innerHTML = list.length ? ranked.map(r => optCard(r.o, r, size)).join('') : q ? `<p class="meta">None of your trip’s options match “${E(actQuery)}”. Press Search to look further, or add it yourself.</p>` : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
+  const view = TL.optionView(ranked, kindFilter, q);
+  // "Top 8" first, then each category with its count. Empty categories are hidden unless chosen.
+  $('#kinds').innerHTML = [['all', !q && ranked.length > TL.TOP_RECS ? `Top ${TL.TOP_RECS}` : 'All', ranked.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, view.counts[k] || 0])]
+    .filter(([k, , n]) => k === 'all' || n || kindFilter === k)
+    .map(([k, l, n]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${k === 'all' ? '' : ico(k)}${l}${k === 'all' ? '' : ` <span class="cnt">${n}</span>`}</button>`).join('');
+  $('#rankNote').hidden = !view.limited && !view.shown.some(r => r.top);
+  $('#rankNote').textContent = view.limited ? `Your top ${TL.TOP_RECS}: the best fit for everyone’s vibes, interests and budget. Pick a category to see more.` : 'Sorted so the best fit for everyone’s vibes, interests and budget comes first.';
+  $('#optList').innerHTML = view.shown.length ? view.shown.map(r => optCard(r.o, r, size)).join('') : q ? `<p class="meta">None of your trip’s options match “${E(actQuery)}”. Press Search to look further, or add it yourself.</p>` : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
+  const more = $('#moreKinds'); more.hidden = !view.limited;
+  more.innerHTML = view.limited ? `<h3 id="mkH">More by category <span class="meta">${view.hidden} more place${view.hidden === 1 ? '' : 's'}</span></h3><div class="mkgrid">${Object.entries(KINDS).filter(([k]) => view.counts[k]).map(([k, l]) =>
+    `<button type="button" class="mk" data-kind="${k}" data-jump="1" style="--kc:${KCOL[k] || KCOL.activity}"><span class="kicon">${ico(k)}</span><span class="mkl">${l}</span><span class="meta">${view.counts[k]} place${view.counts[k] === 1 ? '' : 's'}</span></button>`).join('')}</div>` : '';
   renderPicks(); }
 function isPricey(o) { const b = TL.cleanBudget(trip.budget); if (!b) return false;
   const day = TL.toGBP(b.per === 'group' ? b.amount / Math.max(1, trip.people) : b.amount, b.cur) / Math.max(1, tripDays(trip));
@@ -595,7 +603,8 @@ function renderPicks() { const t = trip, ids = t.options.filter(o => !o.extra).m
 $('#options').addEventListener('click', e => { const b = e.target.closest('[data-vote],[data-kind],[data-stopf],#nudge'); if (!b) return;
   if (b.dataset.stopf) { stopFilter = b.dataset.stopf; renderOptions(); return; }
   if (b.id === 'nudge') { toast('Reminder sent'); return; }
-  if (b.dataset.kind) { kindFilter = b.dataset.kind; renderOptions(); return; }
+  if (b.dataset.kind) { const jump = b.dataset.jump; kindFilter = b.dataset.kind; renderOptions();
+    const chip = $(`#kinds [data-kind="${CSS.escape(kindFilter)}"]`); if (chip) { chip.focus({preventScroll: !!jump}); if (jump) $('#kinds').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); } return; }
   const v = trip.votes[b.dataset.vote] = trip.votes[b.dataset.vote] || [], i = v.indexOf(SELF); i < 0 ? v.push(SELF) : v.splice(i,1); if (LIVE) liveVote(b.dataset.vote, i < 0);
   const id = b.dataset.vote; syncMajority(trip); renderOptions(); const nb = $(`[data-vote="${CSS.escape(id)}"]`); nb && nb.focus(); });
 $$('[role=tab]').forEach((tab, i, all) => { tab.onclick = () => { all.forEach(x => { const on = x === tab; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#'+x.getAttribute('aria-controls')).hidden = !on; }); tab.focus(); };

@@ -849,6 +849,33 @@ test('rankPlaces sorts by score and keeps the original order for ties', () => {
   assert.equal(r[1].top, false, 'places that suit nobody are never top picks');
 });
 
+test('optionView: "All" shows only the top 8 recommendations, and counts every category', () => {
+  const kinds = ['food', 'sight', 'food', 'nature', 'food', 'sight', 'activity', 'food', 'sight', 'food', 'nature', 'shopping'];
+  const ranked = kinds.map((kind, i) => ({ o: { id: 'p' + i, kind }, top: i < 3 }));
+  const v = L.optionView(ranked, 'all', '');
+  assert.deepEqual(v.shown.map(r => r.o.id), ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'], 'best ranked first, in rank order');
+  assert.equal(v.limited, true);
+  assert.equal(v.hidden, 4);
+  assert.deepEqual(v.counts, { food: 5, sight: 3, nature: 2, activity: 1, shopping: 1 });
+});
+
+test('optionView: a category shows all its places in rank order', () => {
+  const ranked = ['food', 'sight', 'food', 'food'].map((kind, i) => ({ o: { id: 'p' + i, kind } }));
+  const v = L.optionView(ranked, 'food', '');
+  assert.deepEqual(v.shown.map(r => r.o.id), ['p0', 'p2', 'p3']);
+  assert.equal(v.limited, false);
+  assert.equal(v.hidden, 0);
+  assert.deepEqual(v.counts, { food: 3, sight: 1 }, 'counts ignore the chosen category so every chip keeps its number');
+});
+
+test('optionView: searching or a short list shows everything, and bad input is safe', () => {
+  const ranked = Array.from({ length: 12 }, (_, i) => ({ o: { id: 'p' + i, kind: 'food' } }));
+  assert.equal(L.optionView(ranked, 'all', 'ramen').shown.length, 12, 'a search never hides matches');
+  assert.equal(L.optionView(ranked.slice(0, 5), 'all', '').limited, false);
+  assert.equal(L.optionView(ranked, 'all', '', 3).shown.length, 3, 'top size can be changed');
+  assert.deepEqual(L.optionView(null, 'all', ''), { shown: [], counts: {}, limited: false, hidden: 0 });
+});
+
 test('movedOnly gives the new order when stops were only moved, and null when any were added or removed', () => {
   const a = { id: 'a' }, b = { id: 'b' }, c = { id: 'c' };
   assert.deepEqual(L.movedOnly([[a, b], [c]], [[b], [c, a]]), [['b'], ['c', 'a']]);
