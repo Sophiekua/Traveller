@@ -1006,7 +1006,6 @@ function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forE
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
   $('#undo').disabled = !t.hist.length;
-  const spare = t.options.filter(o => !o.extra && !used.has(o.id));
   renderStayBox();
   let anyReal = false, spendAll = 0; const tier0 = tripTier(t);
   const fl = t.flights || {}, arrA = fl.arr && airOf(fl.arr.code), depA = fl.dep && airOf(fl.dep.code), lastDay = t.days.length - 1;
@@ -1038,23 +1037,36 @@ function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forE
        <b style="grid-column:2/4">${E(x.name)}</b>${spendBit(t, x, di, i)}<span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${askBits(x, t)}${goingBits(x)}${started ? rateBits(x) : ''}</li>`; }).join('') +
      (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? `Leave for ${E(depA.name)} by ${hm(Math.max(0, Math.floor(leaveBy / 15) * 15))}` : `Fly from ${E(depA.name)}`} · flight ${fl.dep.time ? 'at ' + E(fl.dep.time) : ''}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
        : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Check in: ${E(base.name)}</span></li>`) : '') +
-     `</ol>${d.length ? '' : inA || outA ? '<p class="meta">Travel day. Drag something here if you have time.</p>' : '<p class="meta">Free day. Drag something here or add a stop.</p>'}` +
-     `<details class="menu" style="margin-top:8px"><summary class="link">+ Add a stop</summary><div>${(LIVE && t.dbId && !t.isOwner ? [] : spare).map(o => `<button type="button" data-addto="${di}" data-oid="${E(o.id)}">${E(o.name)}</button>`).join('')}<button type="button" data-more class="more">${spare.length ? 'Find more on options and votes' : 'Add places on options and votes'}</button></div></details>` + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); }
-// Views: "Today" while the trip is on (that day plus a map), "Day by day" (one day at a time with a map), or the "Full plan".
-let itFor = null, itView = 'full', itDay = 0;
+     `</ol>${d.length ? '' : inA || outA ? '<p class="meta">Travel day. Drag something here if you have time.</p>' : '<p class="meta">Free day. Drag something here, or use Add a stop above.</p>'}` + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
+// One "Add a stop" for the whole itinerary: back to options and votes, where places are picked.
+$('#itAdd').onclick = () => go('options');
+// Views: "Today" while the trip is on (that day plus a map), "5 at a time" (a carousel of day cards, the default),
+// "One day + map", or "See all days" (every card at once).
+let itFor = null, itView = 'carousel', itDay = 0, itPage = 0, itDir = 0;
 function todayIndex(t) { const n = (t.days || []).length, i = Math.round((today - parseDate(t.start)) / 864e5); return TL.tripOn(t.start, n, new Date()) && i >= 0 && i < n ? i : -1; }
 function applyView(t) { const n = t.days.length, ti = todayIndex(t);
-  if (itFor !== t) { itFor = t; itView = ti >= 0 ? 'today' : 'full'; itDay = Math.max(0, ti); }
-  if (itView === 'today' && ti < 0) itView = 'full'; if (itView === 'today') itDay = ti; itDay = Math.max(0, Math.min(n - 1, itDay));
-  const views = [...(ti >= 0 ? [['today', 'Today']] : []), ['day', 'Day by day'], ['full', 'Full plan']];
+  if (itFor !== t) { itFor = t; itView = ti >= 0 ? 'today' : 'carousel'; itDay = Math.max(0, ti); itPage = TL.carouselPageOf(itDay); }
+  if (itView === 'today' && ti < 0) itView = 'carousel'; if (itView === 'today') itDay = ti; itDay = Math.max(0, Math.min(n - 1, itDay));
+  const cp = TL.carousel(n, itPage); itPage = cp.page;
+  const views = [...(ti >= 0 ? [['today', 'Today']] : []), ['carousel', '5 at a time'], ['day', 'One day + map'], ['full', 'See all days']];
+  const range = cp.to - cp.from > 1 ? `Days ${cp.from + 1}–${cp.to} of ${n}` : `Day ${cp.from + 1} of ${n}`;
   $('#itNav').innerHTML = (n > 1 || ti >= 0 ? `<div class="chips" role="group" aria-label="Show">${views.map(([k, l]) => `<button type="button" class="chip" data-itv="${k}" aria-pressed="${itView === k}">${l}</button>`).join('')}</div>` : '') +
-    (itView === 'day' ? `<div class="dnav"><button class="btn sm" type="button" data-itd="-1" ${itDay ? '' : 'disabled'} aria-label="Previous day">‹</button><b aria-live="polite">Day ${itDay + 1} of ${n}</b><button class="btn sm" type="button" data-itd="1" ${itDay < n - 1 ? '' : 'disabled'} aria-label="Next day">›</button></div>` : '');
-  const one = itView !== 'full', box = $('#days'); box.classList.toggle('one', one);
-  $$('#days > section.day').forEach(sec => { sec.hidden = one && +sec.dataset.day !== itDay; });
+    (itView === 'day' ? `<div class="dnav"><button class="btn sm" type="button" data-itd="-1" ${itDay ? '' : 'disabled'} aria-label="Previous day">‹</button><b aria-live="polite">Day ${itDay + 1} of ${n}</b><button class="btn sm" type="button" data-itd="1" ${itDay < n - 1 ? '' : 'disabled'} aria-label="Next day">›</button></div>` : '') +
+    (itView === 'carousel' && cp.pages > 1 ? `<div class="dnav cnav" role="group" aria-label="Pages of days. Left and right arrow keys move between pages"><button class="btn sm" type="button" data-itp="-1" ${cp.page ? '' : 'disabled'} aria-label="Previous days">‹</button><b aria-live="polite">${range}</b><button class="btn sm" type="button" data-itp="1" ${cp.page < cp.pages - 1 ? '' : 'disabled'} aria-label="Next days">›</button>` +
+      `<span class="pdots">${Array.from({length:cp.pages}, (_, i) => `<button type="button" data-itpg="${i}" aria-label="Days ${i * 5 + 1} to ${Math.min(n, i * 5 + 5)}" aria-current="${i === cp.page}"></button>`).join('')}</span></div>` : '');
+  const one = itView === 'day' || itView === 'today', car = itView === 'carousel', box = $('#days'); box.classList.toggle('one', one); box.classList.toggle('car', car);
+  box.dataset.dir = itDir < 0 ? 'back' : 'fwd'; box.classList.toggle('anim', !!itDir); itDir = 0;
+  if (car) { box.setAttribute('aria-roledescription', 'carousel'); box.setAttribute('aria-label', range); } else { box.removeAttribute('aria-roledescription'); box.removeAttribute('aria-label'); }
+  $$('#days > section.day').forEach(sec => { const di = +sec.dataset.day; sec.hidden = one ? di !== itDay : car ? di < cp.from || di >= cp.to : false; if (car) sec.style.setProperty('--n', di - cp.from); });
   if (one) box.insertAdjacentHTML('beforeend', dayMap(t, itDay)); }
-$('#itNav').addEventListener('click', e => { const v = e.target.closest('[data-itv]'), d = e.target.closest('[data-itd]'); if (!v && !d) return;
-  if (v) { itView = v.dataset.itv; if (itView === 'day' && todayIndex(trip) >= 0) itDay = todayIndex(trip); } else itDay += +d.dataset.itd;
+function itPageBy(step, to) { const cp = TL.carousel(trip.days.length, to != null ? to : itPage + step); if (cp.page === itPage) return false; itDir = cp.page - itPage; itPage = cp.page; renderDays(); return true; }
+$('#itNav').addEventListener('click', e => { const v = e.target.closest('[data-itv]'), d = e.target.closest('[data-itd]'), p = e.target.closest('[data-itp],[data-itpg]'); if (!v && !d && !p) return;
+  if (p) { const pg = p.dataset.itpg, st = p.dataset.itp; itPageBy(+st || 0, pg != null ? +pg : null); const f = $(pg != null ? `[data-itpg="${pg}"]` : `[data-itp="${st}"]:not([disabled])`) || $('[data-itp]:not([disabled])'); f && f.focus(); return; }
+  if (v) { const was = itView; itView = v.dataset.itv; if (itView === 'day' && todayIndex(trip) >= 0) itDay = todayIndex(trip); else if (itView === 'day' && was === 'carousel') itDay = TL.carousel(trip.days.length, itPage).from; if (itView === 'carousel' && was !== 'carousel') itPage = TL.carouselPageOf(itDay); } else itDay += +d.dataset.itd;
   renderDays(); const f = $(v ? `[data-itv="${itView}"]` : `[data-itd="${d.dataset.itd}"]:not([disabled])`) || $('[data-itd]:not([disabled])') || $('[data-itv]'); f && f.focus(); });
+// Left and right arrow keys page the carousel from its controls.
+$('#itNav').addEventListener('keydown', e => { if (itView !== 'carousel' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !e.target.closest('.cnav')) return;
+  e.preventDefault(); if (itPageBy(e.key === 'ArrowRight' ? 1 : -1)) { const f = $(`[data-itpg="${itPage}"]`); f && f.focus(); } });
 // The day map: a base map (live site) with numbered pins in visiting order and dotted lines for each hop.
 // Where you're staying, for the map: the saved point, else that text found on the map once (kept for the visit only).
 const MAPGEO = {};
@@ -1096,7 +1108,6 @@ document.addEventListener('toggle', e => { const m = e.target; if (!(m instanceo
 document.addEventListener('click', e => { if (!e.target.closest('details.menu')) $$('details.menu[open]').forEach(x => { x.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const m = document.activeElement && document.activeElement.closest && document.activeElement.closest('details.menu[open]'); if (m) { m.open = false; m.querySelector('summary').focus(); } });
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
-  if (b.dataset.more !== undefined) { go('options'); return; }
   if (b.dataset.go) { setGoing(b.dataset.go, b.dataset.v === '1'); return; }
   if (b.dataset.mv) { const [d,i] = b.dataset.mv.split(',').map(Number), id = it.dataset.id, cur = trip.days.findIndex(x => x.some(y => y.id === id)), ci = trip.days[cur].findIndex(y => y.id === id);
     setDays(TL.moveItem(trip.days, id, d, d === cur && i > ci ? i-1 : i)); toast(`Moved to day ${d+1}`); }
@@ -1105,7 +1116,6 @@ $('#days').addEventListener('click', e => { const b = e.target.closest('button')
     setDays(trip.days.map(d => d.filter(x => x.id !== id))); toast('Stop removed. Undo to bring it back.'); }
   else if (b.dataset.rmkeep !== undefined) { const id = it.dataset.id; delete trip.removals[id]; if (LIVE && trip.dbId) DB.clearRemoval(trip.dbId, id).catch(() => {}); renderDays(); toast('Kept in the itinerary'); }
   else if (b.dataset.ask !== undefined || b.dataset.unask !== undefined) askRemove(it.dataset.id, b.dataset.ask !== undefined);
-  else if (b.dataset.addto) { const o = trip.options.find(x => x.id === b.dataset.oid), d = +b.dataset.addto; setDays(trip.days.map((x,i) => i === d ? [...x, o] : x)); toast(`Added to day ${d+1}`); }
 });
 async function askRemove(id, on) { const t = trip, o = t.options.find(x => x.id === id) || {}; t.removals = t.removals || {};
   try { if (on) { await DB.askRemove(t.dbId, id); await DB.notify(t.dbId, [t.ownerId], 'remove'); } else await DB.clearRemoval(t.dbId, id); }
@@ -1140,6 +1150,34 @@ $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); i
   setDays(TL.moveItem(trip.days, dragId, +d.dataset.day, idx)); toast(`Moved to day ${+d.dataset.day+1}`); });
 $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (isMember(trip)) memberMove(trip); else if (LIVE) queueSave(trip); toast('Undone'); };
 $('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(routeDays(trip, TL.buildStops(all, trip.stops))); toast('Re-planned by distance'); };
+// Claude's ideas (Traveller Plus): up to 6 extra places that fit the finished plan, shown under the days.
+// Asked for only when the traveller presses the button (one Claude request), then kept on this device for the trip.
+let ideasFresh = false;
+const IDEAS_KEY = t => 'traveller-ideas-' + (t.dbId || t.id);
+const ideaCities = t => [...new Set(t.stops.map(s => s.id))];
+const ideaHave = t => [...t.days.flat().map(x => x.name), ...t.options.map(o => o.name)];
+function savedIdeas(t) { try { const v = JSON.parse(localStorage.getItem(IDEAS_KEY(t)) || 'null'), cities = ideaCities(t);
+  return v && Array.isArray(v.ideas) && v.cities === cities.join(',') ? TL.cleanIdeas(v.ideas, ideaHave(t), cities).filter(x => Object.keys(KINDS).includes(x.kind)) : null; } catch (x) { return null; } }
+function renderIdeas(t) { const box = $('#itRecs'), show = apiSite() && LIVE && window.DB && DB.user && (PRICE || plusOn()); box.hidden = !show; if (!show) { box.innerHTML = ''; return; }
+  if (!plusOn()) { box.innerHTML = `<h2 id="recH">✨ Ideas from Claude</h2><p class="meta">With Traveller Plus, Claude looks at your plan and suggests a few more places that fit it, like a lunch spot near a busy day.</p><a class="btn sm" href="#profile">See Traveller Plus</a>`; return; }
+  const ideas = savedIdeas(t), m = isMember(t), plan = TL.planStops(t.stops);
+  box.innerHTML = `<div class="recsh"><h2 id="recH">✨ Ideas from Claude</h2><button class="btn sm" type="button" id="recGo">${ideas ? 'New ideas' : 'Get ideas'}<span class="hint"> · uses 1 Claude request</span></button></div><p class="meta" id="recMsg" role="status" aria-live="polite">${ideas ? '' : 'Claude looks at your days and suggests a few places that would fit in.'}</p>` +
+    (ideas && ideas.length ? `<ul class="recs${ideasFresh ? ' fresh' : ''}">${ideas.map((x, i) => { const d = TL.nearestDay(t.days.map((dd, di) => plan[di] === x.city || (!plan[di] && t.stops[0].id === x.city) ? dd : []), x);
+      return `<li style="--i:${i}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" aria-hidden="true">${ico(x.kind)}</span><div><b>${E(x.name)}</b> <span class="pill k k-${x.kind}">${KINDS[x.kind]}</span><br><span class="meta">${E(x.note || '')}${x.cost ? ' · ' + E(x.cost) : ''}${ideaCities(t).length > 1 ? ' · ' + E(C(x.city).name) : ''}</span>${x.url ? `<br><a class="link" href="${E(x.url)}" target="_blank" rel="noopener noreferrer">Website<span class="sr"> for ${E(x.name)} (opens in a new tab)</span></a>` : ''}</div>` +
+        (m ? '' : `<button class="btn sm" type="button" data-idea="${i}" data-day="${d}">Add to day ${d + 1}<span class="sr">: ${E(x.name)}</span></button>`) + '</li>'; }).join('')}</ul>${m ? '<p class="meta">Like one? Ask the organiser to add it.</p>' : ''}` : ''); }
+$('#itRecs').addEventListener('click', async e => { const b = e.target.closest('#recGo,[data-idea]'); if (!b) return; const t = trip;
+  if (b.dataset.idea != null) { const x = (savedIdeas(t) || [])[+b.dataset.idea], d = +b.dataset.day; if (!x) return;
+    const o = {id:`${x.city}-${Date.now()}`, name:x.name, kind:x.kind, lat:x.lat, lon:x.lon, blurb:x.note || 'Suggested by Claude', src:'rec', source:x.url ? ['Claude', x.url] : 'Claude', ...(x.cost ? {cost:x.cost} : {})};
+    t.options.push(o); setDays(t.days.map((dd, i) => i === d ? [...dd, o] : dd)); toast(`${x.name} added to day ${d + 1}`); const f = $('#itRecs [data-idea]') || $('#recGo'); f && f.focus(); return; }
+  const msg = $('#recMsg'), cities = ideaCities(t), plan = TL.planStops(t.stops);
+  b.disabled = true; b.setAttribute('aria-busy', 'true'); msg.textContent = 'Claude is reading your plan…';
+  try { const j = await claudePlus('suggest', {cities, days:t.days.slice(0, 31).map((d, di) => ({city:plan[di] || t.stops[0].id, names:d.slice(0, 20).map(x => String(x.name).slice(0, 80))})), tastes:tasteList(t)});
+    if (j && j.capped) { msg.textContent = TL.CLAUDE_CAP_MSG; return; }
+    if (!j || !Array.isArray(j.ideas)) { msg.textContent = 'Claude couldn’t find more ideas just now. Try again in a minute.'; return; }
+    try { localStorage.setItem(IDEAS_KEY(t), JSON.stringify({cities:cities.join(','), ideas:j.ideas})); } catch (x) { /* storage full: ideas show until the page changes */ }
+    if (trip === t) { ideasFresh = true; renderIdeas(t); ideasFresh = false; const f = $('#recGo'); f && f.focus(); $('#recMsg').textContent = `${(savedIdeas(t) || []).length} ideas from Claude.`; }
+  } catch (x) { msg.textContent = 'Claude couldn’t find more ideas just now. Try again in a minute.'; }
+  finally { b.disabled = false; b.removeAttribute('aria-busy'); } });
 // Refine with Claude (Traveller Plus): Claude reorders the stops so each day flows; it can't add, drop or move them between cities.
 function paintRefine() { const b = $('#refine'); if (!b) return;
   b.hidden = !(apiSite() && LIVE && window.DB && DB.user && (PRICE || plusOn())); b.textContent = plusOn() ? 'Refine with Claude' : 'Refine with Claude (Plus)'; }
