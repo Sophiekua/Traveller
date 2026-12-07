@@ -84,3 +84,12 @@ test('the main nav works as a bottom tab bar on phones: labelled icons, big tap 
   assert.match(html, /env\(safe-area-inset-bottom\)/);
   assert.match(read('app.js'), /TL\.navTab\(v\)/);
 });
+
+// A merge once dropped navTab from logic.js while app.js still called it: the page threw on load,
+// never reached the signed-in data, and left the sample home screen showing.
+test('every TL helper app.js calls is exported by logic.js', () => {
+  const L = require('./logic.js');
+  const used = [...new Set(read('app.js').match(/\bTL\.[A-Za-z_$][\w$]*/g).map(s => s.slice(3)))];
+  const missing = used.filter(n => !(n in L));
+  assert.deepEqual(missing, [], 'missing from logic.js exports: ' + missing.join(', '));
+});

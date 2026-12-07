@@ -1379,3 +1379,15 @@ test('places saved with local signs before this fix also convert', () => {
   assert.equal(L.priceGBP('RM 188'), L.priceGBP('188 MYR')); assert.equal(L.priceGBP('Rp 150.000'), L.priceGBP('150000 IDR'));
   assert.equal(L.priceGBP('ask at desk'), null);
 });
+
+test('navTab: every screen lights up one bottom-bar tab, or none when signed out', () => {
+  assert.equal(L.navTab('home'), 'home');
+  assert.equal(L.navTab('past'), 'home', 'a past trip lives under My trips');
+  for (const v of ['options', 'itinerary']) assert.equal(L.navTab(v), 'home', v + ' is an existing trip');
+  for (const v of ['new-place', 'new-details']) assert.equal(L.navTab(v), 'new', v + ' is the new trip flow');
+  assert.equal(L.navTab('friends'), 'friends');
+  assert.equal(L.navTab('profile'), 'profile');
+  assert.equal(L.navTab('auth'), null);
+  assert.equal(L.navTab('nope'), null);
+  assert.equal(L.navTab(undefined), null);
+});
