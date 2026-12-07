@@ -374,7 +374,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
     </div>
     <aside class="side" aria-label="Activity">
       <div class="panel"><h2>Waiting on you</h2>
-        <div id="waitTrips"><div class="note"><span class="av" style="background:#ffc2cc">MI</span><p><b>Mia</b> wants your votes for Tokyo</p><button class="btn sm go" type="button" data-open="tokyo">Vote</button></div></div>
+        <div id="waitCi"></div><div id="waitTrips"><div class="note"><span class="av" style="background:#ffc2cc">MI</span><p><b>Mia</b> wants your votes for Tokyo</p><button class="btn sm go" type="button" data-open="tokyo">Vote</button></div></div>
         <div id="notices"></div><div id="homeReq"></div><p class="meta" id="waitEmpty" hidden>You’re all caught up.</p>
       </div>
       <div class="panel"><h2>Your travel style</h2><div class="chips" aria-label="Saved preferences" id="homeStyle"></div>
@@ -576,7 +576,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div class="wrap"><ol class="steps" data-step="4"></ol>
     <div class="head"><div><h1 id="h-it" tabindex="-1"></h1><p>Drag stops between days, or use each stop’s menu. Hops over your limit are flagged.</p></div>
       <div class="chips"><label class="sr" for="itMode">Transport</label><select id="itMode" style="width:auto"></select><button class="btn" type="button" id="undo" disabled>Undo</button><button class="btn" type="button" id="rebuild">Re-plan</button><button class="btn go" type="button" id="share">Share or export</button><button class="btn" type="button" data-ts-open aria-haspopup="dialog">Trip settings</button><button class="btn" type="button" id="itPeople">Add people</button><button class="btn" type="button" id="itDel">Delete</button><button class="btn" type="button" id="itLeave">Leave group</button></div></div>
-    <div class="banner" id="itSave" role="status"></div>
+    <div class="banner ok" id="itCi" hidden></div><div class="banner" id="itSave" role="status"></div>
     <div id="stayBox" aria-live="polite"></div><div id="budBar" aria-live="polite"></div><nav class="itnav" id="itNav" aria-label="Itinerary views"></nav><div class="days" id="days"></div><section id="backups" class="panel backups" aria-labelledby="bkH" hidden></section>
     <p class="sample">Sample places and approximate locations. Travel times are estimates.</p>
   </div>
@@ -893,7 +893,7 @@ function renderHome() { $("#h-home").textContent = `Hi ${ME.name}, where to next
     .map(([id,why]) => postcard(C(id), `<span class="meta">${E(why)}</span>`, 'Plan it', `data-start="${id}"`)).join('');
   $('#homeStyle').innerHTML = [...ME.vibes, ...ME.prefs, ...ME.diet, `${MODES.find(m=>m[0]===ME.mode)[1]}, up to ${ME.maxKm} km`].map(x => `<span class="pill">${E(x)}</span>`).join('');
   renderHomeSaved();
-  $('#waitEmpty').hidden = !LIVE || !!($('#waitTrips').children.length + FR.incoming.length + $('#notices').children.length);
+  $('#waitEmpty').hidden = !LIVE || !!($('#waitCi').children.length + $('#waitTrips').children.length + FR.incoming.length + $('#notices').children.length);
   $('#homeReq').innerHTML = FR.incoming.map(h => `<div class="note">${av(user(h).n,user(h).c)}<p><b>@${E(h)}</b> sent you a friend request</p><span><button class="btn sm" type="button" data-fr="accept" data-h="${E(h)}">Accept</button> <button class="link" type="button" data-fr="decline" data-h="${E(h)}">Decline</button></span></div>`).join('');
 }
 document.addEventListener('click', e => {
@@ -1591,7 +1591,7 @@ const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
-function renderDays() { steps(); itBanner(); trip.stops.forEach(s => loadPlaceInfo(s.id)); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
+function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forEach(s => loadPlaceInfo(s.id)); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
@@ -1822,9 +1822,18 @@ $('#spClose').onclick = () => { $('#spDlg').close(); const b = $(spNow.b); b && 
 const inTripMe = t => t.isOwner || t.myStatus === 'joined' || t.friends.some(f => f.h === keyOf(t.ownerId));
 const canCheckin = (t, di) => LIVE && t.dbId && t.days && inTripMe(t) && TL.tripOn(t.start, t.days.length, new Date()) && new Date() >= new Date(parseDate(t.start).getFullYear(), parseDate(t.start).getMonth(), parseDate(t.start).getDate() + di, 18);
 let ciNow = null;
-function askCheckin() { if (!LIVE || $('dialog[open]')) return; let skip = []; try { skip = JSON.parse(sessionStorage.getItem('traveller-ci-later') || '[]'); } catch (x) {}
+function askCheckin() { paintDueCheckins(); if (!LIVE || $('dialog[open]')) return; let skip = []; try { skip = JSON.parse(sessionStorage.getItem('traveller-ci-later') || '[]'); } catch (x) {}
   for (const t of TRIPS) { if (!t.dbId || !t.days || t.phase === 'upcoming' || !inTripMe(t)) continue;
     const di = TL.dueCheckin(t.start, t.days.length, checksOf(t).map(c => c.day), new Date()); if (di >= 0 && !skip.includes(t.dbId + ':' + di)) { openCheckin(t, di); return; } } }
+// Check-ins that are due (from 6pm on each day of a trip that's on), shown under "Waiting on you" and on the itinerary until done.
+const dueCheckins = () => LIVE ? TRIPS.filter(t => t.dbId && t.days && t.phase !== 'upcoming' && inTripMe(t)).map(t => ({t, di:TL.dueCheckin(t.start, t.days.length, checksOf(t).map(c => c.day), new Date())})).filter(x => x.di >= 0) : [];
+const ciCity = (t, di) => C(TL.planStops(t.stops)[di] || t.stops[0].id).name;
+function paintDueCheckins() { const due = dueCheckins(), w = $('#waitCi');
+  w.innerHTML = due.map(({t, di}) => `<div class="note"><span class="av" style="background:var(--sky)" aria-hidden="true">✓</span><p><b>How was day ${di + 1}</b> in ${E(ciCity(t, di))}? Check in so your places count.</p><button class="btn sm go" type="button" data-cit="${E(t.dbId)}" data-cid="${di}">Check in<span class="sr"> for day ${di + 1} in ${E(ciCity(t, di))}</span></button></div>`).join('');
+  $('#waitEmpty').hidden = !LIVE || !!(w.children.length + $('#waitTrips').children.length + FR.incoming.length + $('#notices').children.length);
+  const b = $('#itCi'), mine = trip && due.find(x => x.t === trip); b.hidden = !mine;
+  b.innerHTML = mine ? `<p><b>Day ${mine.di + 1} check-in is ready.</b> Tick the places you went so they count towards your points, then rate them.</p><button class="btn go" type="button" data-cit="${E(trip.dbId)}" data-cid="${mine.di}">Check in</button>` : ''; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-cit]'); if (!b) return; const t = TRIPS.find(x => x.dbId === b.dataset.cit); if (t) openCheckin(t, +b.dataset.cid); });
 function openCheckin(t, di) { const prev = checksOf(t).find(c => c.day === di), day = t.days[di] || [], plan = TL.planStops(t.stops), city = C(plan[di] || t.stops[0].id);
   ciNow = {t, di, extra:prev ? [...prev.extra] : []};
   $('#ciTitle').textContent = `How was day ${di + 1} in ${city.name}?`;
@@ -1846,7 +1855,7 @@ $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {
   $('#ciSave').disabled = true;
   try { const row = await DB.saveCheckin(t.dbId, di, c); const list = ((CI[t.dbId] = CI[t.dbId] || {})[SELF] = (CI[t.dbId][SELF] || []).filter(x => x.day !== di)); list.push({...row, went:c.went, extra:c.extra}); }
   catch (x) { $('#ciSave').disabled = false; $('#ciMsg').textContent = /happened/.test(x.message || '') ? 'You can check in once the day has come.' : 'That didn’t save. Try again.'; return; }
-  $('#ciSave').disabled = false; rebuildDerived(); if (location.hash === '#itinerary' && trip === t) renderDays();
+  $('#ciSave').disabled = false; rebuildDerived(); paintDueCheckins(); if (location.hash === '#itinerary' && trip === t) renderDays();
   const went = day.filter(x => c.went.includes(x.id)), n = went.length + c.extra.length;
   $('#ciDone').textContent = n ? `Checked in ${n} place${n > 1 ? 's' : ''}. They now count towards your points.${went.length ? ' How were they?' : ''}` : 'Checked in. Nothing counts for points this day.';
   $('#ciRate').innerHTML = went.map(x => { const u = 'ci-' + uidOf(x); return `<div class="cistar"><b>${E(x.name)}</b><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(k => `<input class="sr" type="radio" name="${u}" id="${u}-${k}" value="${k}" data-cirate="${E(x.id)}" ${x.rating === k ? 'checked' : ''}><label for="${u}-${k}" class="${k <= (x.rating || 0) ? 'lit' : ''}"><span aria-hidden="true">★</span><span class="sr">${k} star${k > 1 ? 's' : ''}</span></label>`).join('')}</fieldset></div>`; }).join('');
@@ -2223,7 +2232,7 @@ function paintNotices() { const box = $('#notices'); if (!box) return;
   box.innerHTML = NOTICES.map(n => { const t = TRIPS.find(x => x.dbId === n.trip_id), h = keyOf(n.actor), u = user(h) || {n:'Someone', c:'#e3e8f2'}; if (!t) return '';
     const what = n.kind === 'built' ? `made the ${E(t.city.name)} itinerary` : n.kind === 'updated' ? `rebuilt the ${E(t.city.name)} itinerary with new picks` : n.kind === 'left' ? `left your ${E(t.city.name)} trip` : n.kind === 'remove' ? `asked to remove a stop from the ${E(t.city.name)} itinerary` : `finished choosing for ${E(t.city.name)}`;
     return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' || n.kind === 'updated' ? 'See it' : n.kind === 'remove' ? 'Review' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss">✕</button></span></div>`; }).join('');
-  $('#waitEmpty').hidden = !LIVE || !!($('#waitTrips').children.length + FR.incoming.length + box.children.length); }
+  $('#waitEmpty').hidden = !LIVE || !!($('#waitCi').children.length + $('#waitTrips').children.length + FR.incoming.length + box.children.length); }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-notice],[data-notice-x]'); if (!b) return; const id = String(b.dataset.notice || b.dataset.noticeX), n = NOTICES.find(x => String(x.id) === id); if (!n) return;
   NOTICES = NOTICES.filter(x => x !== n); try { await DB.readNotices([n.id]); } catch (x) { /* shows again next time */ }
   if (b.dataset.notice) openTrip(n.trip_id, n.kind === 'options' || n.kind === 'picked' ? 'options' : 'itinerary'); else { paintNotices(); const f = $('#notices button') || $('#h-home'); f && f.focus(); } });
@@ -2243,6 +2252,7 @@ function liveHomeCards() {
     return postcard(t.city, `<span class="meta">${E(tripStats(t).when)} · ${t.days ? t.days.flat().length + ' places' : 'No itinerary'}</span>`, avg ? '★ ' + avg : 'Rate it', t.days ? `data-past="${t.dbId}"` : `data-trip="${t.dbId}"`); }).join('');
   refreshNotices();
   $('#waitTrips').innerHTML = invites.map(t => { const h = keyOf(t.ownerId), u = user(h); return `<div class="note">${av(u.n,u.c)}<p><b>${E(u.n)}</b> invited you to ${E(t.city.name)}</p><button class="btn sm go" type="button" data-trip="${t.dbId}">Vote</button></div>`; }).join('');
+  paintDueCheckins();
 }
 async function openTrip(id, view) {
   let t = TRIPS.find(x => x.dbId === id); if (!t) return;
