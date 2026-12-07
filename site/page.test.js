@@ -32,3 +32,10 @@ test('both vercel.json files send a CSP that blocks inline scripts', () => {
     assert.doesNotMatch(scriptSrc, /unsafe-inline|unsafe-eval/, f);
   }
 });
+
+test('the profile links to the admin page only after the database says the traveller is an admin', () => {
+  const app = read('app.js');
+  assert.match(app, /href="admin\.html" id="adminLink" hidden/);
+  assert.match(app, /DB\.isAdmin\(\)\.then/);
+  assert.match(read('db.js'), /rpc\('is_admin'\)/);
+});
