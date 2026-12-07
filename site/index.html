@@ -151,6 +151,10 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .bar .wrap{display:flex;gap:12px;justify-content:space-between;align-items:center;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
 .friend{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--line)}
 .friend p{flex:1}
+.sugh{margin:12px 0 6px;font-size:.95rem}.sugs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.sug{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 4px;border:2px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left;animation:rise .35s both;transition:transform .15s,border-color .15s}
+.sug:hover,.sug:focus-visible{transform:translateY(-2px);border-color:var(--act)}.sug .av{flex:none}.sug small{display:block;color:var(--soft);font-size:.8rem}
+.sug .plus{font-weight:700;font-size:1.1rem;margin-left:2px;color:var(--act)}.sugs li:nth-child(2) .sug{animation-delay:.05s}.sugs li:nth-child(3) .sug{animation-delay:.1s}.sugs li:nth-child(n+4) .sug{animation-delay:.15s}
 .err{color:var(--warn);font-weight:700;font-size:14px;min-height:1.4em;margin-top:4px}
 .tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);margin-bottom:16px}
 .tabs button{min-height:44px;padding:8px 16px;border:0;background:none;font-weight:800;border-bottom:4px solid transparent;margin-bottom:-2px;cursor:pointer;color:var(--soft)}
@@ -515,6 +519,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
           <div class="stepper" role="group" aria-label="Number of travellers"><button type="button" data-step-p="-1" aria-label="One fewer traveller">−</button><output id="people" aria-live="polite"></output><button type="button" data-step-p="1" aria-label="One more traveller">+</button></div>
           <div id="friendBox" class="panel" style="margin-top:14px" hidden>
             <h3>Add your group</h3><p class="meta">Friends with an account get a request and can vote. Anyone else gets the finished itinerary to keep.</p>
+            <div id="fSug" hidden><h4 class="sugh" id="fSugH">Your friends</h4><ul class="sugs" aria-labelledby="fSugH"></ul></div>
             <label for="fq" style="margin-top:10px">Find by username</label>
             <div style="display:flex;gap:8px"><input id="fq" type="search" autocomplete="off" placeholder="e.g. mia_travels"><button class="btn" type="button" id="fFind">Search</button></div>
             <p class="err" id="fErr" role="status"></p>

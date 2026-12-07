@@ -1089,3 +1089,21 @@ test('planView says how many Claude requests are left this month', () => {
   assert.equal(L.planView({ ...base, claude_left: 0 }, now).detail, 'Renews on 7 January 2027. You’ve used this month’s 30 Claude requests. More on the 1st.');
   assert.equal(L.planView({ ...base, claude_left: 'x' }, now).detail, 'Renews on 7 January 2027.');
 });
+
+test('suggestCompanions: friends you travel with most come first, ties keep friend order', () => {
+  const trips = [['sk', 'mia', 'raj'], ['raj', 'sk'], ['tomo', 'raj'], ['mia', 'sk', 'stranger']];
+  const r = L.suggestCompanions(['ade', 'tomo', 'mia', 'raj'], trips, []);
+  assert.deepEqual(r.map(x => x.h), ['raj', 'mia', 'tomo', 'ade']);
+  assert.deepEqual(r.map(x => x.n), [3, 2, 1, 0]);
+});
+
+test('suggestCompanions: leaves out people already on the trip and non-friends, and caps the list', () => {
+  const r = L.suggestCompanions(['a', 'b', 'c', 'a', '', null], [['x', 'y']], ['b']);
+  assert.deepEqual(r.map(x => x.h), ['a', 'c']);
+  assert.equal(L.suggestCompanions(['a', 'b', 'c'], [], [], 2).length, 2);
+  assert.deepEqual(L.suggestCompanions(null, null, null), []);
+});
+
+test('suggestCompanions: a person counted once per trip', () => {
+  assert.equal(L.suggestCompanions(['a'], [['a', 'a', 'a']], [])[0].n, 1);
+});
