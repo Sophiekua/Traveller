@@ -70,3 +70,17 @@ test('stops are compact with an expand button and a small price adjust icon', ()
   assert.doesNotMatch(app, /Set spend/);
   assert.match(app, /Log spend/, 'asks for actual spend once the day has come');
 });
+
+test('the main nav works as a bottom tab bar on phones: labelled icons, big tap targets, clear of the home indicator', () => {
+  assert.match(html, /name="viewport" content="[^"]*viewport-fit=cover/);
+  const nav = /<nav aria-label="Main"[^>]*>([\s\S]*?)<\/nav>/.exec(html)[1];
+  const items = nav.match(/<(a|button)\b[^>]*class="[^"]*\bnt\b[^>]*>[\s\S]*?<\/\1>/g);
+  assert.equal(items.length, 4);
+  for (const it of items) {
+    assert.ok(/class="nl(?: mob)?">\w+/.test(it) || /aria-label="[^"]+"/.test(it), 'every tab has a visible text label: ' + it.slice(0, 60));
+    for (const svg of it.match(/<svg\b[^>]*>/g) || []) assert.match(svg, /aria-hidden="true"/);
+  }
+  assert.match(html, /\.top nav \.nt\{[^}]*min-height:56px/);
+  assert.match(html, /env\(safe-area-inset-bottom\)/);
+  assert.match(read('app.js'), /TL\.navTab\(v\)/);
+});

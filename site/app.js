@@ -212,12 +212,12 @@ function show() {
   let v = location.hash.slice(1) || 'home';
   if (!VIEWS.includes(v)) v = 'home';
   if (LIVE && !DB.user) v = 'auth'; else if (v === 'auth') v = 'home';
-  $('.top nav').hidden = v === 'auth';
+  $('.top nav').hidden = v === 'auth'; document.body.classList.toggle('hasnav', v !== 'auth');
   if (v === 'past' && !pastId) { location.hash = 'home'; return; }
   if (!['auth','home','friends','profile','past','new-place'].includes(v) && !trip) { location.hash = 'new-place'; return; }
   if (v === 'itinerary' && !trip.days) build();
   $$('.view').forEach(s => s.classList.toggle('on', s.id === v));
-  $$('[data-nav]').forEach(a => a.dataset.nav === v ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  const tab = TL.navTab(v); $$('[data-nav]').forEach(a => a.dataset.nav === tab ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   if (v === 'profile' && e_prof !== true) viewing = SELF; e_prof = false;
   ({auth:()=>{},home:renderHome,friends:renderFriendsPage,profile:renderProfile,past:renderPast,'new-place':startGlobe,'new-details':renderDetails,options:renderOptions,itinerary:renderDays})[v]();
   if (v !== 'new-place') stopGlobe();
@@ -227,7 +227,7 @@ addEventListener('hashchange', show);
 const go = v => location.hash === '#'+v ? show() : (location.hash = v);
 function steps() { const labels = ['Place','Details','Options and votes','Itinerary'];
   $$('.steps').forEach(o => { const n = +o.dataset.step; o.setAttribute('aria-label','Trip steps');
-    o.innerHTML = labels.map((l,i)=>`<li class="${i+1<n?'done':''}" ${i+1===n?'aria-current="step"':''}>${l}</li>`).join(''); }); }
+    o.innerHTML = labels.map((l,i)=>`<li class="${i+1<n?'done':''}" ${i+1===n?'aria-current="step"':''}><span class="sl">${l}</span></li>`).join(''); }); }
 
 /* ---------- home ---------- */
 const IC = {
