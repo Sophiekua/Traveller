@@ -493,6 +493,20 @@ test('realLegs puts routed times onto the right legs and keeps estimates elsewhe
   assert.deepEqual(out, [{ km: 1.3, mins: 17, mode: 'walk', real: true }, { km: 2, mins: 10, mode: 'car', real: false }]);
 });
 
+test('realLegs carries the transit lines from a routed leg', () => {
+  const via = [{ type: 'SUBWAY', line: '1', stops: 4 }];
+  const out = L.realLegs([{ km: 1, mins: 20, mode: 'transit' }], { transit: { legs: [{ km: 2, mins: 15, via }] } });
+  assert.deepEqual(out[0].via, via);
+});
+
+test('viaText names the lines to take in plain words', () => {
+  assert.equal(L.viaText([{ type: 'SUBWAY', line: '1', stops: 4 }, { type: 'BUS', line: '69', stops: 1 }]), 'Metro 1, 4 stops, then bus 69, 1 stop');
+  assert.equal(L.viaText([{ type: 'HEAVY_RAIL', line: '', stops: 0 }]), 'Train');
+  assert.equal(L.viaText([{ type: 'WEIRD', line: 'X' }]), 'Transit X');
+  assert.equal(L.viaText([]), '');
+  assert.equal(L.viaText(null), '');
+});
+
 test('parseFile keeps cost, location and note rows with the place above, not as new places', () => {
   const doc = 'Food:\nRoscioli\nCost: £25 per person\nAddress: Via dei Giubbonari 21\nNote: book ahead\nTrapizzino - try the oxtail\n€8\nPantheon\nFree entry\nLocation - Piazza della Rotonda';
   assert.deepEqual(L.parseFile('notes.txt', doc), [
