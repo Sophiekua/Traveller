@@ -959,3 +959,17 @@ test('resizeDays keeps each stop’s days, adds empty days, and hands back what 
   assert.deepEqual(r.days, [[a], [], [c], [], []]); assert.deepEqual(r.dropped, []);
   assert.deepEqual(L.resizeDays([{ id: 'rome', nights: 2 }], null, [{ id: 'rome', nights: 3 }]), { days: null, dropped: [] });
 });
+
+test('fitView centres a day’s places and zooms in as far as they fit', () => {
+  const pts = [{ lat: 41.890, lon: 12.492 }, { lat: 41.899, lon: 12.473 }, { lat: 41.901, lon: 12.483 }];
+  const v = L.fitView(pts, 400, 300, 30);
+  assert.ok(v.z >= 12 && v.z <= 16, 'city zoom ' + v.z);
+  const px = pts.map(p => L.toPx(p, v, 400, 300));
+  px.forEach(q => { assert.ok(q.x >= 29 && q.x <= 371, 'x inside ' + q.x); assert.ok(q.y >= 29 && q.y <= 271, 'y inside ' + q.y); });
+  assert.ok(px[0].y > px[2].y, 'further north is higher up');
+  assert.ok(px[1].x < px[0].x, 'further west is to the left');
+  const one = L.fitView([{ lat: 41.9, lon: 12.5 }], 400, 300, 30);
+  assert.equal(one.z, 15, 'a single place gets a street-level zoom');
+  const c = L.toPx({ lat: 41.9, lon: 12.5 }, one, 400, 300); assert.ok(Math.abs(c.x - 200) < 0.5 && Math.abs(c.y - 150) < 0.5, 'centred');
+  assert.equal(L.fitView([], 400, 300, 30), null);
+});
