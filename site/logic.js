@@ -465,10 +465,12 @@
   const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 
   // A price in a line of text: "£25 per person", "15 EUR", "$10-20", "££" or "Free". Empty when there is none.
-  const CUR = '(?:GBP|USD|EUR|JPY|AUD|CAD|CHF|THB|IDR|INR|MYR|SGD|HKD|NZD|KRW|CNY|VND|MXN|ZAR|AED|DKK|SEK|NOK|CZK|HUF|PLN|TRY)';
+  const CUR = '(?:GBP|USD|EUR|JPY|AUD|CAD|CHF|THB|IDR|INR|MYR|SGD|HKD|NZD|KRW|CNY|VND|MXN|ZAR|AED|DKK|SEK|NOK|CZK|HUF|PLN|TRY|PHP|ISK|BRL|ILS|QAR|JOD)';
   const MONEY = new RegExp(`(?:[£$€¥₹₩฿]\\s?\\d[\\d.,]*(?:\\s?[-–]\\s?[£$€¥₹₩฿]?\\d[\\d.,]*)?|\\d[\\d.,]*(?:\\s?[-–]\\s?\\d[\\d.,]*)?\\s?${CUR}\\b|${CUR}\\s?\\d[\\d.,]*)(?:\\s(?:per|a|each)\\s(?:person|head|adult|night|ticket|hour|day|class)|\\s?pp\\b)?`, 'i');
+  // Local signs and words travellers use (see listPrice, which turns these into "188 MYR").
+  const LOCAL_MONEY = /(?:\bRM|\bRp\.?|₱|₺|₪|R\$|S\$|HK\$|NZ\$|A\$|US\$|Kč)\s?\d[\d.,]*|\d[\d.,]*\s?(?:RM|ringgit|rupiah|baht|yen|yuan|pesos?|rupees?|kr|kronor|kroner|zł|Kč|Ft|lira|dirhams?|euros?)\b/i;
   function costOf(text) {
-    const t = String(text || ''), m = MONEY.exec(t); if (m) return clip(m[0], 30);
+    const t = String(text || ''), m = MONEY.exec(t) || LOCAL_MONEY.exec(t); if (m) return clip(m[0].trim(), 30);
     if (/\bfree\b/i.test(t)) return 'Free';
     const sym = /(?:^|[\s:])([£$€]{1,4})(?=\s|$)/.exec(t); return sym ? sym[1] : '';
   }
@@ -574,7 +576,7 @@
     // A bare link straight under a place is that place's link.
     if (/^https:\/\/\S+$/i.test(s) && !prev.url) { prev.url = clip(s, 500).replace(/[.,;]+$/, ''); const at = coordsFromUrl(prev.url); if (at && prev.lat === undefined) { prev.lat = at.lat; prev.lon = at.lon; } return true; }
     const c = costOf(s);
-    if (c && /^([£$€¥₹₩฿]|\d|free\b)/i.test(s) && s.split(/\s+/).length <= 5) { prev.cost = c; return true; }
+    if (c && /^([£$€¥₹₩฿₱₺₪]|\d|free\b|RM\s?\d|Rp\.?\s?\d|[A-Z]{1,2}\$)/i.test(s) && s.split(/\s+/).length <= 5) { prev.cost = c; return true; }
     return false;
   }
   function fromText(text) {
@@ -673,7 +675,12 @@
   const CURRENCIES = { GBP: { s: '£', r: 1 }, EUR: { s: '€', r: 1.15 }, USD: { s: '$', r: 1.33 }, CAD: { s: 'C$', r: 1.85 }, AUD: { s: 'A$', r: 2.02 },
     NZD: { s: 'NZ$', r: 2.3 }, JPY: { s: '¥', r: 200 }, CNY: { s: 'CN¥', r: 9.6 }, HKD: { s: 'HK$', r: 10.4 }, SGD: { s: 'S$', r: 1.72 }, INR: { s: '₹', r: 115 },
     KRW: { s: '₩', r: 1850 }, THB: { s: '฿', r: 43 }, AED: { s: 'AED ', r: 4.9 }, CHF: { s: 'CHF ', r: 1.07 }, SEK: { s: 'SEK ', r: 12.7 }, NOK: { s: 'NOK ', r: 13.5 },
-    DKK: { s: 'DKK ', r: 8.6 }, MXN: { s: 'MX$', r: 24.5 }, ZAR: { s: 'R', r: 24 } };
+    DKK: { s: 'DKK ', r: 8.6 }, MXN: { s: 'MX$', r: 24.5 }, ZAR: { s: 'R', r: 24 },
+    // ECB rates for £1 on 7 Dec 2026 (refreshed daily from /api/rates); QAR and JOD follow the US dollar (see PEGS).
+    MYR: { s: 'RM', r: 5.41 }, IDR: { s: 'Rp', r: 23860 }, PHP: { s: '₱', r: 83.3 }, CZK: { s: 'CZK ', r: 29.1 }, HUF: { s: 'HUF ', r: 441 },
+    PLN: { s: 'PLN ', r: 5.29 }, TRY: { s: '₺', r: 66.3 }, ISK: { s: 'ISK ', r: 164 }, BRL: { s: 'R$', r: 7.39 }, ILS: { s: '₪', r: 4.28 },
+    QAR: { s: 'QAR ', r: 4.73 }, JOD: { s: 'JOD ', r: 0.921 } };
+  const PEGS = { AED: 3.6725, QAR: 3.64, JOD: 0.709 };
   const SYMBOL_CUR = { '£': 'GBP', '€': 'EUR', '$': 'USD', '¥': 'JPY', '₹': 'INR', '₩': 'KRW', '฿': 'THB' };
   const cleanCur = c => Object.prototype.hasOwnProperty.call(CURRENCIES, c) ? c : 'GBP';
   const money = (gbp, cur) => { const c = CURRENCIES[cleanCur(cur)]; return c.s + Math.round((Number(gbp) || 0) * c.r).toLocaleString('en-GB'); };
@@ -686,6 +693,8 @@
     if (m) return Math.round(num(m[2]) / CURRENCIES[SYMBOL_CUR[m[1]]].r);
     m = /(\d[\d,]*(?:\.\d+)?)\s?([A-Z]{3})\b|\b([A-Z]{3})\s?(\d[\d,]*(?:\.\d+)?)/.exec(t);
     if (m) { const code = m[2] || m[3]; if (CURRENCIES[code]) return Math.round(num(m[1] || m[4]) / CURRENCIES[code].r); }
+    // Local signs saved before they were tidied, like "RM 188" or "Rp 150.000".
+    const l = listPrice(t); if (l && /^[\d.]+(–[\d.]+)? [A-Z]{3}$/.test(l)) return priceGBP(l);
     return null;
   }
   const MEALS = [6, 15, 30, 45];
@@ -803,28 +812,91 @@
 
   // What each vibe, interest and diet looks for: kinds of place, words in its name or description, and the
   // /api/places search key that finds more of them. Used to rank suggestions for the whole group.
+  // g: which chip group a style joins (vibes or prefs; diets have none). w: other words people search with.
   const TASTES = {
-    Relaxed: { kinds: ['beauty', 'nature'], re: /\bspa\b|garden|park|beach|tea|bath/i },
-    Adventure: { kinds: ['activity'], re: /hike|trail|climb|kayak|surf|zip|bike|cycl|dive|adventure/i, key: 'adventure' },
-    Foodie: { kinds: ['food'], re: /market|food|restaurant|bistro|tasting/i },
-    Culture: { kinds: ['sight', 'workshop'], re: /museum|gallery|temple|church|palace|castle|theatre|theater|historic|heritage/i },
-    Nightlife: { re: /\bbar\b|pub|club|cocktail|night|brewery|wine|live music|jazz/i, key: 'nightlife' },
-    Nature: { kinds: ['nature'], re: /park|garden|lake|mountain|forest|reserve|beach|trail/i },
-    Romantic: { re: /rooftop|view|sunset|wine|garden|river|lookout|terrace/i, key: 'romantic' },
-    Family: { re: /zoo|aquarium|park|playground|science|theme|kids|children/i, key: 'family' },
-    Museums: { re: /museum|gallery|exhibit/i, key: 'museums' },
-    Markets: { re: /market|bazaar|souk|food hall/i, key: 'markets' },
-    'Hidden gems': { re: /hidden|local|secret|lesser|quiet|neighbourhood|neighborhood/i },
-    Shopping: { kinds: ['shopping'], re: /shop|boutique|mall|vintage|store/i, key: 'shopping' },
-    'Spa & beauty': { kinds: ['beauty'], re: /\bspa\b|massage|salon|beauty|hammam|onsen|sauna/i, key: 'spa' },
-    'Photo spots': { re: /view|lookout|tower|bridge|skyline|panoram|landmark/i, key: 'photo' },
-    Beaches: { re: /beach|coast|bay|seaside/i, key: 'beaches' },
-    'Live music': { re: /music|jazz|concert|gig|live|opera/i, key: 'music' },
-    Hikes: { re: /hike|trail|mountain|hill|walk|summit|ridge/i, key: 'hikes' },
+    Relaxed: { g: 'vibes', w: 'chill calm slow lazy rest unwind peaceful', kinds: ['beauty', 'nature'], re: /\bspa\b|garden|park|beach|tea|bath/i },
+    Adventure: { g: 'vibes', w: 'thrill adrenaline outdoors active extreme', kinds: ['activity'], re: /hike|trail|climb|kayak|surf|zip|bike|cycl|dive|adventure/i, key: 'adventure' },
+    Foodie: { g: 'vibes', w: 'food eat eating cuisine gastronomy restaurants dining', kinds: ['food'], re: /market|food|restaurant|bistro|tasting/i },
+    Culture: { g: 'vibes', w: 'cultural history heritage arts sightseeing', kinds: ['sight', 'workshop'], re: /museum|gallery|temple|church|palace|castle|theatre|theater|historic|heritage/i },
+    Nightlife: { g: 'vibes', w: 'party clubbing bars drinks night out', re: /\bbar\b|pub|club|cocktail|night|brewery|wine|live music|jazz/i, key: 'nightlife' },
+    Nature: { g: 'vibes', w: 'outdoors countryside scenery green wild', kinds: ['nature'], re: /park|garden|lake|mountain|forest|reserve|beach|trail/i },
+    Romantic: { g: 'vibes', w: 'honeymoon couples date anniversary love', re: /rooftop|view|sunset|wine|garden|river|lookout|terrace/i, key: 'romantic' },
+    Family: { g: 'vibes', w: 'kids children family friendly toddlers', re: /zoo|aquarium|park|playground|science|theme|kids|children/i, key: 'family' },
+    Luxury: { g: 'vibes', w: 'luxe upscale splurge high end five star treat', re: /luxury|michelin|fine dining|grand|palace|champagne|\bspa\b/i },
+    'On a budget': { g: 'vibes', w: 'budget cheap backpacking frugal free affordable', re: /\bfree\b|market|street food|cheap|budget|hostel/i },
+    Wellness: { g: 'vibes', w: 'retreat health mindful detox self care', kinds: ['beauty'], re: /\bspa\b|yoga|wellness|retreat|onsen|hammam|bath|meditat/i },
+    'Off the beaten path': { g: 'vibes', w: 'offbeat local authentic untouristy alternative', re: /hidden|local|secret|lesser|quiet|neighbourhood|neighborhood|village/i },
+    'City break': { g: 'vibes', w: 'city urban weekend metropolis', kinds: ['sight', 'shopping'], re: /square|plaza|district|downtown|old town|skyline/i },
+    'Slow travel': { g: 'vibes', w: 'slow leisurely unhurried laid back', re: /cafe|café|park|garden|walk|river|village|tea/i },
+    'Eco-friendly': { g: 'vibes', w: 'sustainable green eco ethical low impact', kinds: ['nature'], re: /eco|organic|sustainab|reserve|farm|conservation/i },
+    Spiritual: { g: 'vibes', w: 'spirituality religious pilgrimage sacred meditation', re: /temple|shrine|church|cathedral|mosque|monaster|abbey|synagogue|sacred/i },
+    Museums: { g: 'prefs', w: 'exhibitions galleries', re: /museum|gallery|exhibit/i, key: 'museums' },
+    Markets: { g: 'prefs', w: 'bazaar souk flea market stalls', re: /market|bazaar|souk|food hall/i, key: 'markets' },
+    'Hidden gems': { g: 'prefs', w: 'secret local spots lesser known', re: /hidden|local|secret|lesser|quiet|neighbourhood|neighborhood/i },
+    Shopping: { g: 'prefs', w: 'shops boutiques retail malls', kinds: ['shopping'], re: /shop|boutique|mall|vintage|store/i, key: 'shopping' },
+    'Spa & beauty': { g: 'prefs', w: 'massage pamper salon facial', kinds: ['beauty'], re: /\bspa\b|massage|salon|beauty|hammam|onsen|sauna/i, key: 'spa' },
+    'Photo spots': { g: 'prefs', w: 'photography instagram views pictures', re: /view|lookout|tower|bridge|skyline|panoram|landmark/i, key: 'photo' },
+    Beaches: { g: 'prefs', w: 'beach seaside coast sand sun swimming', re: /beach|coast|bay|seaside/i, key: 'beaches' },
+    'Live music': { g: 'prefs', w: 'gigs concerts bands jazz', re: /music|jazz|concert|gig|live|opera/i, key: 'music' },
+    Hikes: { g: 'prefs', w: 'hiking trekking walking trails mountains', re: /hike|trail|mountain|hill|walk|summit|ridge/i, key: 'hikes' },
+    History: { g: 'prefs', w: 'historic heritage ancient ruins', kinds: ['sight'], re: /historic|history|heritage|ancient|ruin|fort|memorial|old town/i },
+    Architecture: { g: 'prefs', w: 'buildings design landmarks', re: /cathedral|palace|tower|basilica|architect|building|bridge/i },
+    Art: { g: 'prefs', w: 'galleries painting artists', re: /\bart\b|gallery|galleria|painting|sculpture|studio/i, key: 'museums' },
+    'Street food': { g: 'prefs', w: 'hawker stalls food trucks snacks', kinds: ['food'], re: /street food|hawker|stall|food truck|night market|food hall|market/i },
+    'Street art': { g: 'prefs', w: 'graffiti murals urban art', re: /street art|graffiti|mural/i },
+    'Fine dining': { g: 'prefs', w: 'michelin tasting menu gourmet', re: /michelin|fine dining|tasting menu|gourmet/i },
+    'Coffee & cafés': { g: 'prefs', w: 'coffee cafe cafes brunch tea rooms bakery', re: /coffee|caf[eé]|espresso|roaster|bakery|brunch|tea ?room/i },
+    'Desserts & sweets': { g: 'prefs', w: 'cake pastry ice cream gelato chocolate', re: /dessert|pastry|pâtisserie|patisserie|gelato|ice cream|chocolate|bakery|sweet/i },
+    'Cooking classes': { g: 'prefs', w: 'cookery lessons workshop chef', kinds: ['workshop'], re: /cooking|cookery|culinary|class/i },
+    'Wine tasting': { g: 'prefs', w: 'vineyards wineries sommelier', re: /wine|winery|vineyard|enoteca|cellar/i },
+    'Craft beer': { g: 'prefs', w: 'breweries brewpub ale', re: /brew|beer|taproom|ale house/i, key: 'nightlife' },
+    'Rooftop bars': { g: 'prefs', w: 'rooftop cocktails sky bar views', re: /rooftop|sky ?bar|terrace/i },
+    'Theatre & shows': { g: 'prefs', w: 'theater musicals performances opera ballet', re: /theatre|theater|opera|ballet|musical|show|cabaret/i },
+    'Theme parks': { g: 'prefs', w: 'rides rollercoasters amusement disney', re: /theme park|amusement|rollercoaster|fun ?fair|world|land\b/i, key: 'family' },
+    'Zoos & aquariums': { g: 'prefs', w: 'animals sealife zoo aquarium', re: /zoo|aquarium|safari park|sea life/i, key: 'family' },
+    Wildlife: { g: 'prefs', w: 'animals safari birdwatching nature reserves', kinds: ['nature'], re: /wildlife|safari|reserve|sanctuary|bird|national park/i },
+    Gardens: { g: 'prefs', w: 'botanical parks flowers', re: /garden|botanic|arboretum|park/i },
+    Viewpoints: { g: 'prefs', w: 'views lookouts scenic panoramas sunsets', re: /view|lookout|panoram|observ|summit|tower/i, key: 'photo' },
+    'Temples & shrines': { g: 'prefs', w: 'temple shrine pagoda religious sites', re: /temple|shrine|pagoda|wat\b|stupa/i },
+    'Castles & palaces': { g: 'prefs', w: 'castle palace royal fortress', re: /castle|palace|fortress|fort|chateau|château|schloss/i },
+    'Hot springs': { g: 'prefs', w: 'onsen thermal baths', re: /hot spring|onsen|thermal|bath/i, key: 'spa' },
+    Yoga: { g: 'prefs', w: 'meditation pilates retreats', re: /yoga|meditat|pilates/i },
+    'Water sports': { g: 'prefs', w: 'kayaking paddleboarding sailing jet ski', kinds: ['activity'], re: /kayak|paddle|sail|canoe|jet ?ski|raft|water ?sport/i, key: 'adventure' },
+    'Snorkelling & diving': { g: 'prefs', w: 'snorkeling scuba dive reef', re: /snorkel|scuba|dive|diving|reef/i, key: 'adventure' },
+    Surfing: { g: 'prefs', w: 'surf waves bodyboard', re: /surf/i, key: 'adventure' },
+    Cycling: { g: 'prefs', w: 'biking bike tours bicycle', re: /cycl|bike|bicycle/i, key: 'adventure' },
+    'Climbing': { g: 'prefs', w: 'bouldering rock climbing', re: /climb|boulder/i, key: 'adventure' },
+    'Skiing & snow': { g: 'prefs', w: 'ski snowboarding winter snow', re: /\bski|snow|slope|piste/i },
+    'Boat trips': { g: 'prefs', w: 'cruises ferries river boats sailing', re: /boat|cruise|ferry|sail|canal|river tour/i },
+    Camping: { g: 'prefs', w: 'glamping tents campsite', re: /camp|glamping/i },
+    Stargazing: { g: 'prefs', w: 'stars astronomy night sky dark sky', re: /stargaz|observatory|planetarium|dark sky/i },
+    'Sports': { g: 'prefs', w: 'football stadium match games', re: /stadium|arena|football|soccer|baseball|cricket|sport/i },
+    Bookshops: { g: 'prefs', w: 'books bookstores libraries reading', re: /book|librar/i },
+    'Vintage & thrift': { g: 'prefs', w: 'second hand antiques retro flea', kinds: ['shopping'], re: /vintage|thrift|antique|second ?hand|flea|retro/i },
+    'Local crafts': { g: 'prefs', w: 'handmade artisans pottery workshops souvenirs', kinds: ['workshop'], re: /craft|artisan|pottery|ceramic|weav|handmade|workshop/i },
+    'Pop culture & anime': { g: 'prefs', w: 'anime manga games film tv', re: /anime|manga|game|arcade|film|cinema|studio/i },
+    'Festivals & events': { g: 'prefs', w: 'festival events celebrations carnival', re: /festival|carnival|parade|fair\b|event/i },
     Vegan: { food: true, re: /vegan|plant/i, key: 'vegan' },
     Vegetarian: { food: true, re: /vegetarian|vegan|veggie|plant/i, key: 'vegetarian' },
     Halal: { food: true, re: /halal/i, key: 'halal' },
   };
+  // Which chip group a style belongs to: 'vibes', 'prefs', or null (diet or unknown).
+  const styleGroup = n => (Object.prototype.hasOwnProperty.call(TASTES, n) && TASTES[n].g) || null;
+  // Lower case, no accents, "&" read as "and", only letters, digits and spaces.
+  const fold = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const STYLE_INDEX = Object.keys(TASTES).filter(styleGroup).map(n => ({ n, name: fold(n), words: fold(n).split(' ').concat(fold(TASTES[n].w).split(' ')), alt: fold(TASTES[n].w) }));
+  // Holiday styles that match what someone typed, best first: the name starts with it, then a word in the name,
+  // then one of its other words, then a name or other word that contains it. exclude: styles already picked.
+  function searchStyles(q, opts) {
+    const o = opts || {}, k = fold(q), skip = new Set(o.exclude || []);
+    if (!k) return [];
+    const score = s => s.name.startsWith(k) ? 4 : s.words.slice(0, s.name.split(' ').length).some(w => w.startsWith(k)) ? 3
+      : (' ' + s.alt + ' ').includes(' ' + k) ? 2 : k.length >= 3 && (s.name.includes(k) || s.alt.includes(k)) ? 1 : 0;
+    return STYLE_INDEX.map((s, i) => ({ n: s.n, i, sc: skip.has(s.n) ? 0 : score(s) })).filter(x => x.sc > 0)
+      .sort((a, b) => b.sc - a.sc || a.i - b.i).slice(0, o.limit || 8).map(x => x.n);
+  }
+  // The chips to show: the quick picks, then any other known style that's been picked (found by search).
+  const shownStyles = (popular, picked) => [...popular, ...[...(picked || [])].filter(v => !popular.includes(v) && styleGroup(v))];
   const suits = (o, tag) => { const t = TASTES[tag]; if (!t) return false; if ((o.vibes || []).includes(tag)) return true; const text = [o.name, o.blurb, o.note, o.where].filter(Boolean).join(' ');
     if (t.food) return o.kind === 'food' && t.re.test(text); return (t.kinds || []).includes(o.kind) || t.re.test(text); };
   // The four searches most of the group shares. people: each member's vibes and interests; diet: the trip's diet needs.
@@ -847,11 +919,24 @@
     return { score, fans, tags: [...tags] };
   }
   // Best first; ties keep their order. The top three that suit someone are the group's top picks.
-  function rankPlaces(list, ctx, per) {
-    const r = (list || []).map((o, i) => ({ o, i, ...scorePlace(o, { ...ctx, ...(per ? per(o) : {}) }) }))
-      .sort((a, b) => b.score - a.score || a.i - b.i);
-    r.forEach((x, i) => { x.top = i < 3 && x.score > 0 && x.tags.length > 0; });
-    return r;
+  // Two refinements so the picks feel chosen for this group, not just popular:
+  // - A taste that only a few of the places fit (say Street art among lots of museums) is a stronger signal than one
+  //   nearly everything fits, so a place gets a bonus for each rarer taste it fits. `why` lists those tastes.
+  // - The first `top` places are mixed so one type of place doesn't fill them all.
+  function rankPlaces(list, ctx, per, top = 8) {
+    const r = (list || []).map((o, i) => ({ o, i, ...scorePlace(o, { ...ctx, ...(per ? per(o) : {}) }) })), n = r.length, seen = {};
+    r.forEach(x => x.tags.forEach(t => { seen[t] = (seen[t] || 0) + 1; }));
+    r.forEach(x => { x.why = n >= 4 ? x.tags.filter(t => seen[t] / n <= 0.34) : [];
+      if (x.tags.length) x.score += Math.min(2, x.tags.reduce((s, t) => s + Math.min(1.5, 0.5 * Math.log2(n / seen[t])), 0)); });
+    const rest = r.sort((a, b) => b.score - a.score || a.i - b.i).slice(), out = [], kinds = {};
+    while (rest.length && out.length < top && rest[0].tags.length) {
+      let best = 0; const adj = x => x.score - 0.75 * (kinds[x.o.kind] || 0);
+      rest.forEach((x, j) => { if (x.tags.length && adj(x) > adj(rest[best])) best = j; });
+      const [x] = rest.splice(best, 1); kinds[x.o.kind] = (kinds[x.o.kind] || 0) + 1; out.push(x);
+    }
+    const all = out.concat(rest);
+    all.forEach((x, i) => { x.top = i < 3 && x.score > 0 && x.tags.length > 0; });
+    return all;
   }
 
   // What the options grid shows. "All" (with no search) is just the best-ranked few; each category shows all of its places.
@@ -887,7 +972,8 @@
 
   // Live rates for £1 (from /api/rates). Only known currencies, and only within 3x of the built-in rate, so a bad answer can't wreck prices.
   function setRates(rates) { let n = 0;
-    Object.entries(rates || {}).forEach(([k, v]) => { const c = CURRENCIES[k]; if (c && typeof v === 'number' && v > 0 && v / c.r < 3 && c.r / v < 3) { c.r = v; n++; } });
+    Object.entries(rates || {}).forEach(([k, v]) => { const c = CURRENCIES[k]; if (c && !PEGS[k] && typeof v === 'number' && v > 0 && v / c.r < 3 && c.r / v < 3) { c.r = v; n++; } });
+    Object.entries(PEGS).forEach(([k, per]) => { CURRENCIES[k].r = CURRENCIES.USD.r * per; });
     return n; }
   // End-of-day check-ins. A day can be checked in from 6pm, until 14 days after the trip ends. Returns the day index, or -1.
   // A trip is "on" from its first day until the end of the day after its last day (for the last check-in).
@@ -1034,10 +1120,41 @@
     return LEVELS[g.priceLevel] || '';
   }
 
-  // Which bottom-bar tab a screen belongs to. A trip's options and itinerary sit under My trips; signed out shows none.
-  const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
-  function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
+  // The currency each country's prices are in, for prices written without one ("188") or with a shared sign ($, kr, ¥).
+  const EURO = 'Austria|Belgium|Croatia|Estonia|Finland|France|Germany|Greece|Ireland|Italy|Netherlands|Portugal|Spain|Montenegro';
+  const COUNTRY_CUR = { Malaysia: 'MYR', Indonesia: 'IDR', Thailand: 'THB', India: 'INR', Mexico: 'MXN', Philippines: 'PHP', 'South Africa': 'ZAR', Turkey: 'TRY',
+    China: 'CNY', 'South Korea': 'KRW', Poland: 'PLN', Czechia: 'CZK', Hungary: 'HUF', Singapore: 'SGD', 'United Arab Emirates': 'AED', Qatar: 'QAR', Brazil: 'BRL',
+    Jordan: 'JOD', Canada: 'CAD', Australia: 'AUD', 'New Zealand': 'NZD', USA: 'USD', Sweden: 'SEK', Japan: 'JPY', 'United Kingdom': 'GBP', Denmark: 'DKK',
+    Switzerland: 'CHF', Norway: 'NOK', Iceland: 'ISK', Israel: 'ILS', 'Hong Kong': 'HKD', Cambodia: 'USD', Maldives: 'USD' };
+  EURO.split('|').forEach(c => { COUNTRY_CUR[c] = 'EUR'; });
+  const DOLLARS = ['USD', 'SGD', 'AUD', 'NZD', 'CAD', 'HKD'], KRONA = ['SEK', 'NOK', 'DKK', 'ISK'], NO_CENTS = ['IDR', 'KRW', 'JPY', 'HUF', 'ISK'];
+  // Signs and words, longest first. A function picks by country.
+  const CUR_SIGNS = [[/US\$|USD|US dollars?/i, 'USD'], [/S\$/, 'SGD'], [/HK\$/, 'HKD'], [/NZ\$/, 'NZD'], [/A\$|AU\$/, 'AUD'], [/C\$|CA\$/, 'CAD'], [/MX\$/, 'MXN'], [/R\$/, 'BRL'],
+    [/\bRM\b|RM(?=\s?\d)|ringgit/i, 'MYR'], [/\bRp\.?|rupiah/i, 'IDR'], [/₱|\bpesos?\b/i, c => c === 'Mexico' ? 'MXN' : 'PHP'], [/Kč|\bKc\b/, 'CZK'], [/zł|\bzl\b|złoty|zloty/i, 'PLN'],
+    [/\bFt\b|forint/i, 'HUF'], [/₺|\bTL\b|lira/i, 'TRY'], [/₪|\bNIS\b|shekels?/i, 'ILS'], [/\bQR\b|riyal/i, 'QAR'], [/\bJD\b|dinar/i, 'JOD'], [/\bDhs?\b|dirhams?/i, 'AED'],
+    [/₹|\bRs\.?|rupees?/i, 'INR'], [/฿|\bbaht\b/i, 'THB'], [/₩|\bwon\b/i, 'KRW'], [/€|\beuros?\b/i, 'EUR'], [/£|\bpounds?\b|\bquid\b/i, 'GBP'],
+    [/¥|\byen\b|\byuan\b|\bRMB\b/i, c => c === 'China' || /yuan|rmb/i.test(String(c)) ? 'CNY' : 'JPY'], [/\bkr\.?|kronor|kroner|krona|krone/i, c => KRONA.includes(COUNTRY_CUR[c]) ? COUNTRY_CUR[c] : 'SEK'],
+    [/\$|dollars?/i, c => DOLLARS.includes(COUNTRY_CUR[c]) ? COUNTRY_CUR[c] : 'USD']];
+  // A price from a traveller's own list, as "188 MYR", "10–20 EUR" or "Free". '' when it isn't a price we can read.
+  function listPrice(text, country) {
+    const t = String(text == null ? '' : text).trim().slice(0, 60); if (!t || /[<>]/.test(t)) return '';
+    if (/\bfree\b/i.test(t)) return 'Free';
+    let cur = ''; const code = /\b([A-Z]{3})\b/.exec(t);
+    if (code && CURRENCIES[code[1]]) cur = code[1];
+    else { const hit = CUR_SIGNS.find(([re]) => re.test(t)); if (hit) cur = typeof hit[1] === 'function' ? hit[1](country) : hit[1]; }
+    if (!cur) cur = COUNTRY_CUR[country] || '';
+    const m = /(\d[\d.,]*)\s*(k)?\b(?:\s*[-–]\s*(\d[\d.,]*)\s*(k)?\b)?/i.exec(t);
+    if (!cur || !CURRENCIES[cur] || !m) return '';
+    const num = (x, k) => { let v = x.replace(/[.,]$/, '');
+      if (NO_CENTS.includes(cur) || /^\d{1,3}([.,]\d{3})+$/.test(v) && !/^\d{1,3}[.,]\d{3}$/.test(v)) v = v.replace(/[.,]/g, '');
+      else if (/^\d{1,3}\.\d{3}$/.test(v) && NO_CENTS.includes(cur)) v = v.replace('.', '');
+      else v = v.replace(/,/g, '');
+      if (!/^\d{1,9}(\.\d{1,2})?$/.test(v)) return '';
+      return k ? String(Math.round(Number(v) * 1000)) : v; };
+    const a = num(m[1], m[2]), b = m[3] ? num(m[3], m[4]) : '';
+    return a ? `${b ? a + '–' + b : a} ${cur}` : '';
+  }
 
-  const api = { navTab, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
