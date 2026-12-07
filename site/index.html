@@ -267,6 +267,13 @@ details.fold[open]>summary{margin-bottom:10px}
 .sticker.stk-big{width:120px;height:120px;margin:4px auto 14px;transform:rotate(-6deg)}
 .sticker.stk-big svg{width:56px;height:56px}
 #stkDlg{text-align:center;max-width:min(380px,92vw)}
+#lvDlg{text-align:center;max-width:min(360px,92vw);overflow:hidden;background:var(--card)}#lvDlg h2{margin:10px 0 6px;font-size:28px}#lvDlg p{margin:0 0 10px}#lvDlg .lbar{margin:6px 0 18px}#lvDlg .lbar i{width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1) .35s}
+.lvbadge{position:relative;width:96px;height:96px;margin:8px auto 0;border-radius:50%;display:grid;place-items:center;background:var(--peach);border:4px solid #fff;box-shadow:0 4px 14px #f2994a55;animation:lvpop .7s cubic-bezier(.3,1.6,.5,1) both}
+.lvbadge b{font-size:40px;line-height:1;color:#7a3b0b}.lvstar{position:absolute;top:-10px;right:-6px;font-size:28px;color:var(--sun);animation:lvwig 1.4s ease-in-out .7s infinite}
+#lvDlg.up .lvbadge{animation:lvpop .7s cubic-bezier(.3,1.6,.5,1) both,lvbob 2.4s ease-in-out .8s infinite}
+@keyframes lvpop{from{transform:scale(.2) rotate(-20deg);opacity:0}}@keyframes lvbob{50%{transform:translateY(-6px)}}@keyframes lvwig{50%{transform:rotate(18deg) scale(1.15)}}
+#lvFx{position:absolute;inset:0;pointer-events:none;overflow:hidden}#lvFx i{position:absolute;top:-12px;left:var(--x);width:var(--w);height:calc(var(--w) * 1.6);background:var(--c);border-radius:2px;animation:lvfall 1.8s cubic-bezier(.3,.6,.6,1) var(--d) forwards;opacity:0}
+@keyframes lvfall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(420px) rotate(var(--r))}}
 .sticker{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--tint);color:var(--soft);border:1px dashed var(--line);position:relative}
 .sticker.on{background:var(--peach);color:#7a3b0b;border:2px solid #fff;box-shadow:0 1px 3px #1e2b2f22;transform:rotate(-6deg)}
 .sticker.on:nth-child(2n){background:#d4efe9;color:#0d4f47;transform:rotate(5deg)}
@@ -614,6 +621,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div class="tsrow" id="tmItem"><div><label for="tmAt">Start at</label><input id="tmAt" type="time" step="900" aria-describedby="tmAtHint"><p class="hint" id="tmAtHint">Leave empty to fit it around travel.</p></div><div><label for="tmDur">Stay for</label><select id="tmDur"></select></div></div>
   <p class="err" id="tmMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit">Save</button><button class="btn" type="button" id="tmAuto">Reset</button><button class="btn" type="button" id="tmClose">Cancel</button></div></form></dialog>
+<dialog id="lvDlg" aria-labelledby="lvTitle" aria-describedby="lvText"><div id="lvFx" aria-hidden="true"></div>
+  <div class="lvbadge" aria-hidden="true"><span class="lvstar">★</span><b id="lvBadge">1</b></div>
+  <h2 id="lvTitle">Level up!</h2><p class="pill hot" id="lvTier"></p><p id="lvText"></p>
+  <div class="lbar" id="lvBar" role="progressbar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <button class="btn go" type="button" id="lvOk" onclick="this.closest('dialog').close()">Yay!</button></dialog>
 <dialog id="spDlg" aria-labelledby="spTitle"><form id="spForm" novalidate><h2 id="spTitle">Spend</h2>
   <label for="spAmt" id="spLbl">What do you plan to spend there, per person?</label><div class="cirow"><span id="spSym" aria-hidden="true" style="font-weight:600"></span><input id="spAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" aria-describedby="spHint spMsg" style="max-width:10rem"></div>
   <p class="hint" id="spHint"></p><p class="err" id="spMsg" role="status" aria-live="polite"></p>
@@ -1834,6 +1846,19 @@ function paintDueCheckins() { const due = dueCheckins(), w = $('#waitCi');
   const b = $('#itCi'), mine = trip && due.find(x => x.t === trip); b.hidden = !mine;
   b.innerHTML = mine ? `<p><b>Day ${mine.di + 1} check-in is ready.</b> Tick the places you went so they count towards your points, then rate them.</p><button class="btn go" type="button" data-cit="${E(trip.dbId)}" data-cid="${mine.di}">Check in</button>` : ''; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-cit]'); if (!b) return; const t = TRIPS.find(x => x.dbId === b.dataset.cit); if (t) openCheckin(t, +b.dataset.cid); });
+// Your points, worked out the same way as on your profile (only checked-in places count).
+const myPts = () => TL.points(TL.travelStats((HIST[SELF] || []).map(t => ({...t, city:t.c, country:C(t.c).country}))));
+// After a check-in: a pop-up with your points, a bar that fills up, and confetti (none if you prefer less motion).
+function celebrate(g) { if (!g.gained) return; const d = $('#lvDlg'), lv = g.after, tier = TL.tierFor(lv.level).name, back = document.activeElement;
+  $('#lvTitle').textContent = g.up ? `Level ${lv.level}!` : `+${g.gained} points`;
+  $('#lvText').textContent = g.up ? (g.newTier ? `You levelled up and you’re now an ${tier}. ${g.gained} points from this check-in.` : `You levelled up. ${g.gained} points from this check-in.`)
+    : `Nice one! ${lv.to - g.points} more points to reach level ${lv.level + 1}.`;
+  $('#lvBadge').textContent = lv.level; $('#lvTier').textContent = tier; d.classList.toggle('up', g.up);
+  const bar = $('#lvBar i'), startPct = g.up ? 0 : Math.round(g.before.progress * 100), endPct = Math.round(lv.progress * 100);
+  bar.style.transition = 'none'; bar.style.width = startPct + '%'; $('#lvBar').setAttribute('aria-valuenow', endPct);
+  $('#lvFx').innerHTML = calm.matches ? '' : Array.from({length: 60}, (_, i) => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * .6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${['#f2994a','#2a9d8f','#9d8df1','#ffc2cc','#ffe08a','#0b7a7c'][i % 6]};--w:${6 + Math.round(Math.random() * 6)}px"></i>`).join('');
+  d.showModal(); requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ''; bar.style.width = endPct + '%'; })); $('#lvOk').focus();
+  d.addEventListener('close', () => { $('#lvFx').innerHTML = ''; back && back.focus && back.focus(); }, {once:true}); }
 function openCheckin(t, di) { const prev = checksOf(t).find(c => c.day === di), day = t.days[di] || [], plan = TL.planStops(t.stops), city = C(plan[di] || t.stops[0].id);
   ciNow = {t, di, extra:prev ? [...prev.extra] : []};
   $('#ciTitle').textContent = `How was day ${di + 1} in ${city.name}?`;
@@ -1852,7 +1877,7 @@ async function rateItem(t, x, n) { x.rating = n; if (t.isOwner) queueSave(t); tr
 $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {t, di} = ciNow;
   if (!$('#ciStep2').hidden) { $('#ciDlg').close(); { trip = t; go('itinerary'); setTimeout(() => { const d = $(`[data-day="${di}"]`); if (d) { d.scrollIntoView({block:'start'}); d.querySelector('h3').setAttribute('tabindex', '-1'); d.querySelector('h3').focus(); } }, 300); } return; }
   const day = t.days[di] || [], c = TL.cleanCheckin({went:$$('#ciList input:checked').map(i => i.value), extra:ciNow.extra}, day.map(x => x.id));
-  $('#ciSave').disabled = true;
+  $('#ciSave').disabled = true; const ptsBefore = myPts();
   try { const row = await DB.saveCheckin(t.dbId, di, c); const list = ((CI[t.dbId] = CI[t.dbId] || {})[SELF] = (CI[t.dbId][SELF] || []).filter(x => x.day !== di)); list.push({...row, went:c.went, extra:c.extra}); }
   catch (x) { $('#ciSave').disabled = false; $('#ciMsg').textContent = /happened/.test(x.message || '') ? 'You can check in once the day has come.' : 'That didn’t save. Try again.'; return; }
   $('#ciSave').disabled = false; rebuildDerived(); paintDueCheckins(); if (location.hash === '#itinerary' && trip === t) renderDays();
@@ -1860,7 +1885,7 @@ $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {
   $('#ciDone').textContent = n ? `Checked in ${n} place${n > 1 ? 's' : ''}. They now count towards your points.${went.length ? ' How were they?' : ''}` : 'Checked in. Nothing counts for points this day.';
   $('#ciRate').innerHTML = went.map(x => { const u = 'ci-' + uidOf(x); return `<div class="cistar"><b>${E(x.name)}</b><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(k => `<input class="sr" type="radio" name="${u}" id="${u}-${k}" value="${k}" data-cirate="${E(x.id)}" ${x.rating === k ? 'checked' : ''}><label for="${u}-${k}" class="${k <= (x.rating || 0) ? 'lit' : ''}"><span aria-hidden="true">★</span><span class="sr">${k} star${k > 1 ? 's' : ''}</span></label>`).join('')}</fieldset></div>`; }).join('');
   $('#ciStep1').hidden = true; $('#ciStep2').hidden = false; $('#ciSave').textContent = 'Add photos'; $('#ciLater').textContent = 'Close';
-  ($('#ciRate input') || $('#ciSave')).focus(); });
+  ($('#ciRate input') || $('#ciSave')).focus(); celebrate(TL.levelGain(ptsBefore, myPts())); });
 $('#ciRate').addEventListener('change', e => { const i = e.target.closest('[data-cirate]'); if (!i || !ciNow) return; const x = (ciNow.t.days[ciNow.di] || []).find(y => y.id === i.dataset.cirate); if (!x) return;
   rateItem(ciNow.t, x, +i.value); i.closest('fieldset').querySelectorAll('label').forEach((l, k) => l.classList.toggle('lit', k < +i.value)); toast(`Rated ${x.name} ${i.value} out of 5`); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (b && trip) openCheckin(trip, +b.dataset.ci); });
