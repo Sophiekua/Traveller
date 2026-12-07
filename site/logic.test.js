@@ -1214,3 +1214,22 @@ test('googlePrice turns a Google Maps price range or level into a short price', 
   assert.equal(L.googlePrice({ priceRange: { startPrice: { currencyCode: 'e<b>', units: '10' } } }), '');
   assert.equal(L.googlePrice({}), ''); assert.equal(L.googlePrice(null), '');
 });
+
+test('carouselPer fits as many day cards as the screen allows, from 1 to 5', () => {
+  assert.equal(L.carouselPer(360), 1);
+  assert.equal(L.carouselPer(700), 2);
+  assert.equal(L.carouselPer(1000), 3);
+  assert.equal(L.carouselPer(1240), 4);
+  assert.equal(L.carouselPer(1700), 5);
+  assert.equal(L.carouselPer(4000), 5);
+  assert.equal(L.carouselPer(0), 1); assert.equal(L.carouselPer(NaN), 1);
+});
+
+test('priceSource says where a stop’s price comes from, most trustworthy first', () => {
+  assert.deepEqual(L.priceSource({ spend: 12, cost: '10 EUR' }), { key: 'you', text: 'what you entered' });
+  assert.deepEqual(L.priceSource({ paid: 9, cost: '10 EUR' }), { key: 'paid', text: 'what travellers paid' });
+  assert.deepEqual(L.priceSource({ cost: '10 EUR', costFrom: 'Google Maps' }), { key: 'place', text: 'Google Maps' });
+  assert.deepEqual(L.priceSource({ cost: '10 EUR' }), { key: 'place', text: 'the place’s listed price' });
+  assert.deepEqual(L.priceSource({ cost: '10 EUR', costFrom: '<b>x' }), { key: 'place', text: 'the place’s listed price' }, 'no markup from saved data');
+  assert.deepEqual(L.priceSource({ kind: 'food', name: 'Ramen' }), { key: 'typical', text: 'typical prices nearby' });
+});
