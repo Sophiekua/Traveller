@@ -93,3 +93,17 @@ test('every TL helper app.js calls is exported by logic.js', () => {
   const missing = used.filter(n => !(n in L));
   assert.deepEqual(missing, [], 'missing from logic.js exports: ' + missing.join(', '));
 });
+
+test('the profile side column ends with a Planit card that opens safely in a new tab', () => {
+  const prof = html.slice(html.indexOf('<section class="view" id="profile"'), html.indexOf('<!-- FRIENDS -->'));
+  const side = prof.slice(prof.indexOf('<aside class="side">'), prof.indexOf('</aside>'));
+  const card = side.slice(side.lastIndexOf('<section'));
+  assert.match(card, /id="prPlanit"/, 'Planit card is the last panel in the side column');
+  assert.match(card, /aria-labelledby="h-planit"/);
+  const a = /<a [^>]*href="https:\/\/planit-launcher\.lovable\.app"[^>]*>/.exec(card);
+  assert.ok(a, 'links to Planit');
+  assert.match(a[0], /target="_blank"/);
+  assert.match(a[0], /rel="noopener noreferrer"/);
+  assert.match(card, /opens in a new tab/, 'screen readers hear that it opens a new tab');
+  assert.match(card, /<svg [^>]*aria-hidden="true"/, 'decorative icon is hidden from screen readers');
+});
