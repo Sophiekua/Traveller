@@ -1124,3 +1124,22 @@ test('endDate: the day you leave after so many nights', () => {
   assert.equal(L.endDate('2026-12-10', 0), '2026-12-10');
   assert.equal(L.endDate('nope', 2), '');
 });
+
+test('cleanFound keeps a looked-up place, with or without a map point near the city', () => {
+  const paris = { lat: 48.857, lon: 2.352 };
+  const near = L.cleanFound({ name: 'Musée Rodin', kind: 'sight', lat: 48.855, lon: 2.316, cost: '14 EUR', area: '7th', note: 'Sculpture garden', vibes: ['Culture', 'Relaxed', 'Museums', 'Photo spots', 'Romantic', 'Nope'], url: 'https://www.musee-rodin.fr' }, paris);
+  assert.equal(near.lat, 48.855); assert.equal(near.cost, '14 EUR'); assert.equal(near.area, '7th');
+  assert.deepEqual(near.vibes, ['Culture', 'Relaxed', 'Museums', 'Photo spots'], 'up to 4 known vibes');
+  const far = L.cleanFound({ name: 'Big Ben', kind: 'sight', lat: 51.5, lon: -0.12, cost: 'call them' }, paris);
+  assert.equal(far.name, 'Big Ben'); assert.equal(far.lat, undefined, 'a point far from the city is dropped, not the place'); assert.equal(far.cost, undefined);
+  assert.equal(L.cleanFound({ name: 'x' }, paris), null); assert.equal(L.cleanFound(null, paris), null);
+  assert.equal(L.cleanFound({ name: 'Bad', note: '<img src=x onerror=alert(1)>', url: 'javascript:alert(1)' }, paris).note, undefined);
+  assert.equal(L.cleanFound({ name: 'Bad', url: 'javascript:alert(1)' }, paris).url, undefined);
+});
+
+test('placeFacts gives pricing, distance and vibe for a review card', () => {
+  const centre = { lat: 48.857, lon: 2.352, label: 'the centre' };
+  assert.deepEqual(L.placeFacts({ cost: '14 EUR', lat: 48.857, lon: 2.366, vibes: ['Culture', 'Relaxed'] }, centre), ['14 EUR', '1 km from the centre', 'Vibe: Culture, Relaxed']);
+  assert.deepEqual(L.placeFacts({ lat: 48.858, lon: 2.353 }, { ...centre, label: 'your stay' }), ['Under 200 m from your stay']);
+  assert.deepEqual(L.placeFacts({ name: 'x' }, centre), []);
+});

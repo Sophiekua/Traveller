@@ -598,7 +598,8 @@ $$('[role=tab]').forEach((tab, i, all) => { tab.onclick = () => { all.forEach(x 
 function addList(text) { const t = String(text || '').trim(); if (t) prepare(TL.parseFile('pasted.txt', t), t); }
 /* ---------- imports: read, tidy, enrich, then the person confirms before anything is added ---------- */
 // Best source first: the file itself, then each link's own page (name, type, price, address), then a map search for the address.
-// Claude is only used in the Claude version, where the server APIs can't be reached, to group a messy list into one card per place.
+// With Traveller Plus on the live site, Claude reads the whole list once (one of the member's monthly requests) and looks each place up:
+// type, map point, area, price and vibe. In the Claude version, the reader's own Claude groups a messy list into one card per place.
 let review = null;
 const fromLinkName = e => { try { const h = new URL(e.url).hostname.replace(/[^a-z0-9]/gi, '').toLowerCase(), n = TL.placeKey(e.name).replace(/[^a-z0-9]/g, ''); return !!n && h.includes(n); } catch (x) { return false; } };
 async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => { while (i < items.length) { const x = items[i++]; try { await fn(x); } catch (e) { /* that one keeps what it had */ } } })); }
@@ -608,6 +609,15 @@ async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilte
     try { const j = await SAMPLE.json(`This is a traveller's own list of places for ${city.name}, ${city.country}. Turn it into one card per real place, activity, class, shop, spa, salon or restaurant. Put prices, addresses, areas, opening times and notes on the card of the place they belong to: never make them separate cards. Skip headings, dates and sentences that are not places. Keep the traveller's links exactly. Take kind, cost and area from the list; only add a detail that isn't in the list if you are sure of it, otherwise leave it empty. Reply with JSON only: {"places":[{"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","cost":"","where":"","url":"","note":""}]}\n\nThe list:\n${raw.slice(0, 6000)}`);
       const cards = ((j && j.places) || (Array.isArray(j) ? j : [])).map(TL.cleanCard).filter(Boolean).slice(0, 50);
       if (cards.length) { entries = cards; tidied = true; } } catch (x) { /* keep our own reading of the list */ } }
+  let looked = false;
+  if (plusOn() && entries.length) { msg.textContent = 'Claude is reading your list and looking up each place. This can take up to a minute…';
+    const text = (raw || entries.map(e => [e.name, e.url, e.where, e.cost].filter(Boolean).join(' ')).join('\n')).slice(0, 30000);
+    const j = await claudePlus('analyse', {c:city.id, text, tastes:tasteList(trip)}).catch(() => null);
+    if (j && Array.isArray(j.places) && j.places.length) { const mine = new Map(entries.map(e => [TL.placeKey(e.name), e]));
+      entries = j.places.map(p => { const c = TL.cleanCard({...p, where:p.area}); if (!c) return null; const own = mine.get(TL.placeKey(c.name));
+        if (own && own.url) c.url = own.url; if (Array.isArray(p.vibes) && p.vibes.length) c.vibes = p.vibes.filter(v => TL.TASTES[v]).slice(0, 4); return c; }).filter(Boolean);
+      looked = true; }
+    else if (!(j && j.capped)) toast('Claude couldn’t look your list up just now, so here is what we read from it.'); }
   if (!entries.length) { msg.textContent = 'We couldn’t find any places in that. Put one place or link on each line, or use a spreadsheet with a Name column.'; return; }
   const items = entries.map(e => ({...e, on: true}));
   if (apiSite()) {
@@ -623,17 +633,19 @@ async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilte
     if (find.length) { msg.textContent = 'Finding locations…';
       await pool(find, 4, async e => { const r = await fetch(`/api/stay?c=${encodeURIComponent(city.id)}&q=${encodeURIComponent(`${e.name}, ${e.where}`.slice(0, 120))}`), j = r.ok ? await r.json() : null, f = j && j.found && j.found[0];
         if (f) { e.lat = f.lat; e.lon = f.lon; } }); } }
-  review = {items, city, tidied}; msg.textContent = ''; renderReview(); const h = $('#rvH'); h && h.focus(); }
+  review = {items, city, tidied, looked}; msg.textContent = ''; renderReview(); const h = $('#rvH'); h && h.focus(); }
 const rvCount = () => review ? review.items.filter(e => e.on && e.name.trim()).length : 0;
-function renderReview() { const box = $('#upReview'); if (!review) { box.innerHTML = ''; return; } const r = review, n = rvCount();
+// Distances on review cards are from the traveller's stay in that city when it's on the map, otherwise from the centre.
+const factsFrom = c => { const b = baseFor(trip, c.id); return b ? {lat:b.lat, lon:b.lon, label:'your stay'} : {lat:c.lat, lon:c.lon, label:`the centre of ${c.name}`}; };
+function renderReview() { const box = $('#upReview'); if (!review) { box.innerHTML = ''; return; } const r = review, n = rvCount(), from = factsFrom(r.city);
   box.innerHTML = `<section class="review" aria-labelledby="rvH"><h3 id="rvH" tabindex="-1">Check ${r.items.length} place${r.items.length === 1 ? '' : 's'} before adding</h3>
-    <p class="meta">${r.tidied ? 'Claude grouped prices, areas and notes with their places. ' : ''}Untick anything that isn’t a place and fix any details. Nothing is added until you confirm.</p>
+    <p class="meta">${r.looked ? 'Claude read your list and looked up each place’s price, area and vibe. ' : r.tidied ? 'Claude grouped prices, areas and notes with their places. ' : ''}Untick anything that isn’t a place and fix any details. Nothing is added until you confirm.</p>
     <ul class="rvlist">${r.items.map((e, i) => `<li class="rv${e.on ? '' : ' off'}"><input type="checkbox" id="rv${i}" data-rvon="${i}" ${e.on ? 'checked' : ''}><label class="sr" for="rv${i}">Include ${E(e.name)}</label>
       <div class="rvb"><input type="text" class="rvname" data-rv="name" data-i="${i}" value="${E(e.name)}" maxlength="80" aria-label="Name" ${e.on ? '' : 'disabled'}>
         <div class="rvrow"><select data-rv="kind" data-i="${i}" aria-label="Type of ${E(e.name)}" ${e.on ? '' : 'disabled'}>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${k === e.kind ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <input type="text" data-rv="cost" data-i="${i}" value="${E(e.cost || '')}" maxlength="30" placeholder="Cost" aria-label="Cost of ${E(e.name)}" ${e.on ? '' : 'disabled'}>
         <input type="text" data-rv="where" data-i="${i}" value="${E(e.where || '')}" maxlength="80" placeholder="Area or address" aria-label="Area or address of ${E(e.name)}" ${e.on ? '' : 'disabled'}></div>
-        <p class="meta">${[e.lat !== undefined && TL.km(r.city, e) <= 150 ? '📍 Location found' : 'Location to confirm', e.url ? `${e.official ? 'Official site' : 'Link'}: ${E((() => { try { return new URL(e.url).hostname.replace(/^www\./, ''); } catch (x) { return ''; } })())}` : '', e.linkNote ? E(e.linkNote) : '', e.note ? E(e.note) : ''].filter(Boolean).join(' · ')}</p></div></li>`).join('')}</ul>
+        <p class="meta">${[...(e.lat !== undefined && TL.km(r.city, e) <= 150 ? ['📍 ' + E(TL.placeFacts({lat:e.lat, lon:e.lon}, from)[0])] : ['Location to confirm']), ...TL.placeFacts({vibes:e.vibes}, from).map(E), e.url ? `${e.official ? 'Official site' : 'Link'}: ${E((() => { try { return new URL(e.url).hostname.replace(/^www\./, ''); } catch (x) { return ''; } })())}` : '', e.linkNote ? E(e.linkNote) : '', e.note ? E(e.note) : ''].filter(Boolean).join(' · ')}</p></div></li>`).join('')}</ul>
     <div class="row rvbtns"><button class="btn go" type="button" id="rvAdd" ${n ? '' : 'disabled'}>Add ${n} place${n === 1 ? '' : 's'}</button><button class="btn sm" type="button" id="rvCancel">Cancel</button></div></section>`; }
 $('#upReview').addEventListener('input', e => { const t = e.target, i = +t.dataset.i; if (!review || !t.dataset.rv || !review.items[i]) return;
   review.items[i][t.dataset.rv] = t.value; if (t.dataset.rv === 'name') { const b = $('#rvAdd'), n = rvCount(); b.textContent = `Add ${n} place${n === 1 ? '' : 's'}`; b.disabled = !n; } });
@@ -641,7 +653,7 @@ $('#upReview').addEventListener('change', e => { const t = e.target; if (!review
   review.items[i].on = t.checked; renderReview(); const c = $(`#rv${i}`); c && c.focus(); });
 $('#upReview').addEventListener('click', e => { const b = e.target.closest('#rvAdd,#rvCancel'); if (!b || !review) return;
   if (b.id === 'rvCancel') { review = null; renderReview(); $('#upMsg').textContent = 'Nothing was added.'; $('#paste').focus(); return; }
-  const pick = review.items.filter(x => x.on && x.name.trim()).map(x => { const c = TL.cleanCard({...x, name: x.name.trim()}); return c && x.official ? {...c, official: true} : c; }).filter(Boolean);
+  const pick = review.items.filter(x => x.on && x.name.trim()).map(x => { const c = TL.cleanCard({...x, name: x.name.trim()}); return c && {...c, ...(x.official ? {official: true} : {}), ...(x.vibes && x.vibes.length ? {vibes: x.vibes} : {})}; }).filter(Boolean);
   const city = review.city; review = null; renderReview(); addEntries(pick, city); $('#paste').value = ''; const m = $('#upMsg'); m.setAttribute('tabindex', '-1'); m.focus(); });
 // Adds confirmed places as options. Real coordinates are kept when they are near the city; otherwise the spot is marked "location to confirm".
 function addEntries(entries, listCity) { const msg = $('#upMsg'), shared = [];
@@ -652,7 +664,7 @@ function addEntries(entries, listCity) { const msg = $('#upMsg'), shared = [];
     const near = e.lat !== undefined && TL.km(listCity, e) <= 150, o = {id:'u'+h+'-'+added, name:e.name, kind:e.kind || TL.guessKind(e.name),
       lat: near ? e.lat : listCity.lat+((h%100)-50)/2500, lon: near ? e.lon : listCity.lon+(((h>>8)%100)-50)/2000,
       blurb: e.note || 'Added from your list', src: near ? 'added' : 'list', ...(near ? {exact:true} : {}), ...(e.url ? {source:[e.official ? 'Official site' : 'Your link', e.url]} : {}),
-      ...(e.cost ? {cost:e.cost} : {}), ...(e.where ? {where:e.where} : {})};
+      ...(e.cost ? {cost:e.cost} : {}), ...(e.where ? {where:e.where} : {}), ...(e.vibes ? {vibes:e.vibes} : {})};
     trip.options.push(o); added++; exact += near ? 1 : 0; links += e.url ? 1 : 0;
     shared.push({city_id:listCity.id, name:o.name, name_key:(k || 'u' + h).slice(0, 80), kind:o.kind, lat:o.lat, lon:o.lon, url:e.url || null}); });
   if (LIVE && shared.length && $('#shareList').checked) DB.sharePlaces(shared).then(() => { toast('Shared with other travellers'); renderMine(); }, () => toast('Your places are in this trip, but sharing them didn’t work. Try again later.'));
