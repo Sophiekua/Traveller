@@ -34,4 +34,6 @@ function handler(req, res, env = process.env) {
 }
 
 module.exports = (req, res) => handler(req, res);
-Object.assign(module.exports, { handler, tokenFor });
+// For other endpoints that sit behind the same key (the Claude place look-up).
+const tokenOk = (token, env = process.env) => !!(env.UNLOCK_KEY && typeof token === 'string' && token.length <= 100 && same(token, tokenFor(env.UNLOCK_KEY)));
+Object.assign(module.exports, { handler, tokenFor, tokenOk });

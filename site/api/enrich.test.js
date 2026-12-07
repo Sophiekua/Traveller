@@ -1,9 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('./enrich.js');
+const { tokenFor } = require('./unlock.js');
+process.env.UNLOCK_KEY = 'test-unlock-key';
+const UNLOCK = tokenFor('test-unlock-key');
 
 const res = () => { const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
-const req = (body, token = 'eyJhbGciOiJIUzI1NiJ9.test.sig', ip = '1.1.1.' + Math.random()) => ({ method: 'POST', body, headers: { authorization: 'Bearer ' + token, 'x-forwarded-for': ip } });
+const req = (body, token = 'eyJhbGciOiJIUzI1NiJ9.test.sig', ip = '1.1.1.' + Math.random()) => ({ method: 'POST', body: { unlock: UNLOCK, ...body }, headers: { authorization: 'Bearer ' + token, 'x-forwarded-for': ip } });
 const env = (fn) => async () => { const k = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'test-key'; const f = global.fetch;
   global.fetch = async () => ({ ok: true, json: async () => ({ id: 'user-1' }) });
   try { await fn(); } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; E.makeClient = E.realClient; } };
@@ -48,6 +51,15 @@ test('enrich needs a signed-in traveller, a known city, a name, and the key set'
     r = res(); await E({ method: 'GET', headers: {} }, r); assert.equal(r.code, 405);
   } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; }
 });
+
+test('enrich only runs for travellers who unlocked with the access key', env(async () => {
+  let called = 0; E.makeClient = () => ({ beta: { messages: { create: async () => { called++; return reply('{"found":false}'); } } } });
+  let r = res(); await E(req({ c: 'rome', name: 'Pizzarium', unlock: undefined }), r); assert.equal(r.code, 402); assert.equal(r.body.error, 'locked');
+  r = res(); await E(req({ c: 'rome', name: 'Pizzarium', unlock: 'f'.repeat(64) }), r); assert.equal(r.code, 402);
+  const k = process.env.UNLOCK_KEY; delete process.env.UNLOCK_KEY;
+  try { r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r); assert.equal(r.code, 402, 'no key set means locked'); } finally { process.env.UNLOCK_KEY = k; }
+  assert.equal(called, 0, 'Claude is never called while locked');
+}));
 
 test('enrich limits each traveller to 15 look-ups an hour', env(async () => {
   global.fetch = async () => ({ ok: true, json: async () => ({ id: 'busy-user' }) });
