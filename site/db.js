@@ -97,6 +97,8 @@
       ok(await sb.from('place_ratings').delete().eq('place_id', placeId).eq('user_id', me).is('rating', null));
       return ok(await sb.from('place_ratings').update({ paid_gbp: null }).eq('place_id', placeId).eq('user_id', me)); },
     async addPlacePhoto(placeId, path) { return ok(await sb.from('place_photos').insert({ place_id: placeId, user_id: this.user.id, path })); },
+    // Take one of your photos off a place's card (the file itself stays in your folder).
+    async unsharePhoto(id) { return ok(await sb.from('place_photos').delete().eq('id', id).eq('user_id', this.user.id)); },
     async removePlacePhoto(path) { return ok(await sb.from('place_photos').delete().eq('path', path)); },
     async placeInfo(cityId) { return ok(await sb.rpc('place_info', { c: cityId })); },
     async reportPhoto(photoId) { return ok(await sb.from('photo_reports').upsert({ photo_id: photoId, user_id: this.user.id }, { onConflict: 'photo_id,user_id', ignoreDuplicates: true })); },

@@ -250,6 +250,7 @@ details.fold[open]>summary{margin-bottom:10px}
 .gal .car-slide{border:0;border-radius:0;background:none}
 .gal figcaption{padding:8px 10px;display:grid;gap:4px;font-size:14px}
 .sp{grid-column:2/4;justify-self:start;display:inline-flex;align-items:center;gap:6px;text-align:left}.link.sp{min-height:36px;padding:4px 0;font-weight:600}
+.myph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.myp{display:grid;gap:6px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;font:inherit}.myp:hover{border-color:var(--act)}.myp img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}.myp>span{display:grid;line-height:1.3;padding:0 4px 4px}
 .rb{grid-column:2/4;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
 .rb .stars label{font-size:18px;padding:4px 2px}
 .th{position:relative;display:inline-block}
@@ -613,6 +614,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div><label for="grWhere">Location <span class="meta">(address, area or Google Maps link)</span></label><input id="grWhere" type="text" maxlength="200" autocomplete="off"></div>
   <div><label for="grCost">Price <span class="meta">(optional)</span></label><input id="grCost" type="text" maxlength="30" placeholder="e.g. 22 EUR, £8, Free" autocomplete="off" aria-describedby="grCostHint"><p class="hint" id="grCostHint">Entry or a typical meal, in local money.</p></div>
   <fieldset style="margin:0"><legend>Vibes <span class="meta">(pick any)</span></legend><div class="chips" id="grVibes"></div></fieldset>
+  <div><label for="grPhoto">Photo <span class="meta">(optional)</span></label><input id="grPhoto" type="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-describedby="grPhHint"><p class="hint" id="grPhHint">Every traveller can see it on this place’s card. Only add photos you took. You can remove it from the card later.</p></div>
   <p class="hint" id="grAi"></p>
   <p class="err" id="grMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit" id="grSave">Add place</button><button class="btn" type="button" id="grClose">Close</button></div></form></dialog>
@@ -707,11 +709,16 @@ const ico = (k, cls) => `<svg class="gi${cls ? ' ' + cls : ''}" viewBox="0 0 24 
 // Photo carousel: swipe or scroll on touch, Previous and Next buttons, and a counter for screen readers and sighted users alike.
 function carousel(photos, label, report) { if (!photos.length) return ''; const many = photos.length > 1;
   return `<div class="car" role="group" aria-roledescription="carousel" aria-label="${E(label)}"><div class="car-track" tabindex="0" aria-label="${E(label)}. Scroll for more">` +
-    photos.map((p, i) => `<figure class="car-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${photos.length}"><img src="${p.src}" alt="${E(p.alt || label)}" loading="lazy">${report && p.id != null && !p.mine ? `<button type="button" class="car-rep" data-report="${E(String(p.id))}" aria-label="Report photo ${i + 1}">Report</button>` : ''}</figure>`).join('') + '</div>' +
+    photos.map((p, i) => `<figure class="car-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${photos.length}"><img src="${p.src}" alt="${E(p.alt || label)}" loading="lazy">${report && p.id != null ? (p.mine ? `<button type="button" class="car-rep" data-unpp="${E(String(p.id))}" aria-label="Remove your photo ${i + 1} from this place">Remove</button>` : `<button type="button" class="car-rep" data-report="${E(String(p.id))}" aria-label="Report photo ${i + 1}">Report</button>`) : ''}</figure>`).join('') + '</div>' +
     (many ? `<button type="button" class="car-btn prev" data-car="-1" aria-label="Previous photo">‹</button><button type="button" class="car-btn next" data-car="1" aria-label="Next photo">›</button><span class="car-n" aria-live="polite">1 / ${photos.length}</span>` : '') + '</div>'; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (!b) return; const tr = b.closest('.car').querySelector('.car-track'); tr.scrollBy({left: +b.dataset.car * tr.clientWidth, behavior: 'smooth'}); });
 document.addEventListener('scroll', e => { const tr = e.target; if (!(tr instanceof HTMLElement) || !tr.classList.contains('car-track')) return; const n = tr.parentNode.querySelector('.car-n'); if (!n) return;
   const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1, all = tr.children.length; n.textContent = `${Math.min(all, i)} / ${all}`; }, true);
+document.addEventListener('click', async e => { const b = e.target.closest('[data-unpp]'); if (!b) return; const id = b.dataset.unpp; b.disabled = true;
+  try { await DB.unsharePhoto(/^\d+$/.test(id) ? +id : id); } catch (x) { b.disabled = false; toast('Couldn’t remove it just now. Try again.'); return; }
+  const info = Object.values(PINFO).flatMap(m => Object.values(m)).flatMap(v => v.photos).find(p => String(p.id) === id);
+  if (info && info.path) itemsAll().forEach(({x}) => (x.photos || []).forEach(p => { if (p.path === info.path && p.all) { delete p.all; queueSave(tripOfItem(x)); } }));
+  Object.keys(PINFO).forEach(k => delete PINFO[k]); toast('Photo removed from this place'); if (trip && location.hash === '#options') renderOptions(); });
 document.addEventListener('click', async e => { const b = e.target.closest('[data-report]'); if (!b) return; const id = b.dataset.report;
   try { await DB.reportPhoto(/^\d+$/.test(id) ? +id : id); b.disabled = true; b.textContent = 'Reported'; toast('Thanks. Photos reported by 3 travellers are hidden.'); } catch (x) { toast('Couldn’t report it just now. Try again.'); } });
 // Places database: average ratings and public photos for the cities on a trip. Cached per city; refreshed after you rate or share.
@@ -1764,6 +1771,9 @@ async function lookUp(c, name, url) {
   if (SAMPLE) { const j = await SAMPLE.json(`Find "${name}" in ${c.name}, ${c.country}${url ? ` (link: ${url})` : ''}. Reply with JSON only: {"found":true,"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"area":"","cost":"adult entry or meal price like 22 EUR, Free, or empty","note":"under 100 characters","vibes":["up to 4 of: ${[...VIBES, ...PREFS].join(', ')}"]}. If you are not sure it exists there, reply {"found":false}.`);
     if (!j || !j.found) return null; try { return TL.cleanPlace({...j, url}, c); } catch (x) { return null; } }
   return null; }
+// A photo added with a new place goes straight onto the place's card for everyone (in your "everyone" folder).
+async function growPhoto(placeId, file) { try { const path = DB.photoPath(TL.photoFolder('all'), TL.extOf(file)); await DB.upload(path, file);
+  await DB.addPlacePhoto(placeId, path, LOCAL_DB() ? await shrink(URL.createObjectURL(file)) : undefined); return true; } catch (x) { return false; } }
 $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const msg = $('#grMsg'), btn = $('#grSave'), c = C($('#grCity').value), name = $('#grName').value.trim(), key = TL.placeKey(name);
   if (name.length < 2 || !key) { msg.textContent = 'Add the place’s name.'; $('#grName').focus(); return; }
   const link = $('#grLink').value.trim(), where = $('#grWhere').value.trim();
@@ -1771,7 +1781,8 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
   btn.disabled = true; msg.className = 'meta'; msg.textContent = 'Checking our database…';
   try {
     const have = await DB.findPlace(c.id, key.slice(0, 80));
-    if (have && have.listed) { msg.textContent = `${have.name} is already in our database. Thanks!`; return; }
+    const photo = $('#grPhoto').files[0]; if (photo && !TL.validImage(photo)) { msg.className = 'err'; msg.textContent = 'Use a JPG, PNG, GIF or WebP photo under 5 MB.'; $('#grPhoto').focus(); return; }
+    if (have && have.listed) { const added = photo && await growPhoto(have.id, photo); msg.textContent = `${have.name} is already in our database.${added ? ' We added your photo.' : ''} Thanks!`; if (added) $('#grPhoto').value = ''; return; }
     msg.textContent = aiOpen ? 'Looking it up…' : 'Saving…';
     let found = null; try { found = await lookUp(c, name, link); } catch (x) { msg.className = 'err'; msg.textContent = x.message; return; }
     const mine = {kind:$('#grKind').value || undefined, cost:$('#grCost').value.trim() || undefined, vibes:grVibes.size ? [...grVibes] : undefined, url:link || undefined, area:!TL.coordsFromUrl(where) ? where.slice(0, 60) || undefined : undefined};
@@ -1780,8 +1791,9 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
     if (!point && !found) { const g = await geocode(c.id, `${name}, ${c.name}`); if (g) point = {lat:g.lat, lon:g.lon}; }
     const p = TL.cleanPlace({...(found || {}), name:(found && found.name) || name, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)), ...(point || {})}, c);
     const r = await DB.contributePlace({...p, city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'});
-    delete DBP[c.id]; msg.textContent = r.added ? `Added ${p.name} to ${c.name}. Thanks for helping other travellers!` : `${p.name} was already there, so we filled in what was missing. Thanks!`;
-    toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grName').focus();
+    const added = photo && r.id != null && await growPhoto(r.id, photo); delete DBP[c.id]; delete PINFO[c.id];
+    msg.textContent = (r.added ? `Added ${p.name} to ${c.name}.` : `${p.name} was already there, so we filled in what was missing.`) + (photo ? added ? ' Your photo is on its card.' : ' Your photo didn’t upload, so try again later.' : '') + ' Thanks for helping other travellers!';
+    toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost', '#grPhoto'].forEach(i => { $(i).value = ''; }); $('#grName').focus();
     if (trip && trip.stops.some(s => s.id === c.id)) loadCommunity(trip, c);
   } catch (x) { msg.className = 'err'; msg.textContent = /map|name|today|Sign in/.test(x.message || '') ? x.message : 'That didn’t save. Try again.'; }
   finally { btn.disabled = false; } });
@@ -2000,6 +2012,7 @@ function renderProfile() {
   const rated = src.filter(o => o.x.rating > 0).sort((a,b) => b.x.rating - a.x.rating);
   $('#prTripNote').textContent = mine ? 'Add photos and ratings from any itinerary. Photos you choose to show appear here for friends.' : `Photos and ratings ${u.n} has shared.`;
   $('#prTrips').innerHTML = (pics.length ? `<div class="gal">${TL.placeGroups(pics).map(g => `<figure>${carousel(g.srcs.map((src, i) => ({src, alt:`${g.place}, ${g.city}, photo ${i + 1}`})), `Photos of ${g.place}`)}<figcaption><b>${E(g.place)}</b><span class="meta">${E(g.city)}${g.srcs.length > 1 ? ` · ${g.srcs.length} photos` : ''}</span><span><span class="pill k k-${g.kind}">${KINDS[g.kind]}</span> ${g.rating ? stars(g.rating) : ''}</span></figcaption></figure>`).join('')}</div>` : `<p class="meta">${mine ? 'No photos on your profile yet.' : 'No photos shared yet.'}</p>`) +
+    (mine ? myPhotoList(src) : '') +
     (rated.length ? `<details class="fold" style="margin-top:14px"><summary><h3>All ratings (${rated.length})</h3></summary><ul class="rlist">${rated.map(o => `<li><span><b>${E(o.x.name)}</b> <span class="meta">${E(o.city)}</span></span><span><span class="pill k k-${o.x.kind}">${KINDS[o.x.kind]}</span> ${stars(o.x.rating)}</span></li>`).join('')}</ul></details>` : '') +
     (mine && ITS.length ? `<p style="margin-top:12px"><button class="link" type="button" data-past="${ITS[0].id}" style="padding:0;min-height:0">Rate your latest itinerary</button></p>` : '');
 }
@@ -2100,6 +2113,10 @@ function rateBits(x) { const u = uidOf(x); x.photos = x.photos || []; x.rating =
   return `<div class="rb"><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(n => `<input class="sr" type="radio" name="r-${u}" id="r-${u}-${n}" value="${n}" data-rate-u="${u}" ${x.rating===n?'checked':''}><label for="r-${u}-${n}" class="${n<=x.rating?'lit':''}"><span aria-hidden="true">★</span><span class="sr">${n} star${n>1?'s':''}</span></label>`).join('')}</fieldset>` +
     x.photos.map((p,i) => p.by && p.by !== SELF ? `<span class="th"><img src="${p.src}" alt="${E(x.name)}, photo by ${E(((USERS.find(u => u.h === p.by)) || {}).n || 'a group member')}"></span>` : `<span class="th"><img src="${p.src}" alt="">${p.all?'<span class="lock all">Public</span>':p.pub?'':'<span class="lock">Private</span>'}<button type="button" data-th="${u},${i}" aria-label="Photo ${i+1} of ${E(x.name)}, ${p.all?'public to everyone':p.pub?'shown on profile':'private'}. Open"></button></span>`).join('') +
     (x.photos.length < 6 ? `<label class="addph" for="ph-${u}">+ Photo<span class="sr"> of ${E(x.name)}</span></label><input class="sr" type="file" id="ph-${u}" data-phu="${u}" multiple accept="image/jpeg,image/png,image/gif,image/webp">` : '') + '</div>'; }
+// Every photo you added (private ones too), so you can change who sees each one or remove it.
+function myPhotoList(src) { const all = src.flatMap(({x, city}) => (x.photos || []).map((p, i) => ({x, p, i, city})).filter(o => !(o.p.by && o.p.by !== SELF)));
+  if (!all.length) return ''; const lvTxt = p => p.all ? 'Everyone' : p.pub ? 'Friends' : 'Only me';
+  return `<details class="fold" style="margin-top:14px"><summary><h3>Your photos (${all.length})</h3></summary><p class="meta" style="margin:0 0 8px">Choose a photo to change who can see it.</p><div class="myph">${all.map(({x, p, i, city}) => `<button type="button" class="myp" data-th="${uidOf(x)},${i}" aria-label="${E(x.name)}, ${E(city)}. Seen by ${lvTxt(p).toLowerCase()}. Change"><img src="${p.src}" alt=""><span><b>${E(x.name)}</b><span class="meta">${lvTxt(p)}</span></span></button>`).join('')}</div></details>`; }
 const rerender = () => { const on = $('.view.on').id; ({past:renderPast, itinerary:renderDays, profile:renderProfile})[on]?.(); };
 document.addEventListener('change', e => { const t = e.target;
   if (t.dataset.rateU) { const x = findItem(t.dataset.rateU); if (!x) return; x.rating = +t.value; rerender(); if (LIVE) { queueSave(tripOfItem(x)); placeIdOf(x).then(id => DB.ratePlace(id, x.rating)).then(() => { delete PINFO[cityOfItem(x).id]; }).catch(() => {}); } const n = document.getElementById(t.id); n && n.focus(); toast(`Rated ${x.name} ${t.value} out of 5`); }
