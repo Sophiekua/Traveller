@@ -616,6 +616,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div class="chips"><button class="btn go" type="submit" id="ciSave">Save check-in</button><button class="btn" type="button" id="ciLater">Not now</button></div></form></dialog>
 <dialog id="tsDlg" aria-labelledby="tsTitle"><form id="tsForm" method="dialog" novalidate><h2 id="tsTitle">Trip settings</h2><p class="meta" id="tsSub"></p>
   <fieldset id="tsBody" style="margin:0;border:0;padding:0;display:grid;gap:14px"><legend class="sr">Settings</legend>
+  <fieldset style="margin:0"><legend>Dates</legend><div class="tsrow"><div><label for="tsStart">First day</label><input id="tsStart" type="date" aria-describedby="tsDateNote"></div><div><label for="tsEnd">Last day</label><input id="tsEnd" type="date" aria-describedby="tsDateNote"></div></div>
+    <p class="hint" id="tsDateNote" aria-live="polite"></p></fieldset>
   <fieldset style="margin:0"><legend>Holiday vibe</legend><div class="chips" data-ts="vibes"></div></fieldset>
   <fieldset style="margin:0"><legend>Things you love</legend><div class="chips" data-ts="prefs"></div></fieldset>
   <fieldset style="margin:0"><legend>Dietary needs</legend><div class="chips" data-ts="diet"></div></fieldset>
@@ -1786,22 +1788,39 @@ document.addEventListener('click', e => { if (!e.target.closest('[data-ts-open]'
   $$('[name=tsPer]').forEach(r => { r.checked = r.value === (b ? b.per : 'person'); });
   $('#tsMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}</option>`).join('');
   $('#tsKm').value = t.maxKm; $('#tsKmOut').textContent = t.maxKm + ' km';
+  $('#tsStart').value = $('#tsStart').dataset.was = t.start; $('#tsEnd').value = isoLocal(addDays(parseDate(t.start), TL.planStops(t.stops).length - 1)); tsDates();
   $('#tsBody').disabled = ro; $('#tsSave').hidden = ro; $('#tsCancel').textContent = ro ? 'Close' : 'Cancel';
   $('#tsSub').innerHTML = ro ? `Only the organiser can change these. Your own vibes and interests also shape the suggestions: <a href="#profile" data-prof="${E(SELF)}">edit your profile</a>.`
     : t.friends.some(f => f.h) ? 'Changes update suggestions and the plan for everyone in the group.' : 'Changes update your suggestions and plan.';
   $('#tsDlg').showModal(); (ro ? $('#tsCancel') : $('#tsDlg [data-ts] .chip')).focus(); });
 $('#tsDlg').addEventListener('click', e => { if (e.target.closest('[data-prof]')) $('#tsDlg').close(); const b = e.target.closest('[data-v]'); if (!b || !tsDraft || $('#tsBody').disabled) return; const set = tsDraft[b.closest('[data-ts]').dataset.ts], v = b.dataset.v;
   set.has(v) ? set.delete(v) : set.add(v); b.setAttribute('aria-pressed', set.has(v)); });
+// Dates: the last day sets the length. The last stop gains or loses nights; plans on days that no longer exist go back to the options.
+function tsDatesRead(t) { const a = $('#tsStart').value, z = $('#tsEnd').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(z)) return {err:'Choose the first and last day.'};
+  const days = Math.round((parseDate(z) - parseDate(a)) / 864e5) + 1, minDays = TL.planStops(t.stops.map(s => ({...s, nights:t.stops.length > 1 ? 1 : 0}))).length;
+  if (days < 1) return {err:'The last day can’t be before the first.'}; if (days > 31) return {err:'Trips can be up to a month long.'};
+  if (days < minDays) return {err:`With ${t.stops.length} stops the trip needs at least ${minDays} days.`};
+  const stops = TL.fitNights(t.stops, t.stops.length > 1 ? days - 1 : days - 1), r = TL.resizeDays(t.stops, t.days, stops); return {start:a, stops, r, days}; }
+function tsDates() { const t = trip; if (!t) return; const d = tsDatesRead(t), note = $('#tsDateNote');
+  note.className = d.err ? 'err' : 'hint'; note.textContent = d.err || `${d.days} day${d.days > 1 ? 's' : ''}${d.r.dropped.length ? `. ${d.r.dropped.length} planned place${d.r.dropped.length > 1 ? 's' : ''} on removed days will go back to your options.` : '.'}`; }
+$('#tsStart').addEventListener('change', () => { const st = $('#tsStart'), was = st.dataset.was, ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+  if (ok(st.value) && ok(was) && ok($('#tsEnd').value)) $('#tsEnd').value = isoLocal(addDays(parseDate(st.value), Math.max(0, Math.round((parseDate($('#tsEnd').value) - parseDate(was)) / 864e5))));
+  if (ok(st.value)) st.dataset.was = st.value; tsDates(); });
+$('#tsEnd').addEventListener('change', tsDates);
 $('#tsKm').addEventListener('input', e => { $('#tsKmOut').textContent = e.target.value + ' km'; });
 $('#tsCancel').onclick = () => $('#tsDlg').close();
 $('#tsDlg').addEventListener('close', () => { tsDraft = null; });
 $('#tsForm').addEventListener('submit', e => { e.preventDefault(); const t = trip; if (!t || !tsDraft || isMember(t)) return;
+  const dt = tsDatesRead(t); if (dt.err) { tsDates(); $('#tsEnd').focus(); return; }
+  const redated = dt.start !== t.start || dt.stops.some((s, i) => s.nights !== t.stops[i].nights);
+  if (redated) { if (t.days) { t.hist = t.hist || []; t.hist.push(t.days); t.days = dt.r.days; } t.stops = dt.stops; syncNights(t); t.start = dt.start;
+    t.times = TL.cleanTimes(t.times, (t.days || []).length); t.phase = TL.tripPhase(t.start, t.nights, today); }
   const cur = TL.cleanCur($('#tsCur').value), amt = $('#tsBud').value, per = ($('[name=tsPer]:checked') || {}).value || 'person', moved = t.mode !== $('#tsMode').value || t.maxKm !== +$('#tsKm').value;
   Object.assign(t, tsDraft, {cur, budget:TL.cleanBudget({amount:amt, per, cur}) || undefined, mode:$('#tsMode').value, maxKm:Math.max(1, Math.min(30, +$('#tsKm').value || t.maxKm))});
   if (moved) t.legModes = {};
   $('#tsDlg').close(); if (LIVE && t.dbId) queueSave(t);
   if (location.hash === '#options') renderOptions(); else if (location.hash === '#itinerary') renderDays();
-  toast('Trip settings saved'); });
+  toast(redated && dt.r.dropped.length ? `Dates changed. ${dt.r.dropped.length} place${dt.r.dropped.length > 1 ? 's are' : ' is'} back in your options.` : 'Trip settings saved'); });
 $('#itMode').onchange = e => { trip.mode = e.target.value; trip.legModes = {}; renderDays(); if (LIVE) queueSave(trip); };
 $('#share').onclick = () => { const guests = trip.friends.filter(f => f.st === 'guest').map(f => f.name), app = trip.friends.filter(f => f.st !== 'guest').map(f => user(f.h).n);
   $('#eGuests').textContent = (app.length ? `${app.join(', ')} ${app.length>1?'see':'sees'} this in the app. ` : '') + (guests.length ? `${guests.join(', ')} ${guests.length>1?'don’t':'doesn’t'} have an account, so copy this and send it to them.` : 'Copy this to send it anywhere, even to friends without an account.');
@@ -2177,7 +2196,7 @@ async function syncMemberOptions(t) { const known = t.knownIds = t.knownIds || n
   try { await DB.addMemberOptions(t.dbId, rows); } catch (x) { rows.forEach(r => known.delete(r.id)); toast('Your new places didn’t save. Try again.'); } }
 function queueSave(t) { if (t && t.dbId && !t.isOwner) { syncMemberOptions(t); return; } if (!t || !t.dbId || !t.isOwner) return; pending.set(t.dbId, t); clearTimeout(saveTimer); saveTimer = setTimeout(flushSaves, 700); }
 async function flushSaves() { const list = [...pending.values()]; pending.clear();
-  for (const t of list) { try { await DB.updateTrip(t.dbId, {days:TL.packDays(t.days), options:packOpts(t.options), prefs:tripRow(t).prefs, mode:t.mode, max_km:t.maxKm, saved:!!t.saved}); } catch (x) { toast('Some changes didn’t save. Check your connection.'); } } }
+  for (const t of list) { try { await DB.updateTrip(t.dbId, {start_date:t.start, nights:t.nights, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), days:TL.packDays(t.days), options:packOpts(t.options), prefs:tripRow(t).prefs, mode:t.mode, max_km:t.maxKm, saved:!!t.saved}); } catch (x) { toast('Some changes didn’t save. Check your connection.'); } } }
 async function saveNow(t) { if (t) { pending.set(t.dbId, t); clearTimeout(saveTimer); await flushSaves(); } }
 const tripOfItem = x => TRIPS.find(t => (t.days || []).some(d => d.includes(x))) || trip;
 async function liveRegister(t) {
