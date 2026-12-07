@@ -759,7 +759,14 @@
     return v.every((x, i) => typeof x === 'number' && x >= 0 && x <= max[i]) ? v.map(x => Math.round(x * 100) / 100) : null; };
   // Swap estimated legs for routed ones where a route for that leg's mode came back.
   const realLegs = (est, byMode) => est.map((l, i) => { const r = byMode[l.mode] && byMode[l.mode].legs && byMode[l.mode].legs[i];
-    return r ? { ...l, km: r.km, mins: r.mins, real: true } : { ...l, real: false }; });
+    return r ? { ...l, km: r.km, mins: r.mins, real: true, ...(Array.isArray(r.via) && r.via.length ? { via: r.via } : {}) } : { ...l, real: false }; });
+  // Google's transit steps as words: "Metro 1, 4 stops, then bus 69, 6 stops".
+  const VEHICLES = { SUBWAY: 'Metro', METRO_RAIL: 'Metro', BUS: 'Bus', INTERCITY_BUS: 'Coach', TROLLEYBUS: 'Trolleybus', TRAM: 'Tram', LIGHT_RAIL: 'Tram',
+    RAIL: 'Train', HEAVY_RAIL: 'Train', COMMUTER_TRAIN: 'Train', HIGH_SPEED_TRAIN: 'Train', MONORAIL: 'Monorail', FERRY: 'Ferry',
+    CABLE_CAR: 'Cable car', GONDOLA_LIFT: 'Gondola', FUNICULAR: 'Funicular', SHARE_TAXI: 'Shared taxi' };
+  const viaText = via => (Array.isArray(via) ? via : []).map((v, i) => {
+    const kind = VEHICLES[v && v.type] || 'Transit', s = [i ? kind.toLowerCase() : kind, v.line].filter(Boolean).join(' ');
+    return v.stops > 0 ? `${s}, ${v.stops} stop${v.stops === 1 ? '' : 's'}` : s; }).join(', then ');
 
   const PASTELS = ['#ffc2cc', '#ffe08a', '#b5f0d3', '#d9d3ff', '#c9ebff', '#ffd6a8'];
   const colorFor = u => PASTELS[[...String(u)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
@@ -969,6 +976,6 @@
     return out;
   }
 
-  const api = { cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
