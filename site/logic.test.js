@@ -1391,3 +1391,88 @@ test('navTab: every screen lights up one bottom-bar tab, or none when signed out
   assert.equal(L.navTab('nope'), null);
   assert.equal(L.navTab(undefined), null);
 });
+
+test('dayTimes: a time you set for the first stop is never "tight", leaving the hotel earlier is your choice', () => {
+  // Day starts 9:30, 20 min to the first stop. You set it for 9:30: that is not too close to anything.
+  const r = L.dayTimes([20, 15], [{ at: 9 * 60 + 30 }, {}], 9 * 60 + 30, 21 * 60);
+  assert.equal(r.slots[0].tight, false);
+  assert.equal(r.slots[0].start, 9 * 60 + 30);
+  // ...but after landing, you can't get there before you arrive.
+  const landed = L.dayTimes([60], [{ at: 10 * 60 }], 9 * 60 + 30, 21 * 60, 0, true);
+  assert.equal(landed.slots[0].tight, true);
+});
+
+test('dayTimes says when you would arrive, so a tight stop can explain itself', () => {
+  const r = L.dayTimes([0, 15], [{ at: 10 * 60 }, { at: 11 * 60 + 30 }], 9 * 60, 21 * 60);
+  assert.equal(r.slots[1].tight, true, '90 min stay plus 15 min travel');
+  assert.equal(r.slots[1].arrive, 11 * 60 + 45);
+  const ok = L.dayTimes([0, 15], [{ at: 10 * 60, dur: 60 }, { at: 11 * 60 + 30 }], 9 * 60, 21 * 60);
+  assert.equal(ok.slots[1].tight, false, 'a shorter stay fits');
+});
+
+test('timesAfterMove drops a chosen start time when a stop moves to another day, and keeps how long you stay', () => {
+  const t = { d: { 0: [600, 1200] }, i: { a: { at: 600, dur: 60 }, b: { at: 700 } } };
+  const moved = L.timesAfterMove(t, 'a', 0, 2);
+  assert.deepEqual(moved.i.a, { dur: 60 });
+  assert.deepEqual(moved.i.b, { at: 700 }, 'other stops untouched');
+  assert.deepEqual(t.i.a, { at: 600, dur: 60 }, 'no mutation');
+  assert.equal(L.timesAfterMove(t, 'b', 0, 2).i.b, undefined, 'nothing left to keep');
+  assert.deepEqual(L.timesAfterMove(t, 'a', 1, 1).i.a, { at: 600, dur: 60 }, 'same day keeps the time');
+  assert.deepEqual(L.timesAfterMove(null, 'a', 0, 1), { d: {}, i: {} });
+});
+
+test('parseHours reads OpenStreetMap opening hours into a week (0 = Sunday)', () => {
+  const w = L.parseHours('Mo-Fr 09:00-17:00; Sa 10:00-14:00,15:00-18:00; Su off');
+  assert.deepEqual(w[1], [[540, 1020]]);
+  assert.deepEqual(w[5], [[540, 1020]]);
+  assert.deepEqual(w[6], [[600, 840], [900, 1080]]);
+  assert.deepEqual(w[0], []);
+  assert.deepEqual(L.parseHours('24/7')[3], [[0, 1440]]);
+  assert.deepEqual(L.parseHours('10:00-18:00')[0], [[600, 1080]], 'no days means every day');
+  assert.deepEqual(L.parseHours('Fr-Mo 18:00-02:00')[1], [[1080, 1560]], 'past midnight, ranges that wrap the week');
+  assert.deepEqual(L.parseHours('Tu-Su 10:00-18:00; Mo closed')[1], []);
+  assert.deepEqual(L.parseHours('Mo-Su 09:00-18:00; We 12:00-18:00')[3], [[720, 1080]], 'later rules win');
+  assert.deepEqual(L.parseHours('Mo-Fr 09:00-17:00; PH off')[2], [[540, 1020]], 'public holidays ignored');
+  // Anything we can't read for sure is unknown, so it never blocks a plan.
+  ['', null, 'Apr-Oct: 09:00-18:00', 'sunrise-sunset', 'Mo-Fr 09:00+', 'by appointment', 'Mo 25:00-26:00'].forEach(s => assert.equal(L.parseHours(s), null, String(s)));
+});
+
+test('dayTimes fits automatic times into opening hours and flags clashes', () => {
+  // Opens at 11:00: wait for it rather than turn up at 9:45.
+  const wait = L.dayTimes([15], [{ open: [[660, 1080]] }], 9 * 60 + 30, 21 * 60);
+  assert.equal(wait.slots[0].start, 660);
+  assert.equal(wait.slots[0].hours, null);
+  // Lunch break: 10:00-12:00 and 14:00-18:00, 90 min from 11:30 doesn't fit the morning, so 14:00.
+  const brk = L.dayTimes([0, 0], [{ dur: 90 }, { open: [[600, 720], [840, 1080]] }], 600, 21 * 60);
+  assert.equal(brk.slots[1].start, 840);
+  // Closed that day.
+  const shut = L.dayTimes([0], [{ open: [] }], 600, 1260);
+  assert.equal(shut.slots[0].hours, 'closed');
+  // A time you set outside the hours.
+  const early = L.dayTimes([0], [{ at: 540, open: [[600, 1080]] }], 500, 1260);
+  assert.equal(early.slots[0].hours, 'notOpen');
+  assert.equal(early.slots[0].opens, 600);
+  // Closes before you'd be done.
+  const late = L.dayTimes([0], [{ at: 1020, open: [[600, 1080]] }], 600, 1260);
+  assert.equal(late.slots[0].hours, 'closesSoon');
+  assert.equal(late.slots[0].closes, 1080);
+  // Nothing left open after you get there: keep the time, say so.
+  const gone = L.dayTimes([0, 0], [{ dur: 480 }, { open: [[600, 900]] }], 600, 1260);
+  assert.equal(gone.slots[1].start, 1080);
+  assert.equal(gone.slots[1].hours, 'notOpen');
+  // No hours known: as before.
+  assert.equal(L.dayTimes([0], [{}], 600, 1260).slots[0].hours, null);
+});
+
+test('openDays moves stops off days they are closed, to the nearest day they are open', () => {
+  const at = (id, lat) => ({ id, lat, lon: 0 });
+  const days = [[at('a', 0), at('m', 0.01)], [at('b', 1)], [at('c', 2)]];
+  // Day 0 is a Monday; the museum is closed on Mondays.
+  const weeks = { m: [[[600, 1080]], [], [[600, 1080]], [[600, 1080]], [[600, 1080]], [[600, 1080]], [[600, 1080]]] };
+  const r = L.openDays(days, x => weeks[x.id] || null, [1, 2, 3]);
+  assert.deepEqual(r.map(d => d.map(x => x.id)), [['a'], ['b', 'm'], ['c']]);
+  // Closed on every day of the trip: leave it where it is (the itinerary flags it).
+  const never = L.openDays(days, x => x.id === 'm' ? [[], [], [], [], [], [], []] : null, [1, 2, 3]);
+  assert.deepEqual(never.map(d => d.map(x => x.id)), [['a', 'm'], ['b'], ['c']]);
+  assert.equal(L.openDays(days, () => null, [1, 2, 3]), days, 'nothing known, nothing changes');
+});
