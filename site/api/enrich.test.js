@@ -80,3 +80,19 @@ test('Traveller Plus members get in without an access key; the plan is checked a
     assert.equal(plan.o.headers.Authorization, 'Bearer eyJhbGciOiJIUzI1NiJ9.test.sig');
   } finally { global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; E.makeClient = E.realClient; }
 });
+
+test('a look-up that finds nothing gives the Claude request back, and a paused one keeps its container', async () => {
+  const k = process.env.ANTHROPIC_API_KEY, f = global.fetch, refunds = [], sent = []; process.env.ANTHROPIC_API_KEY = 'test-key';
+  global.fetch = async (u, init) => { if (String(u).endsWith('/rpc/refund_claude')) refunds.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => (String(u).endsWith('/rpc/use_claude') ? { ok: true, left: 5 } : { id: 'refund-user' }) }; };
+  const saved = console.error; console.error = () => {};
+  try {
+    E.makeClient = () => ({ beta: { messages: { create: async () => reply('{"found":false}') } } });
+    let r = res(); await E(req({ c: 'rome', name: 'Nowhere Cafe' }), r); assert.equal(r.code, 404);
+    E.makeClient = () => ({ beta: { messages: { create: async () => { throw Object.assign(new Error('down'), { status: 529 }); } } } });
+    r = res(); await E(req({ c: 'rome', name: 'Nowhere Cafe' }), r); assert.equal(r.code, 502);
+    assert.equal(refunds.length, 2); assert.equal(refunds[0].k.length, 64);
+    E.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); return sent.length === 1 ? { stop_reason: 'pause_turn', container: { id: 'cont_9' }, content: [{ type: 'server_tool_use' }] } : reply('{"found":true,"name":"Pizzarium","kind":"food","lat":41.9,"lon":12.45}'); } } } });
+    r = res(); await E(req({ c: 'rome', name: 'Pizzarium' }), r);
+    assert.equal(r.code, 200); assert.equal(sent[1].container, 'cont_9'); assert.equal(refunds.length, 2, 'not refunded when it worked');
+  } finally { console.error = saved; global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; E.makeClient = E.realClient; }
+});

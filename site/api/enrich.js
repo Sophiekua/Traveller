@@ -21,6 +21,8 @@ const S = require('./stripe.js');
 // Only Traveller Plus members (paid through Stripe). Checked as the traveller, so it's their own plan.
 // Checks Plus and counts this look-up against the member's 30 Claude requests a month (use_claude in the database).
 const useClaude = async req => { try { return await S.rpc('use_claude', {}, S.bearer(req)); } catch (e) { return null; } };
+// Give the request back when the look-up brought the traveller nothing (refund_claude checks it comes from the server).
+const refund = async req => { try { await S.rpc('refund_claude', { k: S.serverKey(process.env) }, S.bearer(req)); } catch (e) { console.error('Enrich refund:', e && e.message); } };
 const prompt = (name, where, url) => `Find this place in ${where}: "${name}"${url ? ` (the traveller gave this link: ${url})` : ''}.
 Use web search to check it is a real place that is open, and where it is. Reply with JSON only, no other text:
 {"found":true,"name":"its proper name","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"area":"neighbourhood","cost":"typical adult entry or meal price in local currency like 22 EUR, or Free, or empty if unsure","note":"under 100 characters, what it is","vibes":["up to 4 of: ${VIBES.join(', ')}"],"url":"its official https website, or empty"}
@@ -44,25 +46,28 @@ async function handler(req, res) {
   if (!use || use.ok !== true) return res.status(402).json({ error: 'locked' });
   const where = `${id.charAt(0).toUpperCase() + id.slice(1)} (near ${city[0]}, ${city[1]})`, client = module.exports.makeClient();
   const messages = [{ role: 'user', content: prompt(name, where, url) }];
+  const none = async () => { await refund(req); return res.status(404).json({ error: 'not_found' }); };
   try {
-    let msg;
+    let msg, container;
     for (let turn = 0; turn < 3; turn++) {
       msg = await client.beta.messages.create({
         model: 'claude-sonnet-5-5', max_tokens: 4000, output_config: { effort: 'low' },
         betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
         tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3 }, ...(url ? [{ type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 1 }] : [])],
-        messages,
+        ...(container ? { container } : {}), messages,
       });
+      if (msg.container && msg.container.id) container = msg.container.id;
       if (msg.stop_reason !== 'pause_turn') break;
       messages.push({ role: 'assistant', content: msg.content });
     }
-    if (msg.stop_reason === 'refusal') return res.status(404).json({ error: 'not_found' });
+    if (msg.stop_reason === 'refusal') return none();
     const text = (msg.content || []).filter(x => x.type === 'text').map(x => x.text).join('\n'), j = jsonIn(text);
-    if (!j || !j.found) return res.status(404).json({ error: 'not_found' });
-    let place; try { place = cleanPlace({ ...j, name: j.name || name, url: j.url || url }, { lat: city[0], lon: city[1] }); } catch (e) { return res.status(404).json({ error: 'not_found' }); }
+    if (!j || !j.found) return none();
+    let place; try { place = cleanPlace({ ...j, name: j.name || name, url: j.url || url }, { lat: city[0], lon: city[1] }); } catch (e) { return none(); }
     return res.status(200).json({ place });
   } catch (e) {
     console.error('Enrich:', e && e.status, e && e.message);
+    await refund(req);
     return res.status(502).json({ error: 'Lookup failed' });
   }
 }
