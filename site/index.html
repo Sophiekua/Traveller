@@ -249,6 +249,7 @@ details.fold[open]>summary{margin-bottom:10px}
 .gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
 .gal .car-slide{border:0;border-radius:0;background:none}
 .gal figcaption{padding:8px 10px;display:grid;gap:4px;font-size:14px}
+.sp{grid-column:2/4;justify-self:start;display:inline-flex;align-items:center;gap:6px;text-align:left}.link.sp{min-height:36px;padding:4px 0;font-weight:600}
 .rb{grid-column:2/4;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
 .rb .stars label{font-size:18px;padding:4px 2px}
 .th{position:relative;display:inline-block}
@@ -613,6 +614,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div class="tsrow" id="tmItem"><div><label for="tmAt">Start at</label><input id="tmAt" type="time" step="900" aria-describedby="tmAtHint"><p class="hint" id="tmAtHint">Leave empty to fit it around travel.</p></div><div><label for="tmDur">Stay for</label><select id="tmDur"></select></div></div>
   <p class="err" id="tmMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit">Save</button><button class="btn" type="button" id="tmAuto">Reset</button><button class="btn" type="button" id="tmClose">Cancel</button></div></form></dialog>
+<dialog id="spDlg" aria-labelledby="spTitle"><form id="spForm" novalidate><h2 id="spTitle">Spend</h2>
+  <label for="spAmt" id="spLbl">What do you plan to spend there, per person?</label><div class="cirow"><span id="spSym" aria-hidden="true" style="font-weight:600"></span><input id="spAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" aria-describedby="spHint spMsg" style="max-width:10rem"></div>
+  <p class="hint" id="spHint"></p><p class="err" id="spMsg" role="status" aria-live="polite"></p>
+  <div class="chips"><button class="btn go" type="submit">Save</button><button class="btn" type="button" id="spClear">Use estimate</button><button class="btn" type="button" id="spClose">Cancel</button></div></form></dialog>
 <dialog id="ciDlg" aria-labelledby="ciTitle"><form id="ciForm" method="dialog" novalidate><h2 id="ciTitle"></h2>
   <div id="ciStep1"><fieldset style="margin:0"><legend>Where did you go?</legend><p class="hint" style="margin-top:0">Untick anything you skipped. Only places you went count towards your points.</p><div id="ciList" class="cilist"></div></fieldset>
     <fieldset style="margin:0"><legend>Went somewhere else?</legend><div id="ciExtra" class="cilist" aria-live="polite"></div>
@@ -702,8 +707,10 @@ const PINFO = {}, PINFO_LOADING = {};
 async function loadPlaceInfo(cid) { if (!LIVE || !window.DB || !DB.placeInfo || PINFO[cid] || PINFO_LOADING[cid]) return; PINFO_LOADING[cid] = true;
   try { const info = TL.cleanPlaceInfo(await DB.placeInfo(cid)), paths = Object.values(info).flatMap(v => v.photos.filter(p => p.path).map(p => p.path)), signed = paths.length ? await DB.sign(paths) : {};
     Object.values(info).forEach(v => { v.photos = v.photos.map(p => ({...p, src: p.src || signed[p.path], mine: !!(p.mine || (p.path && DB.user && p.path.startsWith(DB.user.id + '/')))})).filter(p => p.src); });
-    PINFO[cid] = info; if (location.hash === '#options' && trip) renderOptions(); } catch (x) { PINFO[cid] = {}; } finally { PINFO_LOADING[cid] = false; } }
+    PINFO[cid] = info; if (location.hash === '#options' && trip) renderOptions(); else if (location.hash === '#itinerary' && trip) renderDays(); } catch (x) { PINFO[cid] = {}; } finally { PINFO_LOADING[cid] = false; } }
 const placeInfoOf = o => ((PINFO[cityOf(o).id] || {})[TL.placeKey(o.name)]) || null;
+// What travellers typically spent there (from feedback), for price estimates. Your own spend still wins (see TL.itemCost).
+const withPaid = o => { const i = placeInfoOf(o); return i && i.paid != null ? {...o, paid:i.paid} : o; };
 const placeLinks = o => `<span class="plinks"><a href="${E(TL.mapsUrl(o.name, cityOf(o).name))}" target="_blank" rel="noopener noreferrer">Map<span class="sr"> of ${E(o.name)}</span>${NEWTAB}</a>` +
   (o.web && /^https:\/\//.test(o.web) ? `<a href="${E(o.web)}" target="_blank" rel="noopener noreferrer nofollow">Website<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + (o.source && /^https:\/\//.test(o.source[1]) ? `<a href="${E(o.source[1])}" target="_blank" rel="noopener noreferrer nofollow">${/^(Official site|Your link|Shared link|Website|Looks official)/.test(o.source[0]) ? '' : 'Source: '}${E(o.source[0])}<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + '</span>';
 const TOP3 = ['bali','london','dubai']; // Tripadvisor Travelers' Choice 2026, Top Destinations
@@ -1171,8 +1178,8 @@ function renderOptions() { steps(); const t = trip; t.stops.forEach(s => loadPla
   renderPicks(); }
 function isPricey(o) { const b = TL.cleanBudget(trip.budget); if (!b) return false;
   const day = TL.toGBP(b.per === 'group' ? b.amount / Math.max(1, trip.people) : b.amount, b.cur) / Math.max(1, tripDays(trip));
-  return TL.itemCost(o, TL.priceTier(cityOf(o).country)) > day * 0.4; }
-function budgetPill(o) { const b = TL.cleanBudget(trip.budget), tier = TL.priceTier(cityOf(o).country), c = TL.itemCost(o, tier), price = c === 0 ? 'Free' : `~${M(c)} each`;
+  return TL.itemCost(withPaid(o), TL.priceTier(cityOf(o).country)) > day * 0.4; }
+function budgetPill(o) { const b = TL.cleanBudget(trip.budget), tier = TL.priceTier(cityOf(o).country), c = TL.itemCost(withPaid(o), tier), price = c === 0 ? 'Free' : `~${M(c)} each`;
   if (!b) return `<li>${ico('coin')}<span>${price}${o.cost ? '' : ' <span class="meta">(typical)</span>'}</span></li>`;
   const pricey = isPricey(o);
   return `<li class="${pricey ? 'pricey' : 'fits'}">${ico(pricey ? 'warn' : 'ok')}<span>${price} · ${pricey ? '<b>pricey for your budget</b>' : 'fits your budget'}</span></li>`; }
@@ -1584,7 +1591,7 @@ const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
-function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
+function renderDays() { steps(); itBanner(); trip.stops.forEach(s => loadPlaceInfo(s.id)); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
@@ -1608,7 +1615,7 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
     const tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map(x => (t.times && t.times.i[x.id]) || {}), mins, win[1], tl ? tl.mins : 0), canT = canTime(t);
     return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 id="dh${di}">Day ${di+1}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''} <span>${dayStr(addDays(start,di))}</span>${canT ? `<button class="link dr" type="button" data-dr="${di}" aria-label="Day ${di+1} hours, ${hm(win[0])} to ${hm(win[1])}. Change">${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="link ci" type="button" data-ci="${di}">${checksOf(t).some(c => c.day === di) ? 'Edit check-in' : 'Check in'}<span class="sr"> for day ${di+1}</span></button>` : ''}</h3>` +
-     ((sp => { spendAll += sp; return `<p class="meta" style="margin:-4px 0 8px">${d.length > 1 || base ? `Travel: ${tMins} min · ${CT(tCost)} · ` : ''}Spend ~${M(sp)} each</p>`; })(TL.daySpend(d, TL.priceTier(C(cid).country)) + tCost)) +
+     ((sp => { spendAll += sp; return `<p class="meta" style="margin:-4px 0 8px">${d.length > 1 || base ? `Travel: ${tMins} min · ${CT(tCost)} · ` : ''}Spend ~${M(sp)} each</p>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
      (tms.over && d.length ? `<p class="meta tight" style="margin:-4px 0 8px">Runs until ${hm(tms.end % 1440)}, past ${hm(win[1])}. Shorten a stay or move something to another day.</p>` : '') + '<ol>' +
      (inA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">Land at ${E(arrA.name)} (${E(arrA.code)})${fl.arr.time ? ' at ' + E(fl.arr.time) : ''}${fl.arr.flight ? ' · ' + E(fl.arr.flight) : ''}</span></li>`
        : base && d.length ? `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Start: ${E(base.name)}</span></li>` : '') +
@@ -1618,7 +1625,7 @@ function renderDays() { steps(); itBanner(); $('#itDel').hidden = !trip.dbId || 
        <details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
        ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `<button type="button" data-rmv>Remove</button>`}</div></details>
-       <b style="grid-column:2/4">${E(x.name)}</b><span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${askBits(x, t)}${goingBits(x)}${started ? rateBits(x) : ''}</li>`; }).join('') +
+       <b style="grid-column:2/4">${E(x.name)}</b>${spendBit(t, x, di, i)}<span style="grid-column:2/4">${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${askBits(x, t)}${goingBits(x)}${started ? rateBits(x) : ''}</li>`; }).join('') +
      (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? `Leave for ${E(depA.name)} by ${hm(Math.max(0, Math.floor(leaveBy / 15) * 15))}` : `Fly from ${E(depA.name)}`} · flight ${fl.dep.time ? 'at ' + E(fl.dep.time) : ''}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
        : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Check in: ${E(base.name)}</span></li>`) : '') +
      `</ol>${d.length ? '' : inA || outA ? '<p class="meta">Travel day. Drag something here if you have time.</p>' : '<p class="meta">Free day. Drag something here or add a stop.</p>'}` +
@@ -1789,6 +1796,28 @@ $('#tmForm').addEventListener('submit', e => { e.preventDefault(); const msg = $
   tmDone(tt => { tt.i[tmNow.id] = {...(at != null ? {at} : {}), dur:+$('#tmDur').value}; }); toast('Timing saved'); });
 $('#tmAuto').onclick = () => tmDone(tt => { if (tmNow.id) delete tt.i[tmNow.id]; else delete tt.d[tmNow.di]; });
 $('#tmClose').onclick = () => { $('#tmDlg').close(); const b = $(tmNow.b); b && b.focus(); };
+// Spend per stop: what you spent (once the day has come) or plan to spend, per person. It replaces our estimate in the day's total,
+// and what people actually spent becomes the place's typical price for other travellers.
+const dayCome = (t, di) => addDays(parseDate(t.start), di) <= today;
+function spendBit(t, x, di, i) { const tier = TL.priceTier(cityOfItem(x).country), own = typeof x.spend === 'number', c = TL.itemCost(withPaid(x), tier), word = dayCome(t, di) ? 'Spent' : 'Plan to spend';
+  const txt = own ? `${word} ${c === 0 ? 'nothing' : M(c) + ' each'}` : c === 0 ? 'Probably free' : `About ${M(c)} each`;
+  return canTime(t) ? `<button type="button" class="link sp" data-sp="${di},${i}" aria-label="${E(x.name)}: ${txt}. ${own ? 'Change' : 'Set what you spent or plan to spend'}">${ico('coin')}<span>${txt}<span aria-hidden="true">${own ? ' · Change' : ' · Set spend'}</span></span></button>`
+    : `<span class="meta sp">${ico('coin')}<span>${txt}</span></span>`; }
+let spNow = null;
+document.addEventListener('click', e => { const b = e.target.closest('[data-sp]'); if (!b || !trip) return; const t = trip, [di, i] = b.dataset.sp.split(',').map(Number), x = t.days[di][i]; if (!x) return;
+  spNow = {t, x, di, b:`[data-sp="${di},${i}"]`}; const past = dayCome(t, di), cur = TL.CURRENCIES[CUR()];
+  $('#spTitle').textContent = x.name; $('#spLbl').textContent = past ? 'What did you spend there, per person?' : 'What do you plan to spend there, per person?';
+  $('#spSym').textContent = cur.s.trim(); $('#spAmt').value = typeof x.spend === 'number' ? String(Math.round(x.spend * cur.r)) : '';
+  $('#spHint').textContent = past ? 'Other travellers see a typical price once a few people have said what they spent. Your name is never shown.' : 'This replaces our estimate in your day’s spend. Leave empty to use the estimate.';
+  $('#spMsg').textContent = ''; $('#spDlg').showModal(); $('#spAmt').focus(); });
+function spDone(v) { const {t, x, di} = spNow; if (v == null) delete x.spend; else x.spend = v; $('#spDlg').close(); renderDays(); if (LIVE && t.dbId) queueSave(t);
+  if (LIVE && dayCome(t, di)) placeIdOf(x).then(id => DB.spentAt(id, v == null ? null : v)).then(() => { delete PINFO[cityOfItem(x).id]; }).catch(() => {});
+  const b = $(spNow.b); b && b.focus(); }
+$('#spForm').addEventListener('submit', e => { e.preventDefault(); const raw = $('#spAmt').value.trim(); if (!raw) { spDone(null); toast('Using our estimate'); return; }
+  const v = TL.cleanSpend(raw, CUR()); if (v == null) { $('#spMsg').textContent = 'Type an amount, like 25. Use 0 if it was free.'; $('#spAmt').focus(); return; }
+  spDone(v); toast(`Saved: ${v === 0 ? 'free' : M(v)} each at ${spNow.x.name}`); });
+$('#spClear').onclick = () => { spDone(null); toast('Using our estimate'); };
+$('#spClose').onclick = () => { $('#spDlg').close(); const b = $(spNow.b); b && b.focus(); };
 // End-of-day check-in, only while the trip is on: from 6pm each day (until the end of the day after the last day), ask which stops you went to and where else you went, then ask for ratings and photos.
 const inTripMe = t => t.isOwner || t.myStatus === 'joined' || t.friends.some(f => f.h === keyOf(t.ownerId));
 const canCheckin = (t, di) => LIVE && t.dbId && t.days && inTripMe(t) && TL.tripOn(t.start, t.days.length, new Date()) && new Date() >= new Date(parseDate(t.start).getFullYear(), parseDate(t.start).getMonth(), parseDate(t.start).getDate() + di, 18);
@@ -1963,7 +1992,7 @@ function daysOf(e) { if (e.trip) return e.trip.days;
 const stops = e => daysOf(e).flat().length;
 const leftText = n => n <= 1 ? 'Deleted after your next trip' : `Deleted after ${n} more trips`;
 const RULE = `Unsaved itineraries are deleted once you’ve taken ${TL.KEEP} newer trips. Saved ones stay on your profile.`;
-function setSaved(id, v) { const e = itOf(id); if (!e) return; e.saved = v; if (LIVE) { e.trip.saved = v; DB.updateTrip(e.trip.dbId, {saved:v}).catch(() => toast('Couldn’t save that change. Try again.')); } toast(v ? `${C(e.c).name} itinerary saved` : `${C(e.c).name} itinerary unsaved. ${leftText(TL.tripsLeft(ITS.indexOf(e)))}.`);
+function setSaved(id, v) { const e = itOf(id); if (!e) return; e.saved = v; if (LIVE) { e.trip.saved = v; DB.updateTrip(e.trip.dbId, {saved:v}).catch(() => toast('Couldn’t save that change. Try again.')); if (v) savePlacesOf(e.trip); } toast(v ? `${C(e.c).name} itinerary saved` : `${C(e.c).name} itinerary unsaved. ${leftText(TL.tripsLeft(ITS.indexOf(e)))}.`);
   const on = $('.view.on').id; ({home:renderHome, profile:renderProfile, past:renderPast, itinerary:renderDays})[on]?.(); }
 function registerIt() { const id = `trip-${trip.city.id}-${trip.start}`;
   ITS = ITS.filter(x => x.id !== id);
@@ -2047,6 +2076,10 @@ document.addEventListener('change', e => { const t = e.target;
     $('#phPrev').innerHTML = phPending.srcs.map(s => `<img src="${s}" alt="">`).join(''); $('#phDlg').showModal(); $('#phPub').focus(); } });
 const LV_DONE = {all:'Added. Every traveller can see it on this place', pub:'Added and shown on your profile', priv:'Added. Only you can see it'};
 // The places database row for an itinerary stop (made on first use).
+// Places in an itinerary you save join the places database (once each), so later trips need fewer API calls.
+const GENERIC_NAMES = new Set(GENERIC.map(g => g[0]));
+function savePlacesOf(t) { if (!LIVE || !DB.savePlaces || !t || !t.days) return; const rows = TL.placeRows(t.days.flat(), x => cityOfItem(x).id, GENERIC_NAMES);
+  if (rows.length) DB.savePlaces(rows).then(() => { t.stops.forEach(s => { delete DBP[s.id]; }); }, () => {}); }
 const cityOfItem = x => { const s = TL.stopOf(x), t = tripOfItem(x); return s && CITIES.some(c => c.id === s) ? C(s) : t ? t.city : trip.city; };
 async function placeIdOf(x) { const c = cityOfItem(x), key = TL.placeKey(x.name); if (!key || !isFinite(x.lat) || !isFinite(x.lon)) throw new Error('no place');
   return DB.ensurePlace({city_id:c.id, name:x.name.slice(0, 80), name_key:key.slice(0, 80), kind:KINDS[x.kind] ? x.kind : 'activity', lat:x.lat, lon:x.lon}); }

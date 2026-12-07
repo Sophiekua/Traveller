@@ -131,6 +131,40 @@ test('shared places: save, list for the city, no duplicates, delete own', async 
   assert.equal((await again.mySharedPlaces('rome')).length, 1, 'kept after reload');
 });
 
+test('shared places live in the one places table: sharing adds the place once, unsharing keeps it', async () => {
+  const store = memStore(), db = makeLocalDB(store);
+  await db.signUp(ACCT);
+  await db.sharePlaces([{ city_id: 'paris', name: 'Café X', name_key: 'cafex', kind: 'food', lat: 48.8, lon: 2.3 }]);
+  const p = await db.findPlace('paris', 'cafex'); assert.ok(p, 'in the places table');
+  assert.equal(p.listed, false, 'not suggested to everyone until 2 travellers add it');
+  const mine = await db.mySharedPlaces('paris'); assert.equal(mine[0].id, p.id);
+  await db.unsharePlace(p.id); assert.equal((await db.mySharedPlaces('paris')).length, 0);
+  assert.ok(await db.findPlace('paris', 'cafex'), 'the place stays for ratings and photos');
+});
+
+test('savePlaces stores places from saved itineraries once and never overwrites details', async () => {
+  const db = makeLocalDB(memStore()); await db.signUp(ACCT);
+  await db.contributePlace({ city_id: 'rome', name: 'Colosseum', name_key: 'colosseum', kind: 'sight', lat: 41.89, lon: 12.49, cost: '€18' });
+  const n = await db.savePlaces([{ city_id: 'rome', name: 'Colosseum', name_key: 'colosseum', kind: 'sight', lat: 41.89, lon: 12.49, cost: '€99' },
+    { city_id: 'rome', name: 'Trevi Fountain', name_key: 'trevifountain', kind: 'sight', lat: 41.9, lon: 12.48, url: 'https://foursquare.com/v/t' }]);
+  assert.equal(n, 1, 'only the new one counts');
+  const rows = await db.listedPlaces('rome');
+  assert.equal(rows.find(r => r.name_key === 'colosseum').cost, '€18');
+  assert.equal(rows.find(r => r.name_key === 'trevifountain').source, 'api');
+});
+
+test('spend feedback: the typical price shows once 2 travellers said what they spent', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  for (const u of ['a', 'b']) { await db.signUp({ ...ACCT, email: u + '@example.com', username: 'user.' + u }); await db.signOut(); }
+  const P = { city_id: 'paris', name: 'Louvre', name_key: 'louvre', kind: 'sight', lat: 48.86, lon: 2.34 };
+  await db.signIn('a@example.com', ACCT.password); const id = await db.ensurePlace(P); await db.spentAt(id, 20); await db.spentAt(id, 18);
+  let info = (await db.placeInfo('paris'))[0]; assert.equal(info.paid_n, 1); assert.equal(info.ratings, 0, 'a spend is not a rating'); await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); await db.ratePlace(id, 4); await db.spentAt(id, 30);
+  info = (await db.placeInfo('paris'))[0]; assert.equal(info.paid, 24); assert.equal(info.paid_n, 2); assert.equal(info.rating, 4);
+  await db.spentAt(id, null); assert.equal((await db.placeInfo('paris'))[0].paid_n, 1, 'cleared');
+  assert.equal((await db.placeInfo('paris'))[0].rating, 4, 'clearing a spend keeps the rating');
+});
+
 test('start() makes a browser-only account with a placeholder username, once', async () => {
   const store = memStore(), db = makeLocalDB(store), events = [];
   db.onAuth(e => events.push(e));
