@@ -1,7 +1,7 @@
 // Stripe webhook: keeps each traveller's Traveller Plus status in the database.
 // Every event is checked against STRIPE_WEBHOOK_SECRET using the raw body. Events can arrive late or out of
 // order, so we never trust the event's copy: we fetch the subscription's current state from Stripe and save that.
-// Deployed through api/stripe-webhook.mjs (a web-standard handler, which gives us the raw body).
+// Deployed through api/plus.mjs (a web-standard handler, which gives us the raw body).
 const S = require('./stripe.js');
 const SUB_EVENTS = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'customer.subscription.paused', 'customer.subscription.resumed'];
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });

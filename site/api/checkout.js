@@ -1,5 +1,5 @@
-// GET /api/checkout: the Traveller Plus price, from Stripe (so it's set in one place, the Stripe dashboard).
-// POST /api/checkout (signed in): starts a Stripe Checkout subscription for this traveller and returns its URL.
+// GET /api/plus: the Traveller Plus price, from Stripe (so it's set in one place, the Stripe dashboard).
+// POST /api/plus?do=checkout (signed in): starts a Stripe Checkout subscription for this traveller and returns its URL.
 // The traveller's id goes on the subscription's metadata, which is how the webhook knows whose plan it is.
 const crypto = require('crypto');
 const S = require('./stripe.js');

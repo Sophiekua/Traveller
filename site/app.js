@@ -735,7 +735,7 @@ let PLAN = null, PRICE = null;
 async function refreshPlus() {
   if (!LIVE || !apiSite() || !window.DB || !DB.myPlan || !DB.user) { paintPlan(); return; }
   try { PLAN = await DB.myPlan(); } catch (x) { PLAN = null; }
-  if (PRICE === null) { try { const r = await fetch('/api/checkout'); PRICE = r.ok ? await r.json() : false; } catch (x) { PRICE = false; } }
+  if (PRICE === null) { try { const r = await fetch('/api/plus'); PRICE = r.ok ? await r.json() : false; } catch (x) { PRICE = false; } }
   if (PLAN && PLAN.paid && !aiOpen) { aiOpen = true; paintLock(); }
   paintPlan();
 }
@@ -753,7 +753,7 @@ document.addEventListener('click', async e => {
   const token = DB.token ? await DB.token() : null; if (!token) { location.hash = 'auth'; return; }
   b.disabled = true; msg.textContent = portal ? 'Opening your subscription…' : 'Taking you to secure checkout…';
   try {
-    const r = await fetch(portal ? '/api/billing-portal' : '/api/checkout', {method:'POST', headers:{Authorization:'Bearer ' + token}});
+    const r = await fetch('/api/plus?do=' + (portal ? 'portal' : 'checkout'), {method:'POST', headers:{Authorization:'Bearer ' + token}});
     const j = await r.json().catch(() => ({}));
     if (r.ok && /^https:\/\/(checkout|billing)\.stripe\.com\//.test(j.url || '')) { location.assign(j.url); return; }
     msg.textContent = j.error || 'That didn’t work. Try again in a minute.'; if (r.status === 409) refreshPlus();

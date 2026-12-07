@@ -1,4 +1,4 @@
-// POST /api/billing-portal (signed in): opens Stripe's customer portal, where travellers change their card,
+// POST /api/plus?do=portal (signed in): opens Stripe's customer portal, where travellers change their card,
 // see receipts or cancel Traveller Plus. The customer id is looked up as the traveller, so it's always their own.
 const S = require('./stripe.js');
 
