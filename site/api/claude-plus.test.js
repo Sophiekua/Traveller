@@ -11,9 +11,9 @@ const PICKS = [
   { name: 'Parc Monceau', kind: 'nature', lat: 48.879, lon: 2.309, note: 'Park', sig: 'cc' },
 ];
 
-async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH, google, calls = [] } = {}) {
+async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH, google, calls = [], granted = 6, asked = [] } = {}) {
   const saved = global.fetch, sent = [];
-  global.fetch = async (u, init) => String(u).startsWith('https://places.googleapis.com/') ? (calls.push({ u, init }), { ok: true, status: 200, json: async () => google(JSON.parse(init.body)) }) : ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : user) });
+  global.fetch = async (u, init) => String(u).startsWith('https://places.googleapis.com/') ? (calls.push({ u, init }), { ok: true, status: 200, json: async () => google(JSON.parse(init.body)) }) : ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : u.endsWith('/rpc/use_google') ? (asked.push(JSON.parse(init.body)), granted) : user) });
   P.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); return reply(answer); } } } });
   P._reset();
   const r = res();
@@ -145,4 +145,12 @@ test('with a Google Places key, food prices that are only guesses are checked on
   const none = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, google, calls: none }); assert.equal(none.length, 0, 'no key, no Google calls');
   const many = '{"places":[' + Array.from({ length: 12 }, (_, i) => `{"name":"Bistro ${'abcdefghijkl'[i]}","kind":"food","lat":48.85,"lon":2.34}`).join(',') + ']}', lots = [];
   await run('analyse', { c: 'paris', text: LIST }, { answer: many, env: { ...ENV, GOOGLE_PLACES_KEY: 'g' }, google, calls: lots }); assert.equal(lots.length, 6, 'at most 6 Google look-ups per upload');
+});
+
+test('Google look-ups stop at the app’s own monthly cap, kept in the database', async () => {
+  const google = () => ({ places: [{ displayName: { text: 'Le Comptoir' }, priceLevel: 'PRICE_LEVEL_MODERATE' }] }), env = { ...ENV, GOOGLE_PLACES_KEY: 'g' };
+  const calls = [], asked = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env, google, calls, asked, granted: 1 });
+  assert.deepEqual(asked, [{ sku: 'places', want: 2 }]); assert.equal(calls.length, 1, 'only as many as the database allows');
+  const none = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env, google, calls: none, granted: 0 }); assert.equal(none.length, 0, 'none once the month’s cap is used');
+  const broken = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env, google, calls: broken, granted: 'oops' }); assert.equal(broken.length, 0, 'no answer from the database means no Google calls');
 });
