@@ -300,7 +300,7 @@
     });
     return out;
   }
-  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact', 'spend'];
+  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact', 'spend', 'sig'];
   // Real places from an itinerary, as rows for the places database (at most 60, one per city and name).
   // skip: names of placeholder suggestions that are not real places.
   function placeRows(items, cityOf, skip) {
@@ -314,6 +314,22 @@
         ...(url ? { url } : {}), ...(x.cost ? { cost: String(x.cost).slice(0, 30) } : {}), ...(x.where ? { area: String(x.where).slice(0, 60) } : {}), ...(x.blurb ? { note: String(x.blurb).slice(0, 120) } : {}) });
     });
     return out.slice(0, 60);
+  }
+  // Suggestions from /api/places in a saved itinerary, as /api/save-places wants them: the exact tuple the server signed.
+  function signedRows(items, cityOf, skip) {
+    const out = [], seen = new Set();
+    (items || []).forEach(x => {
+      if (!x || typeof x.sig !== 'string' || !/^[0-9a-f]{32}$/.test(x.sig) || (skip && skip.has(x.name))) return;
+      const c = cityOf(x), k = c + '|' + placeKey(String(x.name || ''));
+      if (!/^[a-z]{2,20}$/.test(c || '') || seen.has(k)) return; seen.add(k);
+      out.push({ c, p: [x.name, x.kind, x.lat, x.lon, x.blurb === undefined ? '' : x.blurb, x.source || null, x.cost || null], s: x.sig });
+    });
+    return out.slice(0, 60);
+  }
+  // Live group updates: when a friend changes the open trip, reload it now, once the traveller stops typing or saving, or not at all.
+  function liveRefresh({ hasTrip, view, hidden, editing, saving }) {
+    if (!hasTrip || (view !== 'options' && view !== 'itinerary')) return 'skip';
+    return hidden || editing || saving ? 'later' : 'now';
   }
   const packDays = days => days && days.map(d => d.map(x => {
     const o = {};
@@ -901,6 +917,6 @@
     return { lat: Math.round(cLat * 1e5) / 1e5, lon: Math.round((mid.x / W * 360 - 180) * 1e5) / 1e5, z };
   }
   const toPx = (p, v, w, h) => { const c = merc(v, v.z), q = merc(p, v.z); return { x: w / 2 + q.x - c.x, y: h / 2 + q.y - c.y }; };
-  const api = { levelGain, cleanSpend, placeRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

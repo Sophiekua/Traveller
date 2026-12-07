@@ -179,3 +179,24 @@ test('handler always looks for shops, spas and workshops, so every trip has some
   assert.ok(kinds.shopping >= 3, 'shops ' + JSON.stringify(kinds)); assert.ok(kinds.beauty >= 2, 'spas'); assert.ok(kinds.workshop >= 2, 'workshops');
   assert.ok(r.body.picks.length <= 28);
 });
+
+test('handler signs each pick when PLACES_KEY is set, so travellers can save them later', async () => {
+  const S = require('./sign.js'), { cleanPicks } = require('../places.js');
+  const saved = global.fetch, env = { f: process.env.FOURSQUARE_KEY, p: process.env.PLACES_KEY };
+  process.env.FOURSQUARE_KEY = 'k'; process.env.PLACES_KEY = 'sign-key';
+  global.fetch = async () => ({ ok: true, json: async () => ({ results: [{ fsq_place_id: 'abc', name: 'Trattoria', latitude: 41.9, longitude: 12.5, categories: [{ name: 'Restaurant' }] }] }) });
+  const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } };
+  try { await P({ query: { c: 'rome', q: 'trattoria' } }, r); await P({ query: { c: 'rome' } }, r); } finally {
+    global.fetch = saved; for (const [k, n] of [['f', 'FOURSQUARE_KEY'], ['p', 'PLACES_KEY']]) if (env[k] === undefined) delete process.env[n]; else process.env[n] = env[k]; }
+  const pick = r.body.picks[0], tuple = cleanPicks({ picks: [pick] }, { lat: 41.9, lon: 12.5 })[0];
+  assert.equal(S.sigOk('sign-key', 'rome', tuple.slice(0, 7), pick.sig), true);
+});
+
+test('handler leaves picks unsigned when PLACES_KEY is not set', async () => {
+  const saved = global.fetch, f = process.env.FOURSQUARE_KEY, p = process.env.PLACES_KEY;
+  process.env.FOURSQUARE_KEY = 'k'; delete process.env.PLACES_KEY;
+  global.fetch = async () => ({ ok: true, json: async () => ({ results: [{ fsq_place_id: 'abc', name: 'Trattoria', latitude: 41.9, longitude: 12.5, categories: [{ name: 'Restaurant' }] }] }) });
+  const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } };
+  try { await P({ query: { c: 'rome', q: 'trattoria' } }, r); } finally { global.fetch = saved; if (f === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = f; if (p !== undefined) process.env.PLACES_KEY = p; }
+  assert.equal(r.body.picks[0].sig, undefined);
+});

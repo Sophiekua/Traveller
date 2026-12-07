@@ -361,3 +361,10 @@ test('unsharePhoto takes your own photo off a place, never someone else’s', as
   await db.unsharePhoto(ph.id); assert.equal((await db.placeInfo('paris'))[0].photos.length, 1, 'not yours'); await db.signOut();
   await db.signIn('a@example.com', ACCT.password); await db.unsharePhoto(ph.id); assert.equal((await db.placeInfo('paris'))[0].photos.length, 0);
 });
+
+test('watchTrip exists and does nothing in this browser-only version (there are no other people to hear from)', () => {
+  const db = makeLocalDB(memStore());
+  assert.equal(typeof db.watchTrip, 'function');
+  assert.doesNotThrow(() => db.watchTrip('t1', () => assert.fail('never called')));
+  assert.doesNotThrow(() => db.watchTrip(null));
+});

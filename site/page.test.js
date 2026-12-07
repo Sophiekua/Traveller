@@ -1,0 +1,34 @@
+// The page must work under a Content Security Policy without 'unsafe-inline' scripts:
+// all script lives in .js files, and no HTML (static or built in JS templates) carries inline event handlers.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path');
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const html = read('index.html');
+const HANDLER = /\son[a-z]{3,20}\s*=\s*["'\\]/i;
+
+test('index.html has no inline script blocks', () => {
+  const tags = html.match(/<script\b[^>]*>/gi) || [];
+  assert.ok(tags.length > 0);
+  for (const t of tags) assert.match(t, /\ssrc="[a-z]+\.js"/, `inline or external-host script: ${t}`);
+});
+
+test('index.html loads app.js last', () => {
+  const srcs = (html.match(/<script\b[^>]*src="([a-z]+\.js)"/gi) || []).map(t => /src="([a-z]+\.js)"/.exec(t)[1]);
+  assert.equal(srcs[srcs.length - 1], 'app.js');
+  assert.ok(fs.existsSync(path.join(__dirname, 'app.js')));
+});
+
+test('no inline event handlers in the page or in markup built by app.js', () => {
+  assert.doesNotMatch(html, HANDLER);
+  assert.doesNotMatch(read('app.js'), HANDLER);
+});
+
+test('both vercel.json files send a CSP that blocks inline scripts', () => {
+  for (const f of ['vercel.json', '../vercel.json']) {
+    const csp = JSON.parse(read(f)).headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
+    const scriptSrc = csp.split(';').map(s => s.trim()).find(s => s.startsWith('script-src'));
+    assert.ok(scriptSrc, f + ' has script-src');
+    assert.doesNotMatch(scriptSrc, /unsafe-inline|unsafe-eval/, f);
+  }
+});

@@ -1,6 +1,8 @@
 // GET /api/places?c=<city id>[&i=<up to 4 interest keys>][&p=<budget level 1-4>] or ?c=<city id>&q=<search>: popular places plus places for the group’s interests, or a name search when q is given. From Foursquare and Geoapify / OpenStreetMap.
 // Keys stay on the server. Answers are cached at the edge for 30 days, so each city costs a few API calls a month at most.
 const CITIES = {"tokyo":[35.68,139.76],"kyoto":[35.01,135.77],"seoul":[37.57,126.98],"hanoi":[21.03,105.85],"bangkok":[13.76,100.5],"bali":[-8.65,115.22],"sydney":[-33.87,151.21],"lisbon":[38.72,-9.14],"paris":[48.86,2.35],"rome":[41.9,12.5],"barcelona":[41.39,2.17],"reykjavik":[64.15,-21.94],"marrakech":[31.63,-8],"capetown":[-33.92,18.42],"newyork":[40.71,-74.01],"mexico":[19.43,-99.13],"buenosaires":[-34.6,-58.38],"vancouver":[49.28,-123.12],"london":[51.51,-0.13],"dubai":[25.2,55.27],"crete":[35.34,25.13],"istanbul":[41.01,28.98],"amsterdam":[52.37,4.9],"berlin":[52.52,13.4],"prague":[50.08,14.44],"vienna":[48.21,16.37],"budapest":[47.5,19.04],"athens":[37.98,23.73],"copenhagen":[55.68,12.57],"edinburgh":[55.95,-3.19],"porto":[41.15,-8.61],"seville":[37.39,-5.98],"florence":[43.77,11.26],"dubrovnik":[42.65,18.09],"singapore":[1.35,103.82],"hongkong":[22.32,114.17],"taipei":[25.03,121.57],"osaka":[34.69,135.5],"chiangmai":[18.79,98.99],"cairo":[30.04,31.24],"riodejaneiro":[-22.91,-43.17],"lima":[-12.05,-77.04],"cusco":[-13.53,-71.97],"sanfrancisco":[37.77,-122.42],"losangeles":[34.05,-118.24],"queenstown":[-45.03,168.66],"madrid":[40.42,-3.7],"valencia":[39.47,-0.38],"milan":[45.46,9.19],"venice":[45.44,12.33],"naples":[40.85,14.27],"nice":[43.7,7.27],"lyon":[45.76,4.84],"munich":[48.14,11.58],"zurich":[47.37,8.54],"brussels":[50.85,4.35],"dublin":[53.35,-6.26],"stockholm":[59.33,18.07],"oslo":[59.91,10.75],"helsinki":[60.17,24.94],"tallinn":[59.44,24.75],"krakow":[50.06,19.94],"warsaw":[52.23,21.01],"split":[43.51,16.44],"santorini":[36.39,25.46],"tbilisi":[41.72,44.79],"amman":[31.95,35.93],"doha":[25.29,51.53],"mumbai":[19.08,72.88],"delhi":[28.61,77.21],"jaipur":[26.91,75.79],"kathmandu":[27.72,85.32],"colombo":[6.93,79.85],"male":[4.18,73.51],"kualalumpur":[3.14,101.69],"hochiminh":[10.78,106.7],"siemreap":[13.36,103.86],"manila":[14.6,120.98],"beijing":[39.9,116.4],"shanghai":[31.23,121.47],"melbourne":[-37.81,144.96],"auckland":[-36.85,174.76],"honolulu":[21.31,-157.86],"chicago":[41.88,-87.63],"neworleans":[29.95,-90.07],"miami":[25.76,-80.19],"toronto":[43.65,-79.38],"montreal":[45.5,-73.57],"havana":[23.11,-82.37],"cartagena":[10.39,-75.51],"bogota":[4.71,-74.07],"santiago":[-33.45,-70.67],"nairobi":[-1.29,36.82],"zanzibar":[-6.16,39.19],"accra":[5.6,-0.19],"mauritius":[-20.16,57.5],"victoriafalls":[-17.93,25.83]};
+const { cleanPicks } = require('../places.js');
+const { placeSig } = require('./sign.js');
 const FSQ = 'https://places-api.foursquare.com/places/search', GEO = 'https://api.geoapify.com/v2/places';
 const cut = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
@@ -66,6 +68,13 @@ async function getJSON(url, headers) {
   return r.json();
 }
 
+// With PLACES_KEY set, each pick carries a signature over the exact tuple the app keeps (see cleanPicks), so a
+// traveller's browser can later ask /api/save-places to add it to the shared database without being able to forge places.
+function signPicks(list, id, c) {
+  const key = process.env.PLACES_KEY; if (!key) return list;
+  return list.map(p => { const t = cleanPicks({ picks: [p] }, { lat: c[0], lon: c[1] })[0]; return t ? { ...p, sig: placeSig(key, id, t.slice(0, 7)) } : p; });
+}
+
 async function handler(req, res) {
   const id = String((req.query && req.query.c) || ''), c = /^[a-z]{2,20}$/.test(id) && Object.prototype.hasOwnProperty.call(CITIES, id) ? CITIES[id] : null;
   if (!c) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'Unknown city' }); }
@@ -76,7 +85,7 @@ async function handler(req, res) {
     const found = fk ? await getJSON(`${FSQ}?ll=${lat},${lon}&radius=30000&query=${encodeURIComponent(q)}&limit=10&fields=fsq_place_id,name,latitude,longitude,categories`, fh)
       .then(j => fromFoursquare(j, null), e => (console.error('Foursquare search:', e.message), null)) : null;
     res.setHeader('Cache-Control', found ? 'public, s-maxage=604800, stale-while-revalidate=86400' : 'no-store');
-    return res.status(found ? 200 : 502).json({ picks: found || [], credit: 'Places from Foursquare' });
+    return res.status(found ? 200 : 502).json({ picks: signPicks(found || [], id, c), credit: 'Places from Foursquare' });
   }
   const wants = cleanInterests(req.query.i), level = /^[1-4]$/.test(String(req.query.p)) ? Number(req.query.p) : 0;
   const price = level && level <= 2 ? '&max_price=' + level : '';
@@ -94,7 +103,7 @@ async function handler(req, res) {
   // Interest picks first so the group's tastes survive the cap; the app ranks them all again for the group.
   const base = mix(sights, food), seen = new Set(), picks = [...liked.flat(), ...base.slice(0, 8), ...shops, ...base.slice(8)].filter(p => { const k = p.name.toLowerCase(); return seen.has(k) ? false : seen.add(k); }).slice(0, 28);
   res.setHeader('Cache-Control', picks.length ? 'public, s-maxage=2592000, stale-while-revalidate=86400' : 'no-store');
-  return res.status(picks.length ? 200 : 502).json({ picks, credit: 'Places from Foursquare and OpenStreetMap contributors' });
+  return res.status(picks.length ? 200 : 502).json({ picks: signPicks(picks, id, c), credit: 'Places from Foursquare and OpenStreetMap contributors' });
 }
 
 module.exports = handler;
