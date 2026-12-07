@@ -111,6 +111,9 @@ section.blk{margin-bottom:32px}
 .ring{--p:60;width:76px;height:76px;border-radius:50%;background:conic-gradient(var(--mint) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center}
 .ring b{width:58px;height:58px;border-radius:50%;background:var(--tint);display:grid;place-items:center;font:600 15px 'Plus Jakarta Sans',sans-serif;text-align:center;line-height:1}
 .side .panel{margin-bottom:16px}
+.planit{background:linear-gradient(160deg,#f3f0ff,var(--card) 70%)}.planit>.meta{margin:0 0 6px;font-weight:700}.pli{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}.pli svg{flex:none;overflow:visible}.pli h2{margin:0 0 2px}.pli .meta{margin:0}
+.plb{animation:plBob 4s ease-in-out infinite;transform-origin:32px 32px}.pls{animation:plTw 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.pls+.pls{animation-delay:1.2s}
+@keyframes plBob{50%{transform:translateY(-3px) rotate(-4deg)}}@keyframes plTw{50%{opacity:.35;transform:scale(.7)}}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 .note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px dashed var(--line)}
 .note:first-of-type{border-top:0}
@@ -469,6 +472,10 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
         <section class="panel plan" aria-labelledby="h-plan" id="prPlan" hidden><h2 id="h-plan">Your plan</h2><div id="prPlanBody"></div><p class="err" id="planMsg" role="status" aria-live="polite"></p></section>
         <section class="panel" aria-labelledby="h-rw"><h2 id="h-rw">Level and rank</h2><div id="prLevel"></div></section>
         <section class="panel" aria-labelledby="h-sty" id="prStyleBox"><h2 id="h-sty">Travel style</h2><div class="chips" id="prStyle"></div></section>
+        <section class="panel planit" aria-labelledby="h-planit" id="prPlanit"><p class="meta">If you like this app, check out</p>
+          <div class="pli"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" focusable="false"><g class="plb"><path d="M5 40A27 7 0 0 1 59 40" fill="none" stroke="#f2994a" stroke-width="3" stroke-linecap="round" transform="rotate(-12 32 40)"/><circle cx="32" cy="32" r="17" fill="#c9bff8"/><path d="M15.5 36a17 17 0 0 0 33 0c-6 3-27 3-33 0z" fill="#9d8df1"/><circle cx="26" cy="31" r="2" fill="#1e2b2f"/><circle cx="38" cy="31" r="2" fill="#1e2b2f"/><path d="M29 36q3 3 6 0" stroke="#1e2b2f" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="22" cy="35" r="2.2" fill="#ffb8a8"/><circle cx="42" cy="35" r="2.2" fill="#ffb8a8"/><path d="M5 40A27 7 0 0 0 59 40" fill="none" stroke="#f2994a" stroke-width="3" stroke-linecap="round" transform="rotate(-12 32 40)"/></g><path class="pls" d="M52 8l1.6 3.6L57 13l-3.4 1.4L52 18l-1.6-3.6L47 13l3.4-1.4z" fill="#f2c94c"/><circle class="pls" cx="10" cy="14" r="2" fill="#2a9d8f"/></svg>
+          <div><h2 id="h-planit">Planit</h2><p class="meta">A cosmic little planner for work, daily life and travel. Tick off tasks, earn points, collect space stickers and share planners with friends.</p></div></div>
+          <a class="btn sm" href="https://planit-launcher.lovable.app" target="_blank" rel="noopener noreferrer">Visit Planit<span class="sr"> (opens in a new tab)</span></a></section>
       </aside>
     </div>
     <p class="sample">Sample trips, places and stats.</p>
