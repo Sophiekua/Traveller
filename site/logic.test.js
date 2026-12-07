@@ -973,3 +973,47 @@ test('fitView centres a day’s places and zooms in as far as they fit', () => {
   const c = L.toPx({ lat: 41.9, lon: 12.5 }, one, 400, 300); assert.ok(Math.abs(c.x - 200) < 0.5 && Math.abs(c.y - 150) < 0.5, 'centred');
   assert.equal(L.fitView([], 400, 300, 30), null);
 });
+
+test('cleanSpend turns a typed amount into whole pounds per person, or null', () => {
+  assert.equal(L.cleanSpend('25', 'GBP'), 25);
+  assert.equal(L.cleanSpend('0', 'GBP'), 0, 'free is a real answer');
+  assert.equal(L.cleanSpend(' 12.6 ', 'GBP'), 13);
+  assert.equal(L.cleanSpend('', 'GBP'), null);
+  assert.equal(L.cleanSpend('-5', 'GBP'), null);
+  assert.equal(L.cleanSpend('abc', 'GBP'), null);
+  assert.equal(L.cleanSpend('99999', 'GBP'), null, 'over 5000 is a typo');
+  assert.ok(L.cleanSpend('100', 'EUR') < 100 && L.cleanSpend('100', 'EUR') > 70, 'converted from the trip currency');
+});
+
+test('itemCost uses what you spent first, then what travellers paid, then the listed price', () => {
+  assert.equal(L.itemCost({ kind: 'food', cost: '£25', spend: 40, paid: 30 }, 3), 40);
+  assert.equal(L.itemCost({ kind: 'food', cost: '£25', paid: 30 }, 3), 30);
+  assert.equal(L.itemCost({ kind: 'activity', name: 'Harbour walk', spend: 12 }, 3), 12, 'a spend beats the free-walk rule');
+  assert.equal(L.itemCost({ kind: 'food', cost: '£25', spend: 'x' }, 3), 25, 'junk is ignored');
+});
+
+test('packDays keeps a spend so it saves with the trip', () => {
+  assert.deepEqual(L.packDays([[{ id: 'a', name: 'A', kind: 'food', spend: 18, junk: 1 }]]), [[{ id: 'a', name: 'A', kind: 'food', spend: 18 }]]);
+});
+
+test('cleanPlaceInfo carries what travellers paid once two or more said so', () => {
+  const m = L.cleanPlaceInfo([{ name_key: 'a', rating: null, ratings: 0, paid: 22.4, paid_n: 3, photos: [] }, { name_key: 'b', rating: 4, ratings: 1, paid: 10, paid_n: 1, photos: [] }, { name_key: 'c', paid: -3, paid_n: 4 }]);
+  assert.equal(m.a.paid, 22); assert.equal(m.a.paidN, 3);
+  assert.equal(m.b.paid, undefined, 'one report is not enough');
+  assert.equal(m.c.paid, undefined);
+});
+
+test('placeRows picks real places from a saved itinerary for the places database', () => {
+  const items = [
+    { id: 'rome-1', name: 'Colosseum', kind: 'sight', lat: 41.89, lon: 12.49, src: 'rec', source: ['Foursquare', 'https://foursquare.com/v/x'], cost: '€18', where: 'Monti', blurb: 'Ancient arena' },
+    { id: 'rome-2', name: 'Colosseum', kind: 'sight', lat: 41.89, lon: 12.49, src: 'rec' },
+    { id: 'rome-3', name: 'Old town walk', kind: 'activity', lat: 41.9, lon: 12.5, src: 'rec' },
+    { id: 'rome-4', name: 'My aunt’s flat', kind: 'food', lat: 41.9, lon: 12.5, src: 'added' },
+    { id: 'rome-5', name: 'No coords', kind: 'food', src: 'rec' },
+    { id: 'rome-6', name: 'Bad link', kind: 'party', lat: 41.9, lon: 12.5, src: 'rec', source: ['x', 'javascript:alert(1)'] }];
+  const rows = L.placeRows(items, () => 'rome', new Set(['Old town walk']));
+  assert.deepEqual(rows[0], { city_id: 'rome', name: 'Colosseum', name_key: 'colosseum', kind: 'sight', lat: 41.89, lon: 12.49, url: 'https://foursquare.com/v/x', cost: '€18', area: 'Monti', note: 'Ancient arena' });
+  assert.deepEqual(rows.map(r => r.name), ['Colosseum', 'Bad link']);
+  assert.equal(rows[1].kind, 'activity'); assert.equal(rows[1].url, undefined);
+  assert.equal(L.placeRows(Array.from({ length: 90 }, (_, i) => ({ name: 'P' + i, kind: 'food', lat: 1, lon: 1, src: 'rec' })), () => 'rome').length, 60);
+});

@@ -287,13 +287,28 @@
     (Array.isArray(rows) ? rows : []).forEach(r => {
       if (!r || !/^[a-z0-9]{1,80}$/.test(r.name_key)) return;
       const v = Number(r.rating), n = Math.max(0, Math.round(Number(r.ratings) || 0)), ok = v >= 1 && v <= 5 && n > 0;
-      out[r.name_key] = { rating: ok ? Math.round(v * 10) / 10 : 0, n: ok ? n : 0,
+      const paid = Number(r.paid), pn = Math.round(Number(r.paid_n) || 0), paidOk = r.paid != null && paid >= 0 && paid <= 5000 && pn >= 2;
+      out[r.name_key] = { rating: ok ? Math.round(v * 10) / 10 : 0, n: ok ? n : 0, ...(paidOk ? { paid: Math.round(paid), paidN: pn } : {}),
         photos: (Array.isArray(r.photos) ? r.photos : []).filter(p => p && (PUBLIC_PHOTO.test(p.path) || LOCAL_PHOTO.test(p.src))).slice(0, 10)
           .map(p => ({ ...(PUBLIC_PHOTO.test(p.path) ? { id: p.id, path: p.path } : { id: p.id, src: p.src }), ...(p.mine === true ? { mine: true } : {}) })) };
     });
     return out;
   }
-  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact'];
+  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact', 'spend'];
+  // Real places from an itinerary, as rows for the places database (at most 60, one per city and name).
+  // skip: names of placeholder suggestions that are not real places.
+  function placeRows(items, cityOf, skip) {
+    const out = [], seen = new Set();
+    (items || []).forEach(x => {
+      if (!x || x.src !== 'rec' || (skip && skip.has(x.name)) || !isFinite(x.lat) || !isFinite(x.lon) || typeof x.lat !== 'number' || Math.abs(x.lat) > 90 || Math.abs(x.lon) > 180) return;
+      const city_id = cityOf(x), name = String(x.name || '').trim().slice(0, 80), name_key = placeKey(name).slice(0, 80);
+      if (!/^[a-z]{2,20}$/.test(city_id || '') || !name_key || seen.has(city_id + '|' + name_key)) return; seen.add(city_id + '|' + name_key);
+      const url = x.source && /^https:\/\/[^\s<>"']{1,290}$/.test(x.source[1]) ? x.source[1] : undefined;
+      out.push({ city_id, name, name_key, kind: WORD_KINDS.includes(x.kind) ? x.kind : 'activity', lat: x.lat, lon: x.lon,
+        ...(url ? { url } : {}), ...(x.cost ? { cost: String(x.cost).slice(0, 30) } : {}), ...(x.where ? { area: String(x.where).slice(0, 60) } : {}), ...(x.blurb ? { note: String(x.blurb).slice(0, 120) } : {}) });
+    });
+    return out.slice(0, 60);
+  }
   const packDays = days => days && days.map(d => d.map(x => {
     const o = {};
     ITEM_KEYS.forEach(k => { if (x[k] !== undefined) o[k] = x[k]; });
@@ -626,10 +641,19 @@
   const tierIx = t => Math.max(1, Math.min(4, Math.round(Number(t) || 2))) - 1;
   // Outdoor places you just walk around are free unless someone gave a price (tours and tickets say so in their price).
   const FREEISH = /\b(walk|walks|walking|trail|shore|coast|beach|park|garden|gardens|promenade|boardwalk|harbou?r|viewpoint|lookout|sculptures?|statues?|street art|square|running track)\b/i;
+  const isGBP = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 5000;
+  // What you spent (or plan to) beats what travellers usually pay, which beats the listed price.
   function itemCost(o, tier) {
+    if (o && isGBP(o.spend)) return o.spend;
+    if (o && isGBP(o.paid)) return o.paid;
     const p = priceGBP(o && o.cost); if (p != null) return p;
     if (o && o.kind !== 'food' && o.kind !== 'workshop' && o.kind !== 'beauty' && FREEISH.test(o.name || '') && !/\btour\b/i.test(o.name || '')) return 0;
     return (SPEND[o && o.kind] || SPEND.activity)[tierIx(tier)];
+  }
+  // An amount someone typed for one place, per person, as whole pounds. null when empty or not believable.
+  function cleanSpend(v, cur) {
+    const t = String(v == null ? '' : v).trim(); if (!/^\d{1,7}(\.\d{1,2})?$/.test(t)) return null;
+    const g = Math.round(toGBP(parseFloat(t), cur)); return isGBP(g) ? g : null;
   }
   const mealsPerDay = tier => MEALS[tierIx(tier)];
   // A day's spend per person: food stops are some of the day's meals, so they only add when they cost more than the meal allowance.
@@ -871,6 +895,6 @@
     return { lat: Math.round(cLat * 1e5) / 1e5, lon: Math.round((mid.x / W * 360 - 180) * 1e5) / 1e5, z };
   }
   const toPx = (p, v, w, h) => { const c = merc(v, v.z), q = merc(p, v.z); return { x: w / 2 + q.x - c.x, y: h / 2 + q.y - c.y }; };
-  const api = { fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  const api = { cleanSpend, placeRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

@@ -74,10 +74,12 @@
         : ok(await sb.from('votes').delete().eq('trip_id', tripId).eq('option_id', optionId).eq('user_id', this.user.id));
     },
 
-    // Shared places: anyone signed in can add; others only see a place once 2 travellers added it (see community_places).
-    async sharePlaces(rows) { return rows.length ? ok(await sb.from('shared_places').upsert(rows.map(r => ({ ...r, added_by: this.user.id })), { onConflict: 'added_by,city_id,name_key', ignoreDuplicates: true })) : null; },
-    async mySharedPlaces(cityId) { return ok(await sb.from('shared_places').select('id,name,kind,url').eq('city_id', cityId).order('created_at')); },
-    async unsharePlace(id) { return ok(await sb.from('shared_places').delete().eq('id', id)); },
+    // One places table: sharing from your list adds the place once and notes that you added it; others see it once 2 travellers did (see community_places).
+    async sharePlaces(rows) { return rows.length ? ok(await sb.rpc('share_places', { rows })) : null; },
+    async mySharedPlaces(cityId) { return ok(await sb.rpc('my_shared_places', { c: cityId })) || []; },
+    async unsharePlace(id) { return ok(await sb.from('place_adders').delete().eq('place_id', id).eq('user_id', this.user.id)); },
+    // Places in an itinerary you saved join the database, so later trips need fewer API calls.
+    async savePlaces(rows) { return rows.length ? ok(await sb.rpc('save_places', { rows })) : 0; },
     async communityPlaces(cityId) { return ok(await sb.rpc('community_places', { c: cityId })); },
 
     // Places database: average ratings and public photos for everyone signed in (see place_info).
@@ -89,6 +91,11 @@
       ok(await sb.from('places').upsert(row, { onConflict: 'city_id,name_key', ignoreDuplicates: true }));
       return ok(await sb.from('places').select('id').eq('city_id', p.city_id).eq('name_key', p.name_key).single()).id; },
     async ratePlace(placeId, rating) { return ok(await sb.from('place_ratings').upsert({ place_id: placeId, user_id: this.user.id, rating, updated_at: new Date().toISOString() }, { onConflict: 'place_id,user_id' })); },
+    // What you spent per person, in pounds (null clears it). Typical prices come from these (see place_info).
+    async spentAt(placeId, gbp) { const me = this.user.id;
+      if (gbp != null) return ok(await sb.from('place_ratings').upsert({ place_id: placeId, user_id: me, paid_gbp: Math.round(gbp), updated_at: new Date().toISOString() }, { onConflict: 'place_id,user_id' }));
+      ok(await sb.from('place_ratings').delete().eq('place_id', placeId).eq('user_id', me).is('rating', null));
+      return ok(await sb.from('place_ratings').update({ paid_gbp: null }).eq('place_id', placeId).eq('user_id', me)); },
     async addPlacePhoto(placeId, path) { return ok(await sb.from('place_photos').insert({ place_id: placeId, user_id: this.user.id, path })); },
     async removePlacePhoto(path) { return ok(await sb.from('place_photos').delete().eq('path', path)); },
     async placeInfo(cityId) { return ok(await sb.rpc('place_info', { c: cityId })); },
