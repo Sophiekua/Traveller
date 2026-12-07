@@ -111,7 +111,10 @@
       async markPicked(tripId, on) { const m = s.members.find(x => x.trip_id === tripId && x.user_id === me().id); if (m) { m.picked_at = on ? new Date().toISOString() : null; save(); } },
       async memberOptions(tripId) { return copy((s.memberOptions || []).filter(o => o.trip_id === tripId && canSee({ id: tripId, owner: (s.trips.find(t => t.id === tripId) || {}).owner }))); },
       async addMemberOptions(tripId, rows) { s.memberOptions = s.memberOptions || []; rows.forEach(r => { if (!s.memberOptions.some(o => o.trip_id === tripId && o.id === r.id)) s.memberOptions.push({ ...copy(r), trip_id: tripId, added_by: me().id }); }); save(); },
-      async notify(tripId, userIds, kind) { s.notices = s.notices || []; userIds.filter(u => u !== me().id).forEach(user_id => s.notices.push({ id: nextId('notice'), user_id, actor: me().id, trip_id: tripId, kind, created_at: new Date().toISOString(), read_at: null })); save(); },
+      // Like the notices_once trigger: an unread alert from the same person, trip and kind moves to the top instead of repeating.
+      async notify(tripId, userIds, kind) { s.notices = s.notices || []; const at = new Date().toISOString();
+        userIds.filter(u => u !== me().id).forEach(user_id => { const i = s.notices.findIndex(n => n.user_id === user_id && n.actor === me().id && n.trip_id === tripId && n.kind === kind && !n.read_at);
+          if (i >= 0) { const [n] = s.notices.splice(i, 1); n.created_at = at; s.notices.push(n); } else s.notices.push({ id: nextId('notice'), user_id, actor: me().id, trip_id: tripId, kind, created_at: at, read_at: null }); }); save(); },
       async removals(tripId) { return copy((s.removals || []).filter(r => r.trip_id === tripId)); },
       async askRemove(tripId, itemId) { s.removals = s.removals || []; if (!s.removals.some(r => r.trip_id === tripId && r.item_id === itemId && r.requested_by === me().id)) s.removals.push({ trip_id: tripId, item_id: itemId, requested_by: me().id }); save(); },
       async clearRemoval(tripId, itemId) { const own = (s.trips.find(t => t.id === tripId) || {}).owner === me().id; s.removals = (s.removals || []).filter(r => !(r.trip_id === tripId && r.item_id === itemId && (own || r.requested_by === me().id))); save(); },
@@ -151,6 +154,7 @@
       async leave(tripId) { const u = me().id; s.votes = s.votes.filter(v => !(v.trip_id === tripId && v.user_id === u)); s.attendance = (s.attendance || []).filter(a => !(a.trip_id === tripId && a.user_id === u));
         s.removals = (s.removals || []).filter(r => !(r.trip_id === tripId && r.requested_by === u)); s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === u)); save(); },
       async notices() { return copy((s.notices || []).filter(n => n.user_id === me().id && !n.read_at).reverse().slice(0, 20)); },
+      async clearNotices() { const at = new Date().toISOString(); (s.notices || []).forEach(n => { if (n.user_id === me().id && !n.read_at) n.read_at = at; }); save(); },
       async readNotices(ids) { (s.notices || []).forEach(n => { if (ids.includes(n.id) && n.user_id === me().id) n.read_at = new Date().toISOString(); }); save(); },
       async join(tripId) { const m = s.members.find(x => x.trip_id === tripId && x.user_id === me().id); if (m) { m.status = 'joined'; save(); } },
       async sharePlaces(rows) { const u = me().id; rows.forEach(r => { const x = placeFor(r, { source: 'list', added_by: u });

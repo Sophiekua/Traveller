@@ -368,3 +368,31 @@ test('watchTrip exists and does nothing in this browser-only version (there are 
   assert.doesNotThrow(() => db.watchTrip('t1', () => assert.fail('never called')));
   assert.doesNotThrow(() => db.watchTrip(null));
 });
+
+test('repeat notices from the same person about the same trip and change only show once until read', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp(ACCT);
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: null, guests: [], saved: false });
+  await db.invite(t.id, [memberId]);
+  for (let i = 0; i < 5; i++) await db.notify(t.id, [memberId], 'updated');
+  await db.notify(t.id, [memberId], 'built');
+  await db.signOut(); await db.signIn('b@example.com', ACCT.password);
+  let n = await db.notices(); assert.deepEqual(n.map(x => x.kind).sort(), ['built', 'updated']);
+  await db.readNotices(n.filter(x => x.kind === 'updated').map(x => x.id));
+  await db.signOut(); await db.signIn(ACCT.email, ACCT.password); await db.notify(t.id, [memberId], 'updated');
+  await db.signOut(); await db.signIn('b@example.com', ACCT.password);
+  n = await db.notices(); assert.equal(n.filter(x => x.kind === 'updated').length, 1, 'a new change after reading alerts again');
+});
+
+test('clearNotices marks every unread notice read, only for you', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp(ACCT); const ownerId = db.user.id;
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: null, guests: [], saved: false });
+  await db.invite(t.id, [memberId]); await db.notify(t.id, [memberId], 'built'); await db.notify(t.id, [memberId], 'updated');
+  await db.signOut(); await db.signIn('b@example.com', ACCT.password); await db.join(t.id); await db.notify(t.id, [ownerId], 'picked');
+  await db.clearNotices(); assert.deepEqual(await db.notices(), []);
+  await db.signOut(); await db.signIn(ACCT.email, ACCT.password);
+  assert.equal((await db.notices()).length, 1, 'other people keep theirs');
+});

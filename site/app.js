@@ -1796,15 +1796,25 @@ async function loadAll() {
 }
 /* ---------- notices: a member finished choosing, or the itinerary is ready ---------- */
 let NOTICES = [], noticesAt = 0;
+// Repeats of the same alert (same person, trip and change) show as one line; dismissing it clears them all.
 async function refreshNotices(force) { if (!LIVE || (!force && Date.now() - noticesAt < 30000)) { paintNotices(); return; } noticesAt = Date.now();
-  try { NOTICES = await DB.notices(); } catch (x) { NOTICES = []; } paintNotices(); }
+  try { NOTICES = TN.collapseNotices(await DB.notices()); } catch (x) { NOTICES = []; } paintNotices(); }
+const fullTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}); };
+const sentAt = iso => `<time class="meta" datetime="${E(iso)}" title="${E(fullTime(iso))}" data-ago>${E(TN.agoText(iso))}</time><span class="vh"> (${E(fullTime(iso))})</span>`;
 function paintNotices() { const box = $('#notices'); if (!box) return;
-  box.innerHTML = NOTICES.map(n => { const t = TRIPS.find(x => x.dbId === n.trip_id), h = keyOf(n.actor), u = user(h) || {n:'Someone', c:'#e3e8f2'}; if (!t) return '';
+  const rows = NOTICES.map(n => { const t = TRIPS.find(x => x.dbId === n.trip_id), h = keyOf(n.actor), u = user(h) || {n:'Someone', c:'#e3e8f2'}; if (!t) return '';
     const what = n.kind === 'built' ? `made the ${E(t.city.name)} itinerary` : n.kind === 'updated' ? `rebuilt the ${E(t.city.name)} itinerary with new picks` : n.kind === 'left' ? `left your ${E(t.city.name)} trip` : n.kind === 'remove' ? `asked to remove a stop from the ${E(t.city.name)} itinerary` : `finished choosing for ${E(t.city.name)}`;
-    return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' || n.kind === 'updated' ? 'See it' : n.kind === 'remove' ? 'Review' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss">✕</button></span></div>`; }).join('');
+    return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}<br>${sentAt(n.created_at)}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' || n.kind === 'updated' ? 'See it' : n.kind === 'remove' ? 'Review' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss: ${E(u.n)} ${what}">✕</button></span></div>`; }).filter(Boolean);
+  box.innerHTML = rows.length > 1 ? `<p class="noticesTop"><button class="link" type="button" data-notices-clear>Clear all ${rows.length} alerts</button></p>${rows.join('')}` : rows.join('');
   $('#waitEmpty').hidden = !LIVE || !!($('#waitCi').children.length + $('#waitTrips').children.length + FR.incoming.length + box.children.length); }
-document.addEventListener('click', async e => { const b = e.target.closest('[data-notice],[data-notice-x]'); if (!b) return; const id = String(b.dataset.notice || b.dataset.noticeX), n = NOTICES.find(x => String(x.id) === id); if (!n) return;
-  NOTICES = NOTICES.filter(x => x !== n); try { await DB.readNotices([n.id]); } catch (x) { /* shows again next time */ }
+// Keep "5 min ago" honest while the page stays open.
+setInterval(() => document.querySelectorAll('[data-ago]').forEach(el => { el.textContent = TN.agoText(el.getAttribute('datetime')); }), 60000);
+document.addEventListener('click', async e => { const b = e.target.closest('[data-notice],[data-notice-x],[data-notices-clear]'); if (!b) return;
+  if (b.hasAttribute('data-notices-clear')) { const all = NOTICES; NOTICES = []; paintNotices();
+    try { await DB.clearNotices(); toast('Alerts cleared.'); } catch (x) { NOTICES = all; paintNotices(); toast('Couldn’t clear your alerts. Try again.'); }
+    const f = $('#notices button') || $('#h-home'); f && f.focus(); return; }
+  const id = String(b.dataset.notice || b.dataset.noticeX), n = NOTICES.find(x => String(x.id) === id); if (!n) return;
+  NOTICES = NOTICES.filter(x => x !== n); try { await DB.readNotices(n.ids || [n.id]); } catch (x) { /* shows again next time */ }
   if (b.dataset.notice) openTrip(n.trip_id, n.kind === 'options' || n.kind === 'picked' ? 'options' : 'itinerary'); else { paintNotices(); const f = $('#notices button') || $('#h-home'); f && f.focus(); } });
 function liveHomeCards() {
   const up = TRIPS.filter(t => t.phase === 'upcoming').sort((a,b) => a.start.localeCompare(b.start));

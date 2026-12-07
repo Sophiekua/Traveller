@@ -67,6 +67,7 @@
       for (const tb of ['votes', 'attendance', 'removal_requests']) ok(await sb.from(tb).delete().eq('trip_id', tripId).eq(tb === 'removal_requests' ? 'requested_by' : 'user_id', u));
       return ok(await sb.from('trip_members').delete().eq('trip_id', tripId).eq('user_id', u)); },
     async notices() { return ok(await sb.from('notices').select('id,actor,trip_id,kind,created_at').is('read_at', null).order('created_at', { ascending: false }).limit(20)); },
+    async clearNotices() { return ok(await sb.from('notices').update({ read_at: new Date().toISOString() }).eq('user_id', this.user.id).is('read_at', null)); },
     async readNotices(ids) { return ids.length ? ok(await sb.from('notices').update({ read_at: new Date().toISOString() }).in('id', ids)) : null; },
     async join(tripId) { return ok(await sb.from('trip_members').update({ status: 'joined' }).eq('trip_id', tripId).eq('user_id', this.user.id)); },
     async attendance(tripId) { return ok(await sb.from('attendance').select('item_id,user_id,going').eq('trip_id', tripId)); },
