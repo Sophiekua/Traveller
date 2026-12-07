@@ -615,11 +615,12 @@ async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilte
     const j = await claudePlus('analyse', {c:city.id, text, tastes:tasteList(trip)}).catch(() => null);
     if (j && Array.isArray(j.places) && j.places.length) { const mine = new Map(entries.map(e => [TL.placeKey(e.name), e]));
       entries = j.places.map(p => { const c = TL.cleanCard({...p, where:p.area}); if (!c) return null; const own = mine.get(TL.placeKey(c.name));
-        if (own && own.url) c.url = own.url; if (Array.isArray(p.vibes) && p.vibes.length) c.vibes = p.vibes.filter(v => TL.TASTES[v]).slice(0, 4); return c; }).filter(Boolean);
+        if (own && own.url) c.url = own.url; if (Array.isArray(p.vibes) && p.vibes.length) c.vibes = p.vibes.filter(v => TL.TASTES[v]).slice(0, 4);
+        if (c.cost) c.prices = {[PRICE_KEY[p.costFrom] || 'estimate']: c.cost}; return c; }).filter(Boolean);
       looked = true; }
     else if (!(j && j.capped)) toast('Claude couldn’t look your list up just now, so here is what we read from it.'); }
   if (!entries.length) { msg.textContent = 'We couldn’t find any places in that. Put one place or link on each line, or use a spreadsheet with a Name column.'; return; }
-  const items = entries.map(e => ({...e, on: true}));
+  const items = entries.map(e => ({...e, on: true, prices: e.prices || (e.cost ? {list: e.cost} : {})}));
   if (apiSite()) {
     const linked = items.filter(e => e.url && !TL.coordsFromUrl(e.url)).slice(0, 10), lookup = () => items.filter(e => e.where && e.lat === undefined).slice(0, 10);
     if (linked.length) { msg.textContent = `Reading ${linked.length} link${linked.length === 1 ? '' : 's'}…`;
@@ -627,13 +628,21 @@ async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilte
         if (!j.ok) { e.linkNote = `Link left out: ${j.reason}`; delete e.url; return; }
         const c = TL.cleanCard(j) || {}; e.url = j.url; e.official = !!j.official;
         if (c.name && fromLinkName(e)) e.name = c.name;
-        if (j.kind) e.kind = c.kind; ['cost', 'where'].forEach(k => { if (c[k] && !e[k]) e[k] = c[k]; });
+        if (j.kind) e.kind = c.kind; if (c.where && !e.where) e.where = c.where; if (c.cost) e.prices[e.official ? 'official' : 'web'] = c.cost;
         if (c.lat !== undefined && e.lat === undefined) { e.lat = c.lat; e.lon = c.lon; } }); }
     const find = lookup();
     if (find.length) { msg.textContent = 'Finding locations…';
       await pool(find, 4, async e => { const r = await fetch(`/api/stay?c=${encodeURIComponent(city.id)}&q=${encodeURIComponent(`${e.name}, ${e.where}`.slice(0, 120))}`), j = r.ok ? await r.json() : null, f = j && j.found && j.found[0];
-        if (f) { e.lat = f.lat; e.lon = f.lon; } }); } }
+        if (f) { e.lat = f.lat; e.lon = f.lon; } }); }
+    await sharedPrices(items, city); }
+  items.forEach(e => { const p = TL.pickPrice(e.prices); if (p) { e.cost = p.cost; e.costFrom = p.from; } });
   review = {items, city, tidied, looked}; msg.textContent = ''; renderReview(); const h = $('#rvH'); h && h.focus(); }
+// Prices from the places database (two free Supabase reads): what travellers paid there, and prices saved with the place.
+const PRICE_KEY = {list:'list', web:'web', estimate:'estimate', 'Google Maps':'google'};
+async function sharedPrices(items, city) { if (!LIVE || !window.DB || !DB.placeInfo) return;
+  try { const [info, saved] = await Promise.all([DB.placeInfo(city.id).then(TL.cleanPlaceInfo), DB.listedPlaces(city.id)]), byKey = new Map((saved || []).map(p => [p.name_key, p]));
+    items.forEach(e => { const k = TL.placeKey(e.name).slice(0, 80), i = info[k], s = byKey.get(k);
+      if (i && i.paid !== undefined) e.prices.paid = {gbp: i.paid, n: i.paidN}; if (s && s.cost) e.prices.saved = s.cost; }); } catch (x) { /* keep the other prices */ } }
 const rvCount = () => review ? review.items.filter(e => e.on && e.name.trim()).length : 0;
 // Distances on review cards are from the traveller's stay in that city when it's on the map, otherwise from the centre.
 const factsFrom = c => { const b = baseFor(trip, c.id); return b ? {lat:b.lat, lon:b.lon, label:'your stay'} : {lat:c.lat, lon:c.lon, label:`the centre of ${c.name}`}; };
@@ -645,10 +654,10 @@ function renderReview() { const box = $('#upReview'); if (!review) { box.innerHT
         <div class="rvrow"><select data-rv="kind" data-i="${i}" aria-label="Type of ${E(e.name)}" ${e.on ? '' : 'disabled'}>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${k === e.kind ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <input type="text" data-rv="cost" data-i="${i}" value="${E(e.cost || '')}" maxlength="30" placeholder="Cost" aria-label="Cost of ${E(e.name)}" ${e.on ? '' : 'disabled'}>
         <input type="text" data-rv="where" data-i="${i}" value="${E(e.where || '')}" maxlength="80" placeholder="Area or address" aria-label="Area or address of ${E(e.name)}" ${e.on ? '' : 'disabled'}></div>
-        <p class="meta">${[...(e.lat !== undefined && TL.km(r.city, e) <= 150 ? ['📍 ' + E(TL.placeFacts({lat:e.lat, lon:e.lon}, from)[0])] : ['Location to confirm']), ...TL.placeFacts({vibes:e.vibes}, from).map(E), e.url ? `${e.official ? 'Official site' : 'Link'}: ${E((() => { try { return new URL(e.url).hostname.replace(/^www\./, ''); } catch (x) { return ''; } })())}` : '', e.linkNote ? E(e.linkNote) : '', e.note ? E(e.note) : ''].filter(Boolean).join(' · ')}</p></div></li>`).join('')}</ul>
+        <p class="meta">${[...(e.lat !== undefined && TL.km(r.city, e) <= 150 ? ['📍 ' + E(TL.placeFacts({lat:e.lat, lon:e.lon}, from)[0])] : ['Location to confirm']), ...(e.cost && e.costFrom ? [`<span id="rvp${i}">${e.costFrom === 'estimate' ? 'Price: Claude’s estimate, please check' : 'Price: ' + E(e.costFrom)}</span>`] : []), ...TL.placeFacts({vibes:e.vibes}, from).map(E), e.url ? `${e.official ? 'Official site' : 'Link'}: ${E((() => { try { return new URL(e.url).hostname.replace(/^www\./, ''); } catch (x) { return ''; } })())}` : '', e.linkNote ? E(e.linkNote) : '', e.note ? E(e.note) : ''].filter(Boolean).join(' · ')}</p></div></li>`).join('')}</ul>
     <div class="row rvbtns"><button class="btn go" type="button" id="rvAdd" ${n ? '' : 'disabled'}>Add ${n} place${n === 1 ? '' : 's'}</button><button class="btn sm" type="button" id="rvCancel">Cancel</button></div></section>`; }
 $('#upReview').addEventListener('input', e => { const t = e.target, i = +t.dataset.i; if (!review || !t.dataset.rv || !review.items[i]) return;
-  review.items[i][t.dataset.rv] = t.value; if (t.dataset.rv === 'name') { const b = $('#rvAdd'), n = rvCount(); b.textContent = `Add ${n} place${n === 1 ? '' : 's'}`; b.disabled = !n; } });
+  review.items[i][t.dataset.rv] = t.value; if (t.dataset.rv === 'cost') { review.items[i].costFrom = t.value.trim() ? 'you' : ''; const m = $(`#rvp${i}`); if (m) m.textContent = review.items[i].costFrom ? 'Price: yours' : ''; } if (t.dataset.rv === 'name') { const b = $('#rvAdd'), n = rvCount(); b.textContent = `Add ${n} place${n === 1 ? '' : 's'}`; b.disabled = !n; } });
 $('#upReview').addEventListener('change', e => { const t = e.target; if (!review || t.dataset.rvon === undefined) return; const i = +t.dataset.rvon;
   review.items[i].on = t.checked; renderReview(); const c = $(`#rv${i}`); c && c.focus(); });
 $('#upReview').addEventListener('click', e => { const b = e.target.closest('#rvAdd,#rvCancel'); if (!b || !review) return;
@@ -664,7 +673,7 @@ function addEntries(entries, listCity) { const msg = $('#upMsg'), shared = [];
     const near = e.lat !== undefined && TL.km(listCity, e) <= 150, o = {id:'u'+h+'-'+added, name:e.name, kind:e.kind || TL.guessKind(e.name),
       lat: near ? e.lat : listCity.lat+((h%100)-50)/2500, lon: near ? e.lon : listCity.lon+(((h>>8)%100)-50)/2000,
       blurb: e.note || 'Added from your list', src: near ? 'added' : 'list', ...(near ? {exact:true} : {}), ...(e.url ? {source:[e.official ? 'Official site' : 'Your link', e.url]} : {}),
-      ...(e.cost ? {cost:e.cost} : {}), ...(e.where ? {where:e.where} : {}), ...(e.vibes ? {vibes:e.vibes} : {})};
+      ...(e.cost ? {cost: e.costFrom === 'estimate' ? `${e.cost} (est.)`.slice(0, 30) : e.cost} : {}), ...(e.where ? {where:e.where} : {}), ...(e.vibes ? {vibes:e.vibes} : {})};
     trip.options.push(o); added++; exact += near ? 1 : 0; links += e.url ? 1 : 0;
     shared.push({city_id:listCity.id, name:o.name, name_key:(k || 'u' + h).slice(0, 80), kind:o.kind, lat:o.lat, lon:o.lon, url:e.url || null}); });
   if (LIVE && shared.length && $('#shareList').checked) DB.sharePlaces(shared).then(() => { toast('Shared with other travellers'); renderMine(); }, () => toast('Your places are in this trip, but sharing them didn’t work. Try again later.'));

@@ -11,9 +11,9 @@ const PICKS = [
   { name: 'Parc Monceau', kind: 'nature', lat: 48.879, lon: 2.309, note: 'Park', sig: 'cc' },
 ];
 
-async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH } = {}) {
+async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH, google, calls = [], granted = 6, asked = [] } = {}) {
   const saved = global.fetch, sent = [];
-  global.fetch = async u => ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : user) });
+  global.fetch = async (u, init) => String(u).startsWith('https://places.googleapis.com/') ? (calls.push({ u, init }), { ok: true, status: 200, json: async () => google(JSON.parse(init.body)) }) : ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : u.endsWith('/rpc/use_google') ? (asked.push(JSON.parse(init.body)), granted) : user) });
   P.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); return reply(answer); } } } });
   P._reset();
   const r = res();
@@ -146,4 +146,36 @@ test('suggest rejects bad input and checks Plus before calling Claude', async ()
   const free = await run('suggest', PLAN, { plan: { ok: false, reason: 'plus_only', left: 0 } });
   assert.equal(free.r.code, 402); assert.equal(free.sent.length, 0);
   assert.equal((await run('suggest', PLAN, { answer: 'nope' })).r.code, 502);
+});
+
+const GPLACES = '{"places":[{"name":"Le Comptoir","kind":"food","lat":48.852,"lon":2.339,"cost":"25 EUR","cost_from":"estimate"},'
+  + '{"name":"Musée Rodin","kind":"sight","lat":48.855,"lon":2.316,"cost":"14 EUR","cost_from":"list"},{"name":"Café Kitsuné","kind":"food","lat":48.863,"lon":2.337,"cost_from":"web","cost":"6 EUR"},'
+  + '{"name":"Parc Monceau","kind":"nature","lat":48.879,"lon":2.309,"cost":"Free","cost_from":"official"}]}';
+test('analyse says where each price came from', async () => {
+  const { r } = await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES });
+  assert.deepEqual(r.body.places.map(p => p.costFrom), ['estimate', 'list', 'web', 'web'], 'Claude can’t vouch for an official price; only our link check can');
+  assert.match((await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES })).sent[0].messages[0].content, /cost_from/);
+});
+
+test('with a Google Places key, food prices that are only guesses are checked on Google Maps, a few per upload', async () => {
+  const calls = [], google = b => (/Comptoir/.test(b.textQuery) ? { places: [{ displayName: { text: 'Le Comptoir du Relais' }, priceRange: { startPrice: { currencyCode: 'EUR', units: '30' }, endPrice: { currencyCode: 'EUR', units: '40' } } }] }
+    : { places: [{ displayName: { text: 'Some Other Café' }, priceLevel: 'PRICE_LEVEL_EXPENSIVE' }] });
+  const { r } = await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env: { ...ENV, GOOGLE_PLACES_KEY: 'g' }, google, calls });
+  const by = Object.fromEntries(r.body.places.map(p => [p.name, p]));
+  assert.equal(by['Le Comptoir'].cost, '30–40 EUR'); assert.equal(by['Le Comptoir'].costFrom, 'Google Maps');
+  assert.equal(by['Café Kitsuné'].cost, '6 EUR', 'a Google result for a different place is ignored');
+  assert.equal(by['Musée Rodin'].cost, '14 EUR'); assert.equal(calls.length, 2, 'only food with a guessed or web price is looked up');
+  const h = calls[0].init.headers; assert.equal(h['X-Goog-Api-Key'], 'g'); assert.equal(h['X-Goog-FieldMask'], 'places.displayName,places.priceRange,places.priceLevel');
+  const body = JSON.parse(calls[0].init.body); assert.equal(body.pageSize, 1); assert.ok(body.locationBias.circle.radius <= 30000);
+  const none = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, google, calls: none }); assert.equal(none.length, 0, 'no key, no Google calls');
+  const many = '{"places":[' + Array.from({ length: 12 }, (_, i) => `{"name":"Bistro ${'abcdefghijkl'[i]}","kind":"food","lat":48.85,"lon":2.34}`).join(',') + ']}', lots = [];
+  await run('analyse', { c: 'paris', text: LIST }, { answer: many, env: { ...ENV, GOOGLE_PLACES_KEY: 'g' }, google, calls: lots }); assert.equal(lots.length, 6, 'at most 6 Google look-ups per upload');
+});
+
+test('Google look-ups stop at the app’s own monthly cap, kept in the database', async () => {
+  const google = () => ({ places: [{ displayName: { text: 'Le Comptoir' }, priceLevel: 'PRICE_LEVEL_MODERATE' }] }), env = { ...ENV, GOOGLE_PLACES_KEY: 'g' };
+  const calls = [], asked = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env, google, calls, asked, granted: 1 });
+  assert.deepEqual(asked, [{ sku: 'places', want: 2 }]); assert.equal(calls.length, 1, 'only as many as the database allows');
+  const none = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env, google, calls: none, granted: 0 }); assert.equal(none.length, 0, 'none once the month’s cap is used');
+  const broken = []; await run('analyse', { c: 'paris', text: LIST }, { answer: GPLACES, env, google, calls: broken, granted: 'oops' }); assert.equal(broken.length, 0, 'no answer from the database means no Google calls');
 });

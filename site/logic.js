@@ -987,6 +987,27 @@
     return out;
   }
 
-  const api = { carousel, carouselPageOf, cleanIdeas, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
+  // Where a place's price came from, most trustworthy first. paid: travellers' median spend in pounds (needs 2 or more).
+  const LEVELS = { PRICE_LEVEL_FREE: 'Free', PRICE_LEVEL_INEXPENSIVE: 'Budget', PRICE_LEVEL_MODERATE: 'Mid-range', PRICE_LEVEL_EXPENSIVE: 'Pricey', PRICE_LEVEL_VERY_EXPENSIVE: 'Splurge' };
+  const LEVEL_WORDS = new Set(Object.values(LEVELS));
+  const realPrice = x => { const t = String(x == null ? '' : x).trim(); return LEVEL_WORDS.has(t) ? t : /[<>]/.test(t) ? '' : costOf(t); };
+  const PRICE_FROM = [['list', 'your list'], ['paid'], ['official', 'official site'], ['google', 'Google Maps'], ['web', 'web'], ['saved', 'saved by travellers'], ['estimate', 'estimate']];
+  function pickPrice(c) {
+    if (!c || typeof c !== 'object') return null;
+    for (const [k, label] of PRICE_FROM) {
+      if (k === 'paid') { const p = c.paid; if (p && p.n >= 2 && Number.isFinite(p.gbp) && p.gbp >= 0) return { cost: p.gbp ? '£' + Math.round(p.gbp) : 'Free', from: `paid by ${p.n} travellers` }; continue; }
+      const cost = realPrice(c[k]); if (cost) return { cost, from: label };
+    }
+    return null;
+  }
+  // A Google Maps (Places API) price: its range when it has one, like "10–20 EUR", else its price level in words.
+  function googlePrice(g) {
+    if (!g || typeof g !== 'object') return '';
+    const r = g.priceRange || {}, a = r.startPrice || {}, b = r.endPrice || {}, cur = a.currencyCode || b.currencyCode, n = x => /^\d{1,6}$/.test(String(x.units)) ? String(Number(x.units)) : '';
+    if (/^[A-Z]{3}$/.test(cur || '') && n(a)) return n(b) ? `${n(a)}–${n(b)} ${cur}` : `${n(a)}+ ${cur}`;
+    return LEVELS[g.priceLevel] || '';
+  }
+
+  const api = { carousel, carouselPageOf, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
