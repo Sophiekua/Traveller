@@ -1017,3 +1017,13 @@ test('placeRows picks real places from a saved itinerary for the places database
   assert.equal(rows[1].kind, 'activity'); assert.equal(rows[1].url, undefined);
   assert.equal(L.placeRows(Array.from({ length: 90 }, (_, i) => ({ name: 'P' + i, kind: 'food', lat: 1, lon: 1, src: 'rec' })), () => 'rome').length, 60);
 });
+
+test('levelGain says how many points a check-in earned and whether you levelled up', () => {
+  const g = L.levelGain(80, 130);
+  assert.equal(g.gained, 50); assert.equal(g.points, 130); assert.equal(g.up, true); assert.equal(g.before.level, 1); assert.equal(g.after.level, 2);
+  assert.equal(g.newTier, null, 'level 2 is still a Day tripper');
+  const t = L.levelGain(240, 260); assert.equal(t.after.level, 3); assert.equal(t.newTier, 'Explorer', 'a new title at level 3');
+  const same = L.levelGain(10, 40); assert.equal(same.up, false); assert.equal(same.gained, 30);
+  assert.equal(L.levelGain(50, 50).gained, 0);
+  assert.equal(L.levelGain(90, 40).gained, 0, 'never negative');
+});

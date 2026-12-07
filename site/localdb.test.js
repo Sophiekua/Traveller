@@ -351,3 +351,13 @@ test('travellers add places to the shared database once; later adds only fill ga
   assert.equal(await db.findPlace('rome', 'nothing'), null);
   assert.deepEqual(await db.listedPlaces('paris'), []);
 });
+
+test('unsharePhoto takes your own photo off a place, never someone else’s', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  for (const u of ['a', 'b']) { await db.signUp({ ...ACCT, email: u + '@example.com', username: 'user.' + u }); await db.signOut(); }
+  const P = { city_id: 'paris', name: 'Louvre', name_key: 'louvre', kind: 'sight', lat: 48.86, lon: 2.34 };
+  await db.signIn('a@example.com', ACCT.password); const id = await db.ensurePlace(P); await db.addPlacePhoto(id, 'x/everyone/1.jpg', 'data:image/jpeg;base64,AAAA'); await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); const ph = (await db.placeInfo('paris'))[0].photos[0];
+  await db.unsharePhoto(ph.id); assert.equal((await db.placeInfo('paris'))[0].photos.length, 1, 'not yours'); await db.signOut();
+  await db.signIn('a@example.com', ACCT.password); await db.unsharePhoto(ph.id); assert.equal((await db.placeInfo('paris'))[0].photos.length, 0);
+});

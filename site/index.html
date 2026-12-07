@@ -250,6 +250,7 @@ details.fold[open]>summary{margin-bottom:10px}
 .gal .car-slide{border:0;border-radius:0;background:none}
 .gal figcaption{padding:8px 10px;display:grid;gap:4px;font-size:14px}
 .sp{grid-column:2/4;justify-self:start;display:inline-flex;align-items:center;gap:6px;text-align:left}.link.sp{min-height:36px;padding:4px 0;font-weight:600}
+.myph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.myp{display:grid;gap:6px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;font:inherit}.myp:hover{border-color:var(--act)}.myp img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}.myp>span{display:grid;line-height:1.3;padding:0 4px 4px}
 .rb{grid-column:2/4;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
 .rb .stars label{font-size:18px;padding:4px 2px}
 .th{position:relative;display:inline-block}
@@ -267,6 +268,13 @@ details.fold[open]>summary{margin-bottom:10px}
 .sticker.stk-big{width:120px;height:120px;margin:4px auto 14px;transform:rotate(-6deg)}
 .sticker.stk-big svg{width:56px;height:56px}
 #stkDlg{text-align:center;max-width:min(380px,92vw)}
+#lvDlg{text-align:center;max-width:min(360px,92vw);overflow:hidden;background:var(--card)}#lvDlg h2{margin:10px 0 6px;font-size:28px}#lvDlg p{margin:0 0 10px}#lvDlg .lbar{margin:6px 0 18px}#lvDlg .lbar i{width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1) .35s}
+.lvbadge{position:relative;width:96px;height:96px;margin:8px auto 0;border-radius:50%;display:grid;place-items:center;background:var(--peach);border:4px solid #fff;box-shadow:0 4px 14px #f2994a55;animation:lvpop .7s cubic-bezier(.3,1.6,.5,1) both}
+.lvbadge b{font-size:40px;line-height:1;color:#7a3b0b}.lvstar{position:absolute;top:-10px;right:-6px;font-size:28px;color:var(--sun);animation:lvwig 1.4s ease-in-out .7s infinite}
+#lvDlg.up .lvbadge{animation:lvpop .7s cubic-bezier(.3,1.6,.5,1) both,lvbob 2.4s ease-in-out .8s infinite}
+@keyframes lvpop{from{transform:scale(.2) rotate(-20deg);opacity:0}}@keyframes lvbob{50%{transform:translateY(-6px)}}@keyframes lvwig{50%{transform:rotate(18deg) scale(1.15)}}
+#lvFx{position:absolute;inset:0;pointer-events:none;overflow:hidden}#lvFx i{position:absolute;top:-12px;left:var(--x);width:var(--w);height:calc(var(--w) * 1.6);background:var(--c);border-radius:2px;animation:lvfall 1.8s cubic-bezier(.3,.6,.6,1) var(--d) forwards;opacity:0}
+@keyframes lvfall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(420px) rotate(var(--r))}}
 .sticker{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--tint);color:var(--soft);border:1px dashed var(--line);position:relative}
 .sticker.on{background:var(--peach);color:#7a3b0b;border:2px solid #fff;box-shadow:0 1px 3px #1e2b2f22;transform:rotate(-6deg)}
 .sticker.on:nth-child(2n){background:#d4efe9;color:#0d4f47;transform:rotate(5deg)}
@@ -606,6 +614,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div><label for="grWhere">Location <span class="meta">(address, area or Google Maps link)</span></label><input id="grWhere" type="text" maxlength="200" autocomplete="off"></div>
   <div><label for="grCost">Price <span class="meta">(optional)</span></label><input id="grCost" type="text" maxlength="30" placeholder="e.g. 22 EUR, £8, Free" autocomplete="off" aria-describedby="grCostHint"><p class="hint" id="grCostHint">Entry or a typical meal, in local money.</p></div>
   <fieldset style="margin:0"><legend>Vibes <span class="meta">(pick any)</span></legend><div class="chips" id="grVibes"></div></fieldset>
+  <div><label for="grPhoto">Photo <span class="meta">(optional)</span></label><input id="grPhoto" type="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-describedby="grPhHint"><p class="hint" id="grPhHint">Every traveller can see it on this place’s card. Only add photos you took. You can remove it from the card later.</p></div>
   <p class="hint" id="grAi"></p>
   <p class="err" id="grMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit" id="grSave">Add place</button><button class="btn" type="button" id="grClose">Close</button></div></form></dialog>
@@ -614,6 +623,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div class="tsrow" id="tmItem"><div><label for="tmAt">Start at</label><input id="tmAt" type="time" step="900" aria-describedby="tmAtHint"><p class="hint" id="tmAtHint">Leave empty to fit it around travel.</p></div><div><label for="tmDur">Stay for</label><select id="tmDur"></select></div></div>
   <p class="err" id="tmMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit">Save</button><button class="btn" type="button" id="tmAuto">Reset</button><button class="btn" type="button" id="tmClose">Cancel</button></div></form></dialog>
+<dialog id="lvDlg" aria-labelledby="luTitle" aria-describedby="luText"><div id="lvFx" aria-hidden="true"></div>
+  <div class="lvbadge" aria-hidden="true"><span class="lvstar">★</span><b id="lvBadge">1</b></div>
+  <h2 id="luTitle">Level up!</h2><p class="pill hot" id="lvTier"></p><p id="luText"></p>
+  <div class="lbar" id="lvBar" role="progressbar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <button class="btn go" type="button" id="lvOk" onclick="this.closest('dialog').close()">Yay!</button></dialog>
 <dialog id="spDlg" aria-labelledby="spTitle"><form id="spForm" novalidate><h2 id="spTitle">Spend</h2>
   <label for="spAmt" id="spLbl">What do you plan to spend there, per person?</label><div class="cirow"><span id="spSym" aria-hidden="true" style="font-weight:600"></span><input id="spAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" aria-describedby="spHint spMsg" style="max-width:10rem"></div>
   <p class="hint" id="spHint"></p><p class="err" id="spMsg" role="status" aria-live="polite"></p>
@@ -695,11 +709,16 @@ const ico = (k, cls) => `<svg class="gi${cls ? ' ' + cls : ''}" viewBox="0 0 24 
 // Photo carousel: swipe or scroll on touch, Previous and Next buttons, and a counter for screen readers and sighted users alike.
 function carousel(photos, label, report) { if (!photos.length) return ''; const many = photos.length > 1;
   return `<div class="car" role="group" aria-roledescription="carousel" aria-label="${E(label)}"><div class="car-track" tabindex="0" aria-label="${E(label)}. Scroll for more">` +
-    photos.map((p, i) => `<figure class="car-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${photos.length}"><img src="${p.src}" alt="${E(p.alt || label)}" loading="lazy">${report && p.id != null && !p.mine ? `<button type="button" class="car-rep" data-report="${E(String(p.id))}" aria-label="Report photo ${i + 1}">Report</button>` : ''}</figure>`).join('') + '</div>' +
+    photos.map((p, i) => `<figure class="car-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${photos.length}"><img src="${p.src}" alt="${E(p.alt || label)}" loading="lazy">${report && p.id != null ? (p.mine ? `<button type="button" class="car-rep" data-unpp="${E(String(p.id))}" aria-label="Remove your photo ${i + 1} from this place">Remove</button>` : `<button type="button" class="car-rep" data-report="${E(String(p.id))}" aria-label="Report photo ${i + 1}">Report</button>`) : ''}</figure>`).join('') + '</div>' +
     (many ? `<button type="button" class="car-btn prev" data-car="-1" aria-label="Previous photo">‹</button><button type="button" class="car-btn next" data-car="1" aria-label="Next photo">›</button><span class="car-n" aria-live="polite">1 / ${photos.length}</span>` : '') + '</div>'; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (!b) return; const tr = b.closest('.car').querySelector('.car-track'); tr.scrollBy({left: +b.dataset.car * tr.clientWidth, behavior: 'smooth'}); });
 document.addEventListener('scroll', e => { const tr = e.target; if (!(tr instanceof HTMLElement) || !tr.classList.contains('car-track')) return; const n = tr.parentNode.querySelector('.car-n'); if (!n) return;
   const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1, all = tr.children.length; n.textContent = `${Math.min(all, i)} / ${all}`; }, true);
+document.addEventListener('click', async e => { const b = e.target.closest('[data-unpp]'); if (!b) return; const id = b.dataset.unpp; b.disabled = true;
+  try { await DB.unsharePhoto(/^\d+$/.test(id) ? +id : id); } catch (x) { b.disabled = false; toast('Couldn’t remove it just now. Try again.'); return; }
+  const info = Object.values(PINFO).flatMap(m => Object.values(m)).flatMap(v => v.photos).find(p => String(p.id) === id);
+  if (info && info.path) itemsAll().forEach(({x}) => (x.photos || []).forEach(p => { if (p.path === info.path && p.all) { delete p.all; queueSave(tripOfItem(x)); } }));
+  Object.keys(PINFO).forEach(k => delete PINFO[k]); toast('Photo removed from this place'); if (trip && location.hash === '#options') renderOptions(); });
 document.addEventListener('click', async e => { const b = e.target.closest('[data-report]'); if (!b) return; const id = b.dataset.report;
   try { await DB.reportPhoto(/^\d+$/.test(id) ? +id : id); b.disabled = true; b.textContent = 'Reported'; toast('Thanks. Photos reported by 3 travellers are hidden.'); } catch (x) { toast('Couldn’t report it just now. Try again.'); } });
 // Places database: average ratings and public photos for the cities on a trip. Cached per city; refreshed after you rate or share.
@@ -1752,6 +1771,9 @@ async function lookUp(c, name, url) {
   if (SAMPLE) { const j = await SAMPLE.json(`Find "${name}" in ${c.name}, ${c.country}${url ? ` (link: ${url})` : ''}. Reply with JSON only: {"found":true,"name":"","kind":"food|sight|nature|activity|workshop|shopping|beauty","lat":0,"lon":0,"area":"","cost":"adult entry or meal price like 22 EUR, Free, or empty","note":"under 100 characters","vibes":["up to 4 of: ${[...VIBES, ...PREFS].join(', ')}"]}. If you are not sure it exists there, reply {"found":false}.`);
     if (!j || !j.found) return null; try { return TL.cleanPlace({...j, url}, c); } catch (x) { return null; } }
   return null; }
+// A photo added with a new place goes straight onto the place's card for everyone (in your "everyone" folder).
+async function growPhoto(placeId, file) { try { const path = DB.photoPath(TL.photoFolder('all'), TL.extOf(file)); await DB.upload(path, file);
+  await DB.addPlacePhoto(placeId, path, LOCAL_DB() ? await shrink(URL.createObjectURL(file)) : undefined); return true; } catch (x) { return false; } }
 $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const msg = $('#grMsg'), btn = $('#grSave'), c = C($('#grCity').value), name = $('#grName').value.trim(), key = TL.placeKey(name);
   if (name.length < 2 || !key) { msg.textContent = 'Add the place’s name.'; $('#grName').focus(); return; }
   const link = $('#grLink').value.trim(), where = $('#grWhere').value.trim();
@@ -1759,7 +1781,8 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
   btn.disabled = true; msg.className = 'meta'; msg.textContent = 'Checking our database…';
   try {
     const have = await DB.findPlace(c.id, key.slice(0, 80));
-    if (have && have.listed) { msg.textContent = `${have.name} is already in our database. Thanks!`; return; }
+    const photo = $('#grPhoto').files[0]; if (photo && !TL.validImage(photo)) { msg.className = 'err'; msg.textContent = 'Use a JPG, PNG, GIF or WebP photo under 5 MB.'; $('#grPhoto').focus(); return; }
+    if (have && have.listed) { const added = photo && await growPhoto(have.id, photo); msg.textContent = `${have.name} is already in our database.${added ? ' We added your photo.' : ''} Thanks!`; if (added) $('#grPhoto').value = ''; return; }
     msg.textContent = aiOpen ? 'Looking it up…' : 'Saving…';
     let found = null; try { found = await lookUp(c, name, link); } catch (x) { msg.className = 'err'; msg.textContent = x.message; return; }
     const mine = {kind:$('#grKind').value || undefined, cost:$('#grCost').value.trim() || undefined, vibes:grVibes.size ? [...grVibes] : undefined, url:link || undefined, area:!TL.coordsFromUrl(where) ? where.slice(0, 60) || undefined : undefined};
@@ -1768,8 +1791,9 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
     if (!point && !found) { const g = await geocode(c.id, `${name}, ${c.name}`); if (g) point = {lat:g.lat, lon:g.lon}; }
     const p = TL.cleanPlace({...(found || {}), name:(found && found.name) || name, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)), ...(point || {})}, c);
     const r = await DB.contributePlace({...p, city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'});
-    delete DBP[c.id]; msg.textContent = r.added ? `Added ${p.name} to ${c.name}. Thanks for helping other travellers!` : `${p.name} was already there, so we filled in what was missing. Thanks!`;
-    toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grName').focus();
+    const added = photo && r.id != null && await growPhoto(r.id, photo); delete DBP[c.id]; delete PINFO[c.id];
+    msg.textContent = (r.added ? `Added ${p.name} to ${c.name}.` : `${p.name} was already there, so we filled in what was missing.`) + (photo ? added ? ' Your photo is on its card.' : ' Your photo didn’t upload, so try again later.' : '') + ' Thanks for helping other travellers!';
+    toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost', '#grPhoto'].forEach(i => { $(i).value = ''; }); $('#grName').focus();
     if (trip && trip.stops.some(s => s.id === c.id)) loadCommunity(trip, c);
   } catch (x) { msg.className = 'err'; msg.textContent = /map|name|today|Sign in/.test(x.message || '') ? x.message : 'That didn’t save. Try again.'; }
   finally { btn.disabled = false; } });
@@ -1834,6 +1858,19 @@ function paintDueCheckins() { const due = dueCheckins(), w = $('#waitCi');
   const b = $('#itCi'), mine = trip && due.find(x => x.t === trip); b.hidden = !mine;
   b.innerHTML = mine ? `<p><b>Day ${mine.di + 1} check-in is ready.</b> Tick the places you went so they count towards your points, then rate them.</p><button class="btn go" type="button" data-cit="${E(trip.dbId)}" data-cid="${mine.di}">Check in</button>` : ''; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-cit]'); if (!b) return; const t = TRIPS.find(x => x.dbId === b.dataset.cit); if (t) openCheckin(t, +b.dataset.cid); });
+// Your points, worked out the same way as on your profile (only checked-in places count).
+const myPts = () => TL.points(TL.travelStats((HIST[SELF] || []).map(t => ({...t, city:t.c, country:C(t.c).country}))));
+// After a check-in: a pop-up with your points, a bar that fills up, and confetti (none if you prefer less motion).
+function celebrate(g) { if (!g.gained) return; const d = $('#lvDlg'), lv = g.after, tier = TL.tierFor(lv.level).name, back = document.activeElement;
+  $('#luTitle').textContent = g.up ? `Level ${lv.level}!` : `+${g.gained} points`;
+  $('#luText').textContent = g.up ? (g.newTier ? `You levelled up and you’re now an ${tier}. ${g.gained} points from this check-in.` : `You levelled up. ${g.gained} points from this check-in.`)
+    : `Nice one! ${lv.to - g.points} more points to reach level ${lv.level + 1}.`;
+  $('#lvBadge').textContent = lv.level; $('#lvTier').textContent = tier; d.classList.toggle('up', g.up);
+  const bar = $('#lvBar i'), startPct = g.up ? 0 : Math.round(g.before.progress * 100), endPct = Math.round(lv.progress * 100);
+  bar.style.transition = 'none'; bar.style.width = startPct + '%'; $('#lvBar').setAttribute('aria-valuenow', endPct);
+  $('#lvFx').innerHTML = calm.matches ? '' : Array.from({length: 60}, (_, i) => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * .6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${['#f2994a','#2a9d8f','#9d8df1','#ffc2cc','#ffe08a','#0b7a7c'][i % 6]};--w:${6 + Math.round(Math.random() * 6)}px"></i>`).join('');
+  d.showModal(); requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ''; bar.style.width = endPct + '%'; })); $('#lvOk').focus();
+  d.addEventListener('close', () => { $('#lvFx').innerHTML = ''; back && back.focus && back.focus(); }, {once:true}); }
 function openCheckin(t, di) { const prev = checksOf(t).find(c => c.day === di), day = t.days[di] || [], plan = TL.planStops(t.stops), city = C(plan[di] || t.stops[0].id);
   ciNow = {t, di, extra:prev ? [...prev.extra] : []};
   $('#ciTitle').textContent = `How was day ${di + 1} in ${city.name}?`;
@@ -1852,7 +1889,7 @@ async function rateItem(t, x, n) { x.rating = n; if (t.isOwner) queueSave(t); tr
 $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {t, di} = ciNow;
   if (!$('#ciStep2').hidden) { $('#ciDlg').close(); { trip = t; go('itinerary'); setTimeout(() => { const d = $(`[data-day="${di}"]`); if (d) { d.scrollIntoView({block:'start'}); d.querySelector('h3').setAttribute('tabindex', '-1'); d.querySelector('h3').focus(); } }, 300); } return; }
   const day = t.days[di] || [], c = TL.cleanCheckin({went:$$('#ciList input:checked').map(i => i.value), extra:ciNow.extra}, day.map(x => x.id));
-  $('#ciSave').disabled = true;
+  $('#ciSave').disabled = true; const ptsBefore = myPts();
   try { const row = await DB.saveCheckin(t.dbId, di, c); const list = ((CI[t.dbId] = CI[t.dbId] || {})[SELF] = (CI[t.dbId][SELF] || []).filter(x => x.day !== di)); list.push({...row, went:c.went, extra:c.extra}); }
   catch (x) { $('#ciSave').disabled = false; $('#ciMsg').textContent = /happened/.test(x.message || '') ? 'You can check in once the day has come.' : 'That didn’t save. Try again.'; return; }
   $('#ciSave').disabled = false; rebuildDerived(); paintDueCheckins(); if (location.hash === '#itinerary' && trip === t) renderDays();
@@ -1860,7 +1897,7 @@ $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {
   $('#ciDone').textContent = n ? `Checked in ${n} place${n > 1 ? 's' : ''}. They now count towards your points.${went.length ? ' How were they?' : ''}` : 'Checked in. Nothing counts for points this day.';
   $('#ciRate').innerHTML = went.map(x => { const u = 'ci-' + uidOf(x); return `<div class="cistar"><b>${E(x.name)}</b><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(k => `<input class="sr" type="radio" name="${u}" id="${u}-${k}" value="${k}" data-cirate="${E(x.id)}" ${x.rating === k ? 'checked' : ''}><label for="${u}-${k}" class="${k <= (x.rating || 0) ? 'lit' : ''}"><span aria-hidden="true">★</span><span class="sr">${k} star${k > 1 ? 's' : ''}</span></label>`).join('')}</fieldset></div>`; }).join('');
   $('#ciStep1').hidden = true; $('#ciStep2').hidden = false; $('#ciSave').textContent = 'Add photos'; $('#ciLater').textContent = 'Close';
-  ($('#ciRate input') || $('#ciSave')).focus(); });
+  ($('#ciRate input') || $('#ciSave')).focus(); celebrate(TL.levelGain(ptsBefore, myPts())); });
 $('#ciRate').addEventListener('change', e => { const i = e.target.closest('[data-cirate]'); if (!i || !ciNow) return; const x = (ciNow.t.days[ciNow.di] || []).find(y => y.id === i.dataset.cirate); if (!x) return;
   rateItem(ciNow.t, x, +i.value); i.closest('fieldset').querySelectorAll('label').forEach((l, k) => l.classList.toggle('lit', k < +i.value)); toast(`Rated ${x.name} ${i.value} out of 5`); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (b && trip) openCheckin(trip, +b.dataset.ci); });
@@ -1975,6 +2012,7 @@ function renderProfile() {
   const rated = src.filter(o => o.x.rating > 0).sort((a,b) => b.x.rating - a.x.rating);
   $('#prTripNote').textContent = mine ? 'Add photos and ratings from any itinerary. Photos you choose to show appear here for friends.' : `Photos and ratings ${u.n} has shared.`;
   $('#prTrips').innerHTML = (pics.length ? `<div class="gal">${TL.placeGroups(pics).map(g => `<figure>${carousel(g.srcs.map((src, i) => ({src, alt:`${g.place}, ${g.city}, photo ${i + 1}`})), `Photos of ${g.place}`)}<figcaption><b>${E(g.place)}</b><span class="meta">${E(g.city)}${g.srcs.length > 1 ? ` · ${g.srcs.length} photos` : ''}</span><span><span class="pill k k-${g.kind}">${KINDS[g.kind]}</span> ${g.rating ? stars(g.rating) : ''}</span></figcaption></figure>`).join('')}</div>` : `<p class="meta">${mine ? 'No photos on your profile yet.' : 'No photos shared yet.'}</p>`) +
+    (mine ? myPhotoList(src) : '') +
     (rated.length ? `<details class="fold" style="margin-top:14px"><summary><h3>All ratings (${rated.length})</h3></summary><ul class="rlist">${rated.map(o => `<li><span><b>${E(o.x.name)}</b> <span class="meta">${E(o.city)}</span></span><span><span class="pill k k-${o.x.kind}">${KINDS[o.x.kind]}</span> ${stars(o.x.rating)}</span></li>`).join('')}</ul></details>` : '') +
     (mine && ITS.length ? `<p style="margin-top:12px"><button class="link" type="button" data-past="${ITS[0].id}" style="padding:0;min-height:0">Rate your latest itinerary</button></p>` : '');
 }
@@ -2075,6 +2113,10 @@ function rateBits(x) { const u = uidOf(x); x.photos = x.photos || []; x.rating =
   return `<div class="rb"><fieldset class="stars"><legend class="sr">Rate ${E(x.name)}</legend>${[1,2,3,4,5].map(n => `<input class="sr" type="radio" name="r-${u}" id="r-${u}-${n}" value="${n}" data-rate-u="${u}" ${x.rating===n?'checked':''}><label for="r-${u}-${n}" class="${n<=x.rating?'lit':''}"><span aria-hidden="true">★</span><span class="sr">${n} star${n>1?'s':''}</span></label>`).join('')}</fieldset>` +
     x.photos.map((p,i) => p.by && p.by !== SELF ? `<span class="th"><img src="${p.src}" alt="${E(x.name)}, photo by ${E(((USERS.find(u => u.h === p.by)) || {}).n || 'a group member')}"></span>` : `<span class="th"><img src="${p.src}" alt="">${p.all?'<span class="lock all">Public</span>':p.pub?'':'<span class="lock">Private</span>'}<button type="button" data-th="${u},${i}" aria-label="Photo ${i+1} of ${E(x.name)}, ${p.all?'public to everyone':p.pub?'shown on profile':'private'}. Open"></button></span>`).join('') +
     (x.photos.length < 6 ? `<label class="addph" for="ph-${u}">+ Photo<span class="sr"> of ${E(x.name)}</span></label><input class="sr" type="file" id="ph-${u}" data-phu="${u}" multiple accept="image/jpeg,image/png,image/gif,image/webp">` : '') + '</div>'; }
+// Every photo you added (private ones too), so you can change who sees each one or remove it.
+function myPhotoList(src) { const all = src.flatMap(({x, city}) => (x.photos || []).map((p, i) => ({x, p, i, city})).filter(o => !(o.p.by && o.p.by !== SELF)));
+  if (!all.length) return ''; const lvTxt = p => p.all ? 'Everyone' : p.pub ? 'Friends' : 'Only me';
+  return `<details class="fold" style="margin-top:14px"><summary><h3>Your photos (${all.length})</h3></summary><p class="meta" style="margin:0 0 8px">Choose a photo to change who can see it.</p><div class="myph">${all.map(({x, p, i, city}) => `<button type="button" class="myp" data-th="${uidOf(x)},${i}" aria-label="${E(x.name)}, ${E(city)}. Seen by ${lvTxt(p).toLowerCase()}. Change"><img src="${p.src}" alt=""><span><b>${E(x.name)}</b><span class="meta">${lvTxt(p)}</span></span></button>`).join('')}</div></details>`; }
 const rerender = () => { const on = $('.view.on').id; ({past:renderPast, itinerary:renderDays, profile:renderProfile})[on]?.(); };
 document.addEventListener('change', e => { const t = e.target;
   if (t.dataset.rateU) { const x = findItem(t.dataset.rateU); if (!x) return; x.rating = +t.value; rerender(); if (LIVE) { queueSave(tripOfItem(x)); placeIdOf(x).then(id => DB.ratePlace(id, x.rating)).then(() => { delete PINFO[cityOfItem(x).id]; }).catch(() => {}); } const n = document.getElementById(t.id); n && n.focus(); toast(`Rated ${x.name} ${t.value} out of 5`); }
