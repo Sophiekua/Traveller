@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Traveller prototype</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -331,14 +331,46 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 @media(max-width:900px){.grid,.globe-wrap{grid-template-columns:minmax(0,1fr)}.hero .wrap{grid-template-columns:minmax(0,1fr);min-height:300px;align-items:start}.fig{max-height:440px}}
 @media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.now{grid-template-columns:auto minmax(0,1fr)}.now .btn{grid-column:1/-1}.me>span:first-child{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.btn.danger{background:#b54708;color:#fff;border-color:#b54708}.btn.danger:hover{background:#93370d}.staycard.sv{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:center}@media(max-width:640px){.staycard.sv{grid-template-columns:1fr}}.pmap{width:100%;height:auto;display:block;background:var(--tint);border-radius:12px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:0!important}.sv h3{margin:2px 0;font-size:22px}.hchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.hchips:empty{display:none}.hchip{display:inline-flex;gap:8px;align-items:center;min-height:36px;padding:4px 14px 4px 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:700;font-size:14px;cursor:pointer;max-width:260px;color:var(--ink)}.hchip:hover,.hchip:focus-visible{border-color:var(--act)}.hchip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hchip .hn{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1e2b2f;color:#fff;font-size:12px}.svact{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px}.hchips+.svact{margin-top:0}.staycard.sb{display:flex;align-items:center;gap:12px}.staycard.sb>div{flex:1;min-width:0}.sbi{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#0b7a7c;color:#fff}</style>
+.btn.danger{background:#b54708;color:#fff;border-color:#b54708}.btn.danger:hover{background:#93370d}.staycard.sv{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:center}@media(max-width:640px){.staycard.sv{grid-template-columns:1fr}}.pmap{width:100%;height:auto;display:block;background:var(--tint);border-radius:12px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:0!important}.sv h3{margin:2px 0;font-size:22px}.hchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.hchips:empty{display:none}.hchip{display:inline-flex;gap:8px;align-items:center;min-height:36px;padding:4px 14px 4px 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:700;font-size:14px;cursor:pointer;max-width:260px;color:var(--ink)}.hchip:hover,.hchip:focus-visible{border-color:var(--act)}.hchip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hchip .hn{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1e2b2f;color:#fff;font-size:12px}.svact{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px}.hchips+.svact{margin-top:0}.staycard.sb{display:flex;align-items:center;gap:12px}.staycard.sb>div{flex:1;min-width:0}.sbi{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#0b7a7c;color:#fff}
+/* MAIN NAV laptop: pills top right. Phone: a bottom tab bar with icons and short labels, clear of the home indicator. */
+.ni{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nl.mob{display:none}
+:root{--navh:68px}
+/* Each screen's id matches its hash, so the browser would jump past the header to it on load: land at the top instead. */
+main>.view{scroll-margin-top:100vh}
+@media(max-width:720px){
+.top{position:static;backdrop-filter:none;-webkit-backdrop-filter:none}.top .wrap{min-height:56px}.logo{font-size:21px}
+.top nav{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line);box-shadow:0 -8px 24px #1e2b2f12;animation:navUp .45s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes navUp{from{transform:translateY(100%)}}
+.top nav .nt{flex-direction:column;gap:2px;min-height:56px;padding:4px 2px;border:0;border-radius:18px;background:transparent;color:var(--soft);font-size:12px;font-weight:700;line-height:1.2;-webkit-tap-highlight-color:transparent}
+.top nav .nt:hover{background:var(--tint)}.top nav .nt:active{transform:scale(.94)}
+.top nav .ni{width:24px;height:30px;padding:3px 0;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}
+.top nav .nt[aria-current=page]{color:var(--act);background:var(--sky)}
+.top nav .nt[aria-current=page] .ni,.top nav .nt[aria-current=page] .av{transform:translateY(-2px) scale(1.12)}
+.top nav .nnew .ni{width:40px;height:30px;padding:4px 9px;border-radius:12px;background:var(--act);color:var(--on-act);box-shadow:0 4px 12px color-mix(in srgb,var(--act) 35%,transparent)}
+.top nav .nnew[aria-current=page]{background:transparent}.top nav .nnew[aria-current=page] .ni{background:var(--sun)}
+.dsk,#navHandle{display:none}.nl.mob{display:inline}
+.top nav .av{width:28px;height:28px;margin:1px 0;font-size:11px;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}
+.top nav .nt[aria-current=page] .av{box-shadow:0 0 0 2px var(--act)}
+body.hasnav{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom))}
+body.hasnav .bar{bottom:calc(var(--navh) + env(safe-area-inset-bottom))}
+body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))}
+.bar{background:var(--bg)}
+#kinds,#stopChips,.itnav>.chips{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-inline:calc(-1 * max(4vw,16px));padding:2px max(4vw,16px);scroll-padding-inline:max(4vw,16px)}
+#kinds::-webkit-scrollbar,#stopChips::-webkit-scrollbar,.itnav>.chips::-webkit-scrollbar{display:none}
+#kinds>*,#stopChips>*,.itnav>.chips>*{flex:none}.itnav>.chips{width:calc(100% + 2 * max(4vw,16px))}.itnav .chip{min-height:44px}.bar .wrap{flex-wrap:nowrap}.bar .btn.go{flex:1}
+.steps{flex-wrap:nowrap;gap:4px;margin:14px 0 8px}.steps li{padding:4px}.steps li[aria-current]{padding-right:12px}
+.steps li:not([aria-current]) .sl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+@media(max-width:720px) and (prefers-reduced-motion:reduce){.top nav{animation:none}.top nav .ni,.top nav .av{transition:none}}
+</style>
 </head>
 <body>
 <a class="sr" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
   <a class="logo" href="#home" aria-label="Traveller home"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="var(--sky)"/><path d="M7 19l20-8-6 15-4-5-5 3z" fill="var(--act)"/><path d="M17 21l10-10" stroke="#fff" stroke-width="1.5"/></svg>Traveller</a>
-  <nav aria-label="Main"><a class="btn sm" href="#friends" data-nav="friends">My friends</a><a class="btn sm" href="#home" data-nav="home">My trips</a><button class="btn sm go" type="button" data-new>New trip</button>
-  <a class="me btn sm" href="#profile" data-nav="profile" aria-label="My profile, signed in as sk"><span id="navHandle">@sk</span><span class="av" id="navAv" style="background:var(--peach)" aria-hidden="true">SK</span></a></nav>
+  <nav aria-label="Main" class="mainnav"><a class="btn sm nt" href="#home" data-nav="home"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 13h16"/></svg><span class="nl dsk">My trips</span><span class="nl mob">Trips</span></a><a class="btn sm nt" href="#friends" data-nav="friends"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2c2.8.3 5 2.3 5 5.8"/></svg><span class="nl dsk">My friends</span><span class="nl mob">Friends</span></a><button class="btn sm go nt nnew" type="button" data-new data-nav="new"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span class="nl">New trip</span></button>
+  <a class="me btn sm nt" href="#profile" data-nav="profile" aria-label="My profile, signed in as sk"><span id="navHandle">@sk</span><span class="av" id="navAv" style="background:var(--peach)" aria-hidden="true">SK</span><span class="nl mob">Profile</span></a></nav>
 </div></header>
 
 <main id="main">

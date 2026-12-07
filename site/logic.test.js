@@ -1260,3 +1260,15 @@ test('priceSource says where a stop’s price comes from, most trustworthy first
   assert.deepEqual(L.priceSource({ cost: '10 EUR', costFrom: '<b>x' }), { key: 'place', text: 'the place’s listed price' }, 'no markup from saved data');
   assert.deepEqual(L.priceSource({ kind: 'food', name: 'Ramen' }), { key: 'typical', text: 'typical prices nearby' });
 });
+
+test('navTab: every screen lights up one bottom-bar tab, or none when signed out', () => {
+  assert.equal(L.navTab('home'), 'home');
+  assert.equal(L.navTab('past'), 'home', 'a past trip lives under My trips');
+  for (const v of ['options', 'itinerary']) assert.equal(L.navTab(v), 'home', v + ' is an existing trip');
+  for (const v of ['new-place', 'new-details']) assert.equal(L.navTab(v), 'new', v + ' is the new trip flow');
+  assert.equal(L.navTab('friends'), 'friends');
+  assert.equal(L.navTab('profile'), 'profile');
+  assert.equal(L.navTab('auth'), null);
+  assert.equal(L.navTab('nope'), null);
+  assert.equal(L.navTab(undefined), null);
+});
