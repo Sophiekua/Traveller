@@ -201,6 +201,14 @@ test('tripPhase says if a trip is upcoming, happening now or past', () => {
   assert.equal(L.tripPhase('2026-12-01', 2, d('2026-12-06')), 'past');
 });
 
+test('happeningNow only shows a trip happening now that you are in', () => {
+  const mine = t => t.me;
+  const friends = {id:'f', phase:'ongoing', me:false}, ours = {id:'o', phase:'ongoing', me:true}, soon = {id:'s', phase:'upcoming', me:true};
+  assert.equal(L.happeningNow([friends, soon], mine), null);
+  assert.equal(L.happeningNow([friends, soon, ours], mine), ours);
+  assert.equal(L.happeningNow([], mine), null);
+});
+
 test('colorFor gives a stable pastel per username', () => {
   assert.equal(L.colorFor('mia'), L.colorFor('mia'));
   assert.match(L.colorFor('raj'), /^#[0-9a-f]{6}$/);

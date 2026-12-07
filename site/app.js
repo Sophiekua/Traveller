@@ -1696,7 +1696,7 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
   if (b.dataset.notice) openTrip(n.trip_id, n.kind === 'options' || n.kind === 'picked' ? 'options' : 'itinerary'); else { paintNotices(); const f = $('#notices button') || $('#h-home'); f && f.focus(); } });
 function liveHomeCards() {
   const up = TRIPS.filter(t => t.phase === 'upcoming').sort((a,b) => a.start.localeCompare(b.start));
-  const now = TRIPS.find(t => t.phase === 'ongoing'), past = TRIPS.filter(t => t.isOwner && t.phase === 'past').slice(0, 4);
+  const now = TL.happeningNow(TRIPS, inTripMe), past = TRIPS.filter(t => t.isOwner && t.phase === 'past').slice(0, 4);
   const invites = TRIPS.filter(t => t.myStatus === 'invited');
   $('#heroSub').textContent = up.length || now ? `${up.length} upcoming trip${up.length===1?'':'s'}${now ? ' and one happening now' : ''}${invites.length ? `, and ${invites.length} invite${invites.length>1?'s':''} waiting for you` : ''}.` : 'No trips yet. Pick somewhere on the globe to start your first one.';
   $('#nowSec').hidden = !now;
