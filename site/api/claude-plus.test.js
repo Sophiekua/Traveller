@@ -11,10 +11,10 @@ const PICKS = [
   { name: 'Parc Monceau', kind: 'nature', lat: 48.879, lon: 2.309, note: 'Park', sig: 'cc' },
 ];
 
-async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH, google, calls = [], granted = 6, asked = [] } = {}) {
+async function run(fn, body, { plan = { ok: true, left: 5 }, user = { id: '11111111-2222-4333-8444-555555555555' }, answer, env = ENV, auth = AUTH, google, calls = [], granted = 6, asked = [], refunds = [] } = {}) {
   const saved = global.fetch, sent = [];
-  global.fetch = async (u, init) => String(u).startsWith('https://places.googleapis.com/') ? (calls.push({ u, init }), { ok: true, status: 200, json: async () => google(JSON.parse(init.body)) }) : ({ ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : u.endsWith('/rpc/use_google') ? (asked.push(JSON.parse(init.body)), granted) : user) });
-  P.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); return answer && typeof answer === 'object' ? answer : reply(answer); } } } });
+  global.fetch = async (u, init) => String(u).startsWith('https://places.googleapis.com/') ? (calls.push({ u, init }), { ok: true, status: 200, json: async () => google(JSON.parse(init.body)) }) : (u.endsWith('/rpc/refund_claude') && refunds.push({ args: JSON.parse(init.body), auth: init.headers.Authorization }), { ok: !!user, status: user ? 200 : 401, json: async () => (u.endsWith('/rpc/use_claude') ? plan : u.endsWith('/rpc/refund_claude') ? { ok: true, left: 5 } : u.endsWith('/rpc/use_google') ? (asked.push(JSON.parse(init.body)), granted) : user) });
+  P.makeClient = () => ({ beta: { messages: { create: async p => { sent.push(p); const one = Array.isArray(answer) ? answer[Math.min(sent.length - 1, answer.length - 1)] : answer; return one && typeof one === 'object' ? one : reply(one); } } } });
   P._reset();
   const r = res();
   try { await P[fn]({ method: 'POST', headers: auth ? { authorization: auth } : {}, body }, r, env); } finally { global.fetch = saved; P.makeClient = P.realClient; }
@@ -242,4 +242,52 @@ test('prices: no Google allowance means cache only; bad input and signed-out are
   assert.equal((await prices({ c: 'atlantis', places: FOOD })).r.code, 400);
   assert.equal((await prices({ c: 'paris', places: Array(21).fill(FOOD[0]) })).r.code, 400);
   assert.equal((await prices({ c: 'paris', places: FOOD }, { env: {} })).r.code, 503);
+});
+
+const searchDown = { stop_reason: 'end_turn', content: [
+  { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'x' } },
+  { type: 'web_search_tool_result', tool_use_id: 's1', content: { type: 'web_search_tool_result_error', error_code: 'unavailable' } },
+  { type: 'text', text: '{"ideas":[]}' },
+] };
+test('when web search fails or finds nothing, suggest asks once more for well-known places without searching', async () => {
+  const good = JSON.stringify({ ideas: [{ name: 'Musée Rodin', kind: 'sight', lat: 48.855, lon: 2.316, city: 'paris', note: 'Sculpture garden' }] });
+  const errs = [], saved = console.error; console.error = (...a) => errs.push(a.join(' '));
+  let out; try { out = await run('suggest', PLAN, { answer: [searchDown, good] }); } finally { console.error = saved; }
+  assert.equal(out.r.code, 200); assert.equal(out.r.body.ideas[0].name, 'Musée Rodin');
+  assert.equal(out.sent.length, 2, 'one retry'); assert.equal(out.sent[1].tools, undefined, 'the retry does not search');
+  assert.match(out.sent[1].messages[0].content, /well-known/);
+  assert.ok(errs.some(e => /web search failed: unavailable/.test(e)), 'the search error is logged');
+});
+
+test('curate also falls back to well-known extras when web search fails', async () => {
+  const good = JSON.stringify({ order: [1, 0], extra: [{ name: 'Musée Rodin', kind: 'sight', lat: 48.855, lon: 2.316, note: 'Sculpture garden' }] });
+  const saved = console.error; console.error = () => {};
+  let out; try { out = await run('curate', { c: 'paris', picks: PICKS }, { answer: [{ ...searchDown, content: [...searchDown.content.slice(0, 2), { type: 'text', text: '{"order":[1,0],"extra":[]}' }] }, good] }); } finally { console.error = saved; }
+  assert.equal(out.r.body.ranked, true); assert.equal(out.sent.length, 2);
+  assert.ok(out.r.body.picks.some(p => p.name === 'Musée Rodin'));
+});
+
+test('a Claude request that gives the member nothing is given back to them', async () => {
+  const saved = console.error; console.error = () => {};
+  try {
+    const failed = [];
+    await run('suggest', PLAN, { answer: '{"ideas":[]}', refunds: failed });
+    await run('refine', { days: [{ city: 'paris', items: [{ id: 'a', name: 'Louvre', kind: 'sight', lat: 48.86, lon: 2.33 }] }] }, { answer: 'nope', refunds: failed });
+    await run('curate', { c: 'paris', picks: PICKS }, { answer: 'nope', refunds: failed });
+    assert.equal(failed.length, 3, 'each failed request is refunded once');
+    assert.ok(failed.every(x => typeof x.args.k === 'string' && x.args.k.length === 64 && x.auth === AUTH), 'refunded as the member, with the server key');
+    const kept = [];
+    await run('refine', { days: [{ city: 'paris', items: [{ id: 'a', name: 'Louvre', kind: 'sight', lat: 48.86, lon: 2.33 }] }] }, { answer: '{"order":[["a"]],"notes":["Go early"]}', refunds: kept });
+    await run('suggest', PLAN, { plan: { ok: false, reason: 'plus_only', left: 0 }, refunds: kept });
+    assert.equal(kept.length, 0, 'nothing refunded when it worked, or when nothing was counted');
+  } finally { console.error = saved; }
+});
+
+test('a paused web search turn resumes in the same container', async () => {
+  const paused = { stop_reason: 'pause_turn', container: { id: 'cont_1' }, content: [{ type: 'server_tool_use', id: 's1', name: 'web_search', input: {} }] };
+  const done = { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ ideas: [{ name: 'Musée Rodin', city: 'paris', kind: 'sight', lat: 48.855, lon: 2.316, note: 'Gardens' }] }) }] };
+  const { r, sent } = await run('suggest', PLAN, { answer: [paused, done] });
+  assert.equal(r.code, 200);
+  assert.equal(sent[1].container, 'cont_1');
+  assert.equal(sent[0].container, undefined);
 });
