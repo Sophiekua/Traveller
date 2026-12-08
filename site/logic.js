@@ -47,7 +47,7 @@
   const linkOk = url => { try { const u = new URL(url); return u.protocol === 'https:' && LINK_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h)); } catch (e) { return false; } };
   const communityPicks = rows => rows.filter(r => r.mine || r.adders >= 2).map(r => {
     const item = [r.name, r.kind, r.lat, r.lon, r.adders >= 2 ? `Added by ${r.adders} travellers` : 'You added this place'];
-    if (r.url && r.mine && /^https:\/\//.test(r.url)) item.push(['Your link', r.url]); else if (r.url && linkOk(r.url)) item.push(['Shared link', r.url]);
+    if (r.url && r.mine && /^https:\/\//.test(r.url)) item.push(['Website', r.url]); else if (r.url && linkOk(r.url)) item.push(['Shared link', r.url]);
     return item;
   });
 
@@ -434,6 +434,39 @@
     const official = !listing && ((key.length >= 4 && flat.includes(key)) || words.some(w => flat.includes(w)));
     return { ok: true, host, official, listing };
   }
+
+  // ---------- website and booking links ----------
+  // Sites that sell tickets, classes, tours or tables. A link to one of these is a booking page.
+  const BOOK_HOSTS = ['getyourguide.com', 'viator.com', 'klook.com', 'tiqets.com', 'headout.com', 'civitatis.com', 'musement.com', 'kkday.com', 'fareharbor.com',
+    'peek.com', 'bokun.io', 'rezdy.com', 'checkfront.com', 'bookeo.com', 'simplybook.me', 'eventbrite.com', 'eventbrite.co.uk', 'eventbrite.com.au', 'eventbrite.sg', 'ticketmaster.com',
+    'opentable.com', 'opentable.co.uk', 'resy.com', 'sevenrooms.com', 'tablecheck.com', 'thefork.com', 'quandoo.com', 'exploretock.com', 'fresha.com', 'treatwell.co.uk', 'classpass.com'];
+  const httpsUrl = (u, base) => { try { const x = base ? new URL(String(u), base) : new URL(String(u)); return x.protocol === 'https:' && !x.username && !x.password && !x.port ? x : null; } catch (e) { return null; } };
+  function isBookingUrl(url) { const u = httpsUrl(url); if (!u) return false; const host = u.hostname.toLowerCase();
+    if (onHost(host, ['airbnb.com', 'airbnb.co.uk'])) return /^\/experiences\//.test(u.pathname);
+    return onHost(host, BOOK_HOSTS); }
+  // The booking link on a place's own page: a link that says Book / Tickets / Reserve, or goes to a booking path, on the same site or on a booking site.
+  const BOOK_TEXT = /\b(book(ing)?( now| online| tickets?| a (table|class|session|tour|spot))?|buy tickets?|get tickets?|tickets?|reserve|reservations?)\b/i;
+  const BOOK_PATH = /\/(book|booking|bookings|tickets?|reserv\w*|billet\w*|entradas)(\/|$|[?#])/i;
+  const siteOf = host => host.toLowerCase().replace(/^www\./, '').split('.').slice(-2).join('.');
+  function findBookingLink(html, base) { const b = httpsUrl(base); if (!b) return null;
+    const tags = String(html || '').match(/<a\b[^>]*\bhref\s*=\s*["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || []; let fallback = null;
+    for (const tag of tags.slice(0, 400)) {
+      const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)[1].replace(/&amp;/g, '&'), u = httpsUrl(href, b.href); if (!u) continue;
+      const text = tag.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), own = siteOf(u.hostname) === siteOf(b.hostname);
+      if (isBookingUrl(u.href)) return u.href;
+      if (own && BOOK_TEXT.test(text)) return u.href;
+      if (own && !fallback && BOOK_PATH.test(u.pathname + u.hash)) fallback = u.href; }
+    return fallback; }
+  // A place's links in the order people look for them: Map, Website, Book, then where the place came from.
+  const WEB_LABEL = /^(Official site|Your link|Website|Looks official)/;
+  function linkList(o, mapUrl) { const out = [{t:'map', label:'Map', url:mapUrl}], seen = new Set([mapUrl]);
+    const add = (t, label, url) => { const u = httpsUrl(url); if (!u || seen.has(String(url))) return; seen.add(String(url)); out.push({t: t === 'book' || isBookingUrl(url) ? 'book' : t, label: t === 'book' || isBookingUrl(url) ? 'Book' : label, url:String(url)}); };
+    const src = Array.isArray(o.source) ? o.source : null, srcWeb = src && WEB_LABEL.test(src[0]);
+    add('web', 'Website', o.web); if (srcWeb) add('web', 'Website', src[1]);
+    add('book', 'Book', o.book);
+    if (src && !srcWeb) add('src', /^Shared link/.test(src[0]) ? 'Shared link' : 'Source: ' + src[0], src[1]);
+    // Two Book links are one too many: keep the first.
+    return out.filter((l, i) => l.t !== 'book' || out.findIndex(x => x.t === 'book') === i); }
 
   // ---------- importing places from files ----------
   const coordsFromUrl = url => {
@@ -1254,6 +1287,6 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  const api = { navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

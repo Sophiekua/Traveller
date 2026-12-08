@@ -3,7 +3,7 @@
 // at most 3 redirects, 6 seconds, and only the first 150 KB of the page is read. With SAFE_BROWSING_KEY set,
 // Google Safe Browsing is asked too. Answers are cached at the edge for a day.
 const dns = require('dns'), https = require('https'), net = require('net');
-const { linkCheck, kindFromSchema } = require('../logic.js');
+const { linkCheck, kindFromSchema, findBookingLink } = require('../logic.js');
 
 const V4_PRIVATE = [[0, 8], [10, 8], [100.64, 10], [127, 8], [169.254, 16], [172.16, 12], [192.0, 24], [192.168, 16], [198.18, 15], [224, 4], [240, 4]];
 const v4num = ip => ip.split('.').reduce((a, x) => a * 256 + Number(x), 0);
@@ -114,6 +114,7 @@ async function check(url, name, deps = {}) {
   // With no name given, the page itself names the place, so it's the place's own site unless it's a listing or review site.
   const official = !fin.listing && (!String(name || '').trim() || fin.official || (named.length > 0 && named.filter(w => pageWords.has(w)).length >= Math.min(2, named.length)));
   const card = {}; ['name', 'kind', 'cost', 'where', 'lat', 'lon'].forEach(k => { if (info[k] !== undefined && info[k] !== '') card[k] = info[k]; });
+  const book = findBookingLink(page.body || '', cur); if (book) card.book = book;
   return { ok: true, url: cur, host: fin.host, official, listing: fin.listing, title: info.site || info.title, safe: unsafe === false ? true : null, ...card };
 }
 
