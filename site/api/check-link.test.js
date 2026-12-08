@@ -84,3 +84,11 @@ test('handler takes a link without a name', async () => {
   let code = 0; const res = { setHeader() {}, status(c) { code = c; return { json() {} }; } };
   await K.handler({ method: 'GET', query: { u: '' } }, res); assert.equal(code, 400);
 });
+
+test('check finds the booking page on the place’s own site', async () => {
+  const html = '<title>The Weekend Workshop</title><a href="/about">About us</a><a href="/workshops/pearl">Book a class</a>';
+  const r = await K.check('https://weekendworkshop.example/', 'The Weekend Workshop', { fetchPage: async () => page(200, { 'content-type': 'text/html' }, html), safeBrowse: async () => false });
+  assert.equal(r.book, 'https://weekendworkshop.example/workshops/pearl');
+  const none = await K.check('https://weekendworkshop.example/', 'The Weekend Workshop', { fetchPage: async () => page(200, { 'content-type': 'text/html' }, '<title>The Weekend Workshop</title>') });
+  assert.equal(none.book, undefined);
+});

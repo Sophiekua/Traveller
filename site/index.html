@@ -204,6 +204,16 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .facts .fits .gi{color:#1f7a4d}.facts .pricey{color:#8a4b00}.facts .pricey .gi{color:#b25e00}
 .opt p{font-size:14px;color:var(--soft)}
 .plinks{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;font-weight:700}.plinks a{color:var(--act);padding:4px 0}.actsearch .row{display:flex;gap:8px;align-items:center}.actsearch .row input{flex:1}.found{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.found li{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.addact{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 14px;background:var(--tint);display:grid;gap:6px}
+.oname{all:unset;cursor:pointer;font:inherit;color:inherit;border-radius:6px}.oname:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}.oname:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.opt[data-ocard]{cursor:pointer}.oblurb{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+.oprice{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:700;color:var(--ink)}.oprice .gi{color:var(--soft)}.oprice.fits .gi{color:#1f7a4d}.oprice.pricey{color:#8a4b00}.oprice.pricey .gi{color:#b25e00}
+.oact{display:flex;align-items:center;gap:10px}.omore{padding:8px 4px}
+dialog.optdlg{width:min(520px,94vw);padding:0;overflow:auto;background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}.optdlg .odet{display:flex;flex-direction:column;gap:10px;padding:0 20px 20px}.optdlg .ohead{margin:0 -20px 2px;padding:16px 56px 12px 20px}
+.optdlg h2{margin:0;font-size:22px}.optdlg p{margin:0;color:var(--soft)}.optdlg footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px}
+.odx{position:sticky;top:8px;float:right;margin:8px 8px -48px 0;z-index:2;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:24px;line-height:1;cursor:pointer;color:var(--ink)}
+.odx:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.plinks .pl-book{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:var(--act);color:var(--on-act);text-decoration:none}
+@media (max-width:560px){dialog.optdlg{width:100%;max-width:none;max-height:92vh;margin:auto 0 0;inset:auto 0 0 0;border-radius:18px 18px 0 0}}
 .opt footer{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px}
 .vote{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 14px;border-radius:999px;border:1px solid var(--act);background:none;font-weight:800;cursor:pointer;color:var(--act)}
 .vote[aria-pressed=true]{background:var(--act);color:var(--on-act)}
@@ -725,6 +735,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div><label for="tsMode">Getting around</label><select id="tsMode"></select></div>
   <div><label for="tsKm">Most I’ll travel between places: <output id="tsKmOut"></output></label><input id="tsKm" type="range" min="1" max="30"></div></fieldset>
   <div class="chips"><button class="btn go" type="submit" id="tsSave">Save settings</button><button class="btn" type="button" id="tsCancel">Cancel</button></div></form></dialog>
+<dialog id="optDlg" class="optdlg" aria-labelledby="odTitle"><button type="button" class="odx" id="odClose" data-close-dialog aria-label="Close details">×</button><div id="odBody"></div></dialog>
 <dialog id="stkDlg" aria-labelledby="sTitle"><div id="sBody"></div><button class="btn go" type="button" id="sClose" style="margin-top:16px">Close</button></dialog>
 <dialog id="phDlg" aria-labelledby="phTitle" style="text-align:center"><h2 id="phTitle">Who can see this?</h2><p class="meta" id="phText"></p><div class="prv" id="phPrev"></div>
   <div class="lvls" role="group" aria-label="Who can see it">

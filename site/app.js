@@ -21,6 +21,7 @@ const ICON_PATHS = {
   shopping:'<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
   beauty:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   pin:'<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  ticket:'<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v2M14 11v2M14 15v2"/>',
   coin:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a2.5 2 0 0 0-5 0c0 2.5 5 1.5 5 4a2.5 2 0 0 1-5 0M12 6v1.5M12 16.5V18"/>',
   ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.5L16 9.5"/>',
   warn:'<path d="M12 3l10 18H2zM12 10v5M12 18v.01"/>',
@@ -71,8 +72,9 @@ async function loadFoodPrices(cid) { if (!apiSite() || !trip || !window.DB || !D
 const placeInfoOf = o => ((PINFO[cityOf(o).id] || {})[TL.placeKey(o.name)]) || null;
 // What travellers typically spent there (from feedback), for price estimates. Your own spend still wins (see TL.itemCost).
 const withPaid = o => { const i = placeInfoOf(o); return i && i.paid != null ? {...o, paid:i.paid} : o; };
-const placeLinks = o => `<span class="plinks"><a href="${E(TL.mapsUrl(o.name, cityOf(o).name))}" target="_blank" rel="noopener noreferrer">Map<span class="sr"> of ${E(o.name)}</span>${NEWTAB}</a>` +
-  (o.web && /^https:\/\//.test(o.web) ? `<a href="${E(o.web)}" target="_blank" rel="noopener noreferrer nofollow">Website<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + (o.source && /^https:\/\//.test(o.source[1]) ? `<a href="${E(o.source[1])}" target="_blank" rel="noopener noreferrer nofollow">${/^(Official site|Your link|Shared link|Website|Looks official)/.test(o.source[0]) ? '' : 'Source: '}${E(o.source[0])}<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : '') + '</span>';
+// Map, Website and Book links for a place (TL.linkList): https only, opened in a new tab without access back to this page.
+const placeLinks = o => '<span class="plinks">' + TL.linkList(o, TL.mapsUrl(o.name, cityOf(o).name)).map(l =>
+  `<a href="${E(l.url)}" class="pl-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${l.t === 'book' ? ico('ticket') : ''}${E(l.label)}<span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</span>';
 const TOP3 = ['bali','london','dubai']; // Tripadvisor Travelers' Choice 2026, Top Destinations
 const PL = {
  tokyo:[['Senso-ji Temple','sight',35.7148,139.7967,'Tokyo’s oldest temple and its lantern-lit gate'],['Tsukiji Outer Market','food',35.6655,139.7707,'Tamagoyaki, fresh sushi and street snacks'],['Shibuya Crossing','activity',35.6595,139.7005,'The famous scramble, best from above'],['Meiji Jingu','sight',35.6764,139.6993,'Quiet forest shrine next to Harajuku'],['teamLab Planets','activity',35.6491,139.7898,'Walk-through digital art, bare feet'],['Shinjuku Gyoen','nature',35.6852,139.7101,'Big garden, great for a picnic'],['Golden Gai','food',35.694,139.7046,'Tiny bars packed into six alleys'],['Ueno Park','nature',35.7148,139.7731,'Museums, ponds and street food'],['Tokyo Skytree','sight',35.7101,139.8107,'Highest view over the city'],['Yanaka Ginza','food',35.7276,139.7653,'Old-town shopping street with snacks'],['Odaiba Seaside Park','nature',35.63,139.775,'Beach walk with bay views'],['Ichiran Ramen Shibuya','food',35.661,139.701,'Solo ramen booths, open late']],
@@ -631,18 +633,46 @@ function budgetPill(o) { const b = TL.cleanBudget(trip.budget), tier = TL.priceT
   if (!b) return `<li>${ico('coin')}<span>${price}${o.cost ? '' : ' <span class="meta">(typical)</span>'}</span></li>`;
   const pricey = isPricey(o);
   return `<li class="${pricey ? 'pricey' : 'fits'}">${ico(pricey ? 'warn' : 'ok')}<span>${price} · ${pricey ? '<b>pricey for your budget</b>' : 'fits your budget'}</span></li>`; }
-function optCard(o, r, size) { const v = trip.votes[o.id] || [], mine = v.includes(SELF), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
-  r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1;
-  const why = E(TL.whyText(r, size)), badge = TL.cardBadge(r, size);
+// A short price for the card: the price, and whether it fits the budget (as an icon, with the words for screen readers).
+function priceChip(o) { const b = TL.cleanBudget(trip.budget), c = TL.itemCost(withPaid(o), TL.priceTier(cityOf(o).country)), own = o.cost && o.src !== 'rec' && c !== 0 && !/^free$/i.test(o.cost.trim());
+  const price = c === 0 ? 'Free' : own ? E(o.cost) : `~${M(c)}`, pricey = b && isPricey(o);
+  return `<p class="oprice${b ? pricey ? ' pricey' : ' fits' : ''}">${ico(b ? pricey ? 'warn' : 'ok' : 'coin')}<span>${price}${b ? pricey ? ' · pricey' : '<span class="sr"> · fits your budget</span>' : ''}</span></p>`; }
+const votesOf = o => trip.votes[o.id] || [];
+const avsOf = v => v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('');
+const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button>`; };
+const optHead = (o, badge) => `<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>`;
+// Cards keep to the essentials: photo, category, top pick, name, one line about it, price and votes. Everything else is in the details pop-up.
+function optCard(o, r, size) { const v = votesOf(o), mine = v.includes(SELF);
+  r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; OPT_R[o.id] = r;
+  const badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
+  return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}" data-ocard="${E(o.id)}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
+   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${priceChip(o)}
+   <footer><span class="avs">${avsOf(v)}</span><span class="oact"><button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
+// The details pop-up: everything about one option. A native modal dialog: Esc closes it, the page behind can't be reached, and focus goes back to the card.
+let optDlgId = null, optDlgFrom = null; const OPT_R = {};
+function optDetails(o) { const v = votesOf(o), size = members().length, r = OPT_R[o.id] || TL.scorePlace(o, groupTastes(trip)), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
+  const why = E(TL.whyText(r, size)), badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   const from = o.src==='list' ? ['list','From your list'] : o.src==='community' ? ['people','From travellers'] : o.src==='db' ? ['people','From the Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
-  const info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
-  return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>
-   <h3>${E(o.name)}</h3><p>${E(o.blurb)}</p>
+  return `<div class="odet" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
+   <h2 id="odTitle">${E(o.name)}</h2><p>${E(o.blurb)}</p>
    <ul class="facts">${why ? `<li class="why">${ico('people')}<span>${why}</span></li>` : ''}${info && info.n ? `<li class="rated">${ico('star')}<span><b>${info.rating.toFixed(1)}</b> from ${info.n} traveller${info.n > 1 ? 's' : ''}</span></li>` : ''}${budgetPill(o)}
     <li>${ico('pin')}<span>${from && !o.exact ? 'Location to confirm' : mid ? `${TL.km(mid, o).toFixed(1)} km from the middle of your stays` : `${km.toFixed(1)} km from centre`}${o.where ? ' · ' + E(o.where) : ''}</span></li>
     ${from ? `<li>${ico(from[0])}<span>${from[1]}</span></li>` : ''}</ul>${placeLinks(o)}
-   <footer><span class="avs">${v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('')}</span>
-   <button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button></footer></article>`; }
+   <footer><span class="avs">${avsOf(v)}</span>${voteBtn(o)}</footer></div>`; }
+function paintOptDlg() { const d = $('#optDlg'), o = d && d.open && trip && trip.options.find(x => x.id === optDlgId); if (!o) return;
+  const f = document.activeElement && d.contains(document.activeElement) && document.activeElement.dataset.vote; $('#odBody').innerHTML = optDetails(o);
+  if (f) { const b = $(`#odBody [data-vote="${CSS.escape(f)}"]`); b && b.focus(); } }
+function openOptDlg(id, from) { const o = trip.options.find(x => x.id === id); if (!o) return; optDlgId = id; optDlgFrom = from;
+  if (isFinite(o.lat) && isFinite(o.lon)) detailsFor(o, cityOf(o).id);
+  const d = $('#optDlg'); d.showModal(); paintOptDlg(); $('#odClose').focus(); }
+$('#optDlg').addEventListener('close', () => { const id = optDlgId; optDlgId = null;
+  const back = optDlgFrom && optDlgFrom.isConnected ? optDlgFrom : id && $(`#optList [data-odet="${CSS.escape(id)}"]`); back && back.focus(); });
+// A click on the dimmed backdrop closes it too.
+$('#optDlg').addEventListener('click', e => { if (e.target === e.currentTarget) { const r = e.currentTarget.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close(); } });
+$('#odBody').addEventListener('click', e => { const b = e.target.closest('[data-vote]'); if (b) { toggleVote(b.dataset.vote); paintOptDlg(); } });
+function toggleVote(id) { const v = trip.votes[id] = trip.votes[id] || [], i = v.indexOf(SELF); i < 0 ? v.push(SELF) : v.splice(i,1); if (LIVE) liveVote(id, i < 0);
+  syncMajority(trip); renderOptions(); }
 function renderPicks() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), ranked = TL.tally(ids, t.votes).filter(r => r.count > 0), n = quota(), m = members().length, chosen = TL.choosePicks(ranked, n, m);
   $('#pickMeta').textContent = `${ranked.length} places have votes. The top ${n} fit ${t.nights ? TL.lengthText(t.nights) : 'your day trip'}.${m > 1 ? ' Anything at least half the group votes for always goes in.' : ''}`;
   $('#pickList').innerHTML = ranked.slice(0, Math.max(n, chosen.length) + 3).map((r,i) => { const o = t.options.find(x => x.id === r.id);
@@ -656,13 +686,15 @@ function renderPicks() { const t = trip, ids = t.options.filter(o => !o.extra).m
   if (owner) { sv.hidden = has; sv.disabled = !!t.myPicked; sv.textContent = t.myPicked ? 'Selection complete ✓' : 'Selection complete'; sv.classList.toggle('go', !has);
     $('#pickHint').hidden = false; $('#pickHint').textContent = has ? `${ownerName} made the itinerary. New places you add or vote for can be added to it.` : t.myPicked ? `We told ${ownerName}. You can still vote and add places until the itinerary is made.` : `When you’re happy with your votes, let ${ownerName} know. They’ll make the itinerary.`; }
   else { sv.hidden = false; sv.disabled = ranked.length < 2; sv.textContent = has ? 'Rebuild itinerary' : 'Create itinerary'; sv.classList.toggle('go', !has); $('#pickHint').hidden = true; } }
-$('#options').addEventListener('click', e => { const b = e.target.closest('[data-vote],[data-kind],[data-stopf],#nudge'); if (!b) return;
+$('#options').addEventListener('click', e => { const b = e.target.closest('[data-vote],[data-kind],[data-stopf],#nudge,[data-odet]');
+  // Anywhere on a card that isn't a button or link opens its details, for mouse and touch; keyboard users have the name and Details buttons.
+  if (!b) { const card = e.target.closest('[data-ocard]'); if (card && !e.target.closest('a,button,input,.car') && !getSelection().toString()) openOptDlg(card.dataset.ocard, card.querySelector('.oname')); return; }
+  if (b.dataset.odet) { openOptDlg(b.dataset.odet, b); return; }
   if (b.dataset.stopf) { stopFilter = b.dataset.stopf; renderOptions(); return; }
   if (b.id === 'nudge') { toast('Reminder sent'); return; }
   if (b.dataset.kind) { const jump = b.dataset.jump; kindFilter = b.dataset.kind; renderOptions();
     const chip = $(`#kinds [data-kind="${CSS.escape(kindFilter)}"]`); if (chip) { chip.focus({preventScroll: !!jump}); if (jump) $('#kinds').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); } return; }
-  const v = trip.votes[b.dataset.vote] = trip.votes[b.dataset.vote] || [], i = v.indexOf(SELF); i < 0 ? v.push(SELF) : v.splice(i,1); if (LIVE) liveVote(b.dataset.vote, i < 0);
-  const id = b.dataset.vote; syncMajority(trip); renderOptions(); const nb = $(`[data-vote="${CSS.escape(id)}"]`); nb && nb.focus(); });
+  const id = b.dataset.vote; toggleVote(id); const nb = $(`#optList [data-vote="${CSS.escape(id)}"]`); nb && nb.focus(); });
 $$('[role=tab]').forEach((tab, i, all) => { tab.onclick = () => { all.forEach(x => { const on = x === tab; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#'+x.getAttribute('aria-controls')).hidden = !on; }); tab.focus(); };
   tab.onkeydown = e => { const d = {ArrowRight:1,ArrowLeft:-1}[e.key]; if (d) all[(i+d+all.length)%all.length].click(); }; });
 function addList(text) { const t = String(text || '').trim(); if (t) prepare(TL.parseFile('pasted.txt', t), t); }
@@ -699,7 +731,7 @@ async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilte
     if (linked.length) { msg.textContent = `Reading ${linked.length} link${linked.length === 1 ? '' : 's'}…`;
       await pool(linked, 4, async e => { const r = await fetch(`/api/check-link?u=${encodeURIComponent(e.url)}&n=${encodeURIComponent(fromLinkName(e) ? '' : e.name)}`), j = r.ok ? await r.json() : null; if (!j) return;
         if (!j.ok) { e.linkNote = `Link left out: ${j.reason}`; delete e.url; return; }
-        const c = TL.cleanCard(j) || {}; e.url = j.url; e.official = !!j.official;
+        const c = TL.cleanCard(j) || {}; e.url = j.url; e.official = !!j.official; if (typeof j.book === 'string' && /^https:\/\//.test(j.book)) e.book = j.book;
         if (c.name && fromLinkName(e)) e.name = c.name;
         if (j.kind) e.kind = c.kind; if (c.where && !e.where) e.where = c.where; if (c.cost) e.prices[e.official ? 'official' : 'web'] = c.cost;
         if (c.lat !== undefined && e.lat === undefined) { e.lat = c.lat; e.lon = c.lon; } }); }
@@ -747,7 +779,7 @@ function addEntries(entries, listCity) { const msg = $('#upMsg'), shared = [];
   entries.forEach(e => { const k = TL.placeKey(e.name); if (!k || have.has(k)) return; have.add(k); const h = [...e.name].reduce((a,c) => a*31 + c.charCodeAt(0) >>> 0, 7);
     const near = e.lat !== undefined && TL.km(listCity, e) <= 150, o = {id:'u'+h+'-'+added, name:e.name, kind:e.kind || TL.guessKind(e.name),
       lat: near ? e.lat : listCity.lat+((h%100)-50)/2500, lon: near ? e.lon : listCity.lon+(((h>>8)%100)-50)/2000,
-      blurb: e.note || 'Added from your list', src: near ? 'added' : 'list', ...(near ? {exact:true} : {}), ...(e.url ? {source:[e.official ? 'Official site' : 'Your link', e.url]} : {}),
+      blurb: e.note || 'Added from your list', src: near ? 'added' : 'list', ...(near ? {exact:true} : {}), ...(e.url ? {source:[e.official ? 'Official site' : 'Website', e.url]} : {}), ...(e.book ? {book:e.book} : {}),
       ...(e.cost ? {cost: e.costFrom === 'estimate' ? `${e.cost} (est.)`.slice(0, 30) : e.cost} : {}), ...(e.where ? {where:e.where} : {}), ...(e.vibes ? {vibes:e.vibes} : {})};
     trip.options.push(o); added++; exact += near ? 1 : 0; links += e.url ? 1 : 0;
     shared.push({city_id:listCity.id, name:o.name, name_key:(k || 'u' + h).slice(0, 80), kind:o.kind, lat:o.lat, lon:o.lon, url:e.url || null}); });
@@ -807,7 +839,7 @@ async function addActivity() { const name = $('#aaName').value.trim().slice(0, 8
   const at = link && TL.coordsFromUrl(link.url), near = at && TL.km(c, at) <= 150, h = [...name].reduce((a, ch) => a*31 + ch.charCodeAt(0) >>> 0, 7);
   const label = !link ? null : link.official ? (link.checked ? 'Official site' : 'Looks official') : 'Website';
   const o = {id:`${c.id}-${Date.now()}`, name, kind, lat: near ? at.lat : c.lat+((h%100)-50)/2500, lon: near ? at.lon : c.lon+(((h>>8)%100)-50)/2000,
-    blurb: link ? (link.official ? `Link checked: ${link.host}` : `Link: ${link.host}`) + (link.checked ? '' : ' (not checked online)') : 'Added by you', src:'added', ...(near ? {exact:true} : {}), ...(link ? {source:[label, link.url]} : {})};
+    blurb: link ? (link.official ? `Link checked: ${link.host}` : `Link: ${link.host}`) + (link.checked ? '' : ' (not checked online)') : 'Added by you', src:'added', ...(near ? {exact:true} : {}), ...(link ? {source:[label, link.url]} : {}), ...(link && typeof link.book === 'string' && /^https:\/\//.test(link.book) ? {book:link.book} : {})};
   trip.options.push(o); aaForce = '';
   if (LIVE && $('#aaShare').checked) DB.sharePlaces([{city_id:c.id, name, name_key:(TL.placeKey(name) || 'u' + h).slice(0, 80), kind, lat:o.lat, lon:o.lon, url: link ? link.url : null}]).then(() => renderMine(), () => toast('Added to this trip, but sharing didn’t work. Try again later.'));
   $('#actAdd').hidden = true; $('#actQ').value = ''; actQuery = ''; $('#actRes').innerHTML = ''; kindFilter = 'all';
@@ -1064,11 +1096,13 @@ function faresFor(cid) { if (FARES_CITY[cid]) return FARES_CITY[cid];
       .then(j => { const f = TL.cleanFares(j); if (!f) return; FARES_CITY[cid] = f; try { localStorage.setItem('traveller-fares-' + cid, JSON.stringify({taxiStart:f[0], taxiPerKm:f[1], transit:f[2], bike:f[3]})); } catch (x) {} redrawDays(); }, () => {}); }
   return TL.priceTier(C(cid).country); }
 // Details (website, opening hours) from Geoapify / OpenStreetMap, for places with real coordinates and no website yet.
+// Places people usually book ahead: their own site is read for a Book link.
+const BOOKABLE = new Set(['workshop', 'activity', 'sight', 'beauty', 'food']);
 const realSpot = o => o.exact || (o.source && /Foursquare|OpenStreetMap/.test(o.source[0]));
 function detailsFor(o, cid) { if (!apiSite() || !realSpot(o)) return null; const k = `${cid}|${o.name}|${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
   if (DETAILS[k] === undefined) { DETAILS[k] = null;
-    fetch(`/api/details?c=${encodeURIComponent(cid)}&lat=${o.lat.toFixed(4)}&lon=${o.lon.toFixed(4)}&n=${encodeURIComponent(o.name)}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
-      .then(j => { DETAILS[k] = j || {}; if (j && (j.website || j.hours)) { if (j.website && !(o.source && /^(Official site|Website|Your link)/.test(o.source[0]))) o.web = j.website; redrawDays(); } }); }
+    fetch(`/api/details?c=${encodeURIComponent(cid)}&lat=${o.lat.toFixed(4)}&lon=${o.lon.toFixed(4)}&n=${encodeURIComponent(o.name)}${BOOKABLE.has(o.kind) ? '&b=1' : ''}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+      .then(j => { DETAILS[k] = j || {}; if (j && (j.website || j.hours || j.book)) { if (j.website && !(o.source && /^(Official site|Website|Your link)/.test(o.source[0]))) o.web = j.website; if (j.book && !o.book) o.book = j.book; redrawDays(); paintOptDlg(); } }); }
   return DETAILS[k]; }
 // A place's week of opening hours (from its details), or null while unknown.
 const weekOf = (o, cid) => { const d = detailsFor(o, cid || cityOfItem(o).id); return d && d.hours ? TL.parseHours(d.hours) : null; };
@@ -1783,7 +1817,7 @@ let TRIPS = [];
 const ID2H = {};
 const keyOf = id => id === DB.user.id ? SELF : ID2H[id] || 'id:' + id;
 const idOf = h => h === SELF ? DB.user.id : /^id:/.test(h) ? h.slice(3) : (USERS.find(u => u.h === h) || {}).id;
-const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,exact,cost,where,vibes,sig}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {}),...(Array.isArray(vibes) && vibes.length ? {vibes:vibes.slice(0, 8)} : {}),...(typeof sig === 'string' && /^[0-9a-f]{32}$/.test(sig) ? {sig} : {})}));
+const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,book,exact,cost,where,vibes,sig}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(source ? {source} : {}),...(typeof book === 'string' && /^https:\/\//.test(book) ? {book:book.slice(0, 500)} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {}),...(Array.isArray(vibes) && vibes.length ? {vibes:vibes.slice(0, 8)} : {}),...(typeof sig === 'string' && /^[0-9a-f]{32}$/.test(sig) ? {sig} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
     prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed), times:TL.cleanTimes(t.times, (t.days || []).length), ...(t.sig ? {sig:t.sig} : {})}, options:packOpts(t.options), days:TL.packDays(t.days),

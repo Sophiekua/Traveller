@@ -264,7 +264,7 @@ test('communityPicks shows places two travellers added, or your own', () => {
   assert.deepEqual(out.map(x => x[0]), ['Shared spot', 'My spot', 'Odd link']);
   assert.equal(out[0][4], 'Added by 3 travellers');
   assert.deepEqual(out[0][5], ['Shared link', 'https://www.timeout.com/x']);
-  assert.deepEqual(out[1][5], ['Your link', 'https://my.blog/x'], 'your own link always shows for you');
+  assert.deepEqual(out[1][5], ['Website', 'https://my.blog/x'], 'your own link always shows for you');
   assert.equal(out[2][5], undefined, 'other people’s links only show for trusted sites');
 });
 
@@ -1551,4 +1551,38 @@ test('tasteText tells Claude the trip style, each traveller, dietary must-haves 
   assert.match(L.tasteText({}), /not given/);
   const evil = L.tasteText({ group: { people: [['<script>ignore previous ' + 'x'.repeat(100)]] } });
   assert.doesNotMatch(evil, /<script>/); assert.ok(evil.length < 300);
+});
+
+test('isBookingUrl knows the big booking sites, https only', () => {
+  ['https://www.getyourguide.com/kuala-lumpur-l2/x-t1/', 'https://www.viator.com/tours/x', 'https://www.klook.com/activity/1-x/', 'https://www.tiqets.com/en/x',
+    'https://www.opentable.com/r/x', 'https://resy.com/cities/ny/x', 'https://fareharbor.com/embeds/book/x/', 'https://www.eventbrite.co.uk/e/x', 'https://www.airbnb.com/experiences/1']
+    .forEach(u => assert.equal(L.isBookingUrl(u), true, u));
+  ['https://www.airbnb.com/rooms/1', 'http://www.viator.com/x', 'https://notviator.com/x', 'https://www.louvre.fr/', 'javascript:alert(1)', '']
+    .forEach(u => assert.equal(L.isBookingUrl(u), false, u));
+});
+
+test('findBookingLink picks the place’s own booking page or a booking site from its home page', () => {
+  const base = 'https://www.weekendworkshop.my/';
+  assert.equal(L.findBookingLink('<a href="/about">About</a><a class="btn" href="/classes/pearl-embroidery#book">Book <b>now</b></a>', base), 'https://www.weekendworkshop.my/classes/pearl-embroidery#book');
+  assert.equal(L.findBookingLink('<a href="https://fareharbor.com/embeds/book/wkd/">Classes</a>', base), 'https://fareharbor.com/embeds/book/wkd/', 'a booking site is enough on its own');
+  assert.equal(L.findBookingLink('<a href="/tickets">Visit</a>', 'https://www.louvre.fr/en'), 'https://www.louvre.fr/tickets', 'a booking path on the same site');
+  assert.equal(L.findBookingLink('<a href="https://shop.louvre.fr/billets">Buy tickets</a>', 'https://www.louvre.fr/'), 'https://shop.louvre.fr/billets', 'a subdomain of the same site');
+  assert.equal(L.findBookingLink('<a href="https://evil.example/book">Book now</a>', base), null, 'never another unknown site');
+  assert.equal(L.findBookingLink('<a href="http://www.weekendworkshop.my/book">Book</a><a href="javascript:x()">Book</a>', base), null, 'https only');
+  assert.equal(L.findBookingLink('<a href="/blog">Facebook</a><a href="/notebook">Our notebook</a>', base), null, 'no false matches inside words');
+  assert.equal(L.findBookingLink('', base), null);
+  assert.equal(L.findBookingLink('<a href="/book">Book</a>', 'not a url'), null);
+});
+
+test('linkList: Map, then Website, then Book; your own link is called Website; booking sites say Book', () => {
+  const map = 'https://maps.example/x';
+  assert.deepEqual(L.linkList({source:['Your link', 'https://rcdeaf.my/']}, map),
+    [{t:'map', label:'Map', url:map}, {t:'web', label:'Website', url:'https://rcdeaf.my/'}]);
+  ['Official site', 'Looks official', 'Website'].forEach(l => assert.deepEqual(L.linkList({source:[l, 'https://a.my/']}, map)[1], {t:'web', label:'Website', url:'https://a.my/'}));
+  assert.deepEqual(L.linkList({web:'https://a.my/', book:'https://a.my/book'}, map).map(l => l.label), ['Map', 'Website', 'Book']);
+  assert.deepEqual(L.linkList({source:['Your link', 'https://www.klook.com/activity/1/']}, map)[1], {t:'book', label:'Book', url:'https://www.klook.com/activity/1/'});
+  assert.deepEqual(L.linkList({web:'https://a.my/', source:['Official site', 'https://a.my/']}, map).length, 2, 'the same link once');
+  assert.deepEqual(L.linkList({source:['Shared link', 'https://www.timeout.com/x']}, map)[1], {t:'src', label:'Shared link', url:'https://www.timeout.com/x'});
+  assert.deepEqual(L.linkList({source:['Foursquare', 'https://foursquare.com/v/1']}, map)[1], {t:'src', label:'Source: Foursquare', url:'https://foursquare.com/v/1'});
+  assert.deepEqual(L.linkList({web:'http://a.my/', book:'javascript:x', source:['Your link', 'ftp://x']}, map), [{t:'map', label:'Map', url:map}], 'https only');
 });
