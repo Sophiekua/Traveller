@@ -1936,8 +1936,36 @@ async function loadAll() {
   Object.keys(CI).forEach(k => delete CI[k]);
   try { (await DB.checkins([DB.user.id, ...FR.friends.map(idOf).filter(Boolean)])).forEach(c => { const h = keyOf(c.user_id); ((CI[c.trip_id] = CI[c.trip_id] || {})[h] = CI[c.trip_id][h] || []).push(c); }); } catch (x) { /* points show once check-ins load */ }
   try { mergeTripPhotos(await DB.tripPhotos(TRIPS.filter(t => t.days && t.phase !== 'upcoming').map(t => t.dbId))); } catch (x) { /* group photos show next time */ }
-  rebuildDerived(); await signAll(); paintMe(); setTimeout(askCheckin, 1200);
+  rebuildDerived(); await signAll(); paintMe(); setTimeout(askCheckin, 1200); setTimeout(loadUpdates, 1500);
 }
+/* ---------- site updates from admins: a major one pops up once per account, every one lists under What's new ---------- */
+let UPDATES = { seen_at: null, updates: [] };
+const DEMO_UPDATES = { seen_at: '2026-12-05T00:00:00Z', updates: [
+  { id: 2, level: 'minor', title: 'Opening times on places', body: 'Place details now show when each place is open.', published_at: '2026-12-07T09:00:00Z' },
+  { id: 1, level: 'major', title: 'Plan with friends', body: 'Add friends to a trip and vote on places together.', version: '1.0', published_at: '2026-12-01T09:00:00Z' }] };
+const NEWS_SHOWN = 3;
+function paintUpdates() { const u = LIVE ? UPDATES : DEMO_UPDATES, list = TN.whatsNew(u.updates, u.seen_at), box = $('#newsBox'); if (!box) return;
+  box.hidden = !list.length;
+  $('#newsList').innerHTML = list.map((x, i) => { const d = new Date(x.published_at);
+    return `<li${i >= NEWS_SHOWN ? ' hidden' : ''}><p><b>${E(x.title)}</b>${x.fresh ? '<span class="pill hot">New</span>' : ''}</p><p class="meta">${E(x.body)}</p>
+      <p class="meta"><time datetime="${E(x.published_at)}">${E(isNaN(d) ? '' : d.toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'}))}</time>${x.version ? ` · Version ${E(x.version)}` : ''}</p></li>`; }).join('');
+  const more = $('#newsMore'); more.hidden = list.length <= NEWS_SHOWN; more.setAttribute('aria-expanded', 'false'); more.textContent = 'Show older updates'; }
+$('#newsMore').onclick = () => { const more = $('#newsMore'), open = more.getAttribute('aria-expanded') !== 'true';
+  document.querySelectorAll('#newsList li').forEach((li, i) => { if (i >= NEWS_SHOWN) li.hidden = !open; });
+  more.setAttribute('aria-expanded', String(open)); more.textContent = open ? 'Show fewer updates' : 'Show older updates'; };
+const seenUpdates = () => DB.seenUpdates().catch(() => { /* shows once more next time */ });
+async function loadUpdates() {
+  try { UPDATES = (await DB.myUpdates()) || UPDATES; } catch (x) { return; }
+  paintUpdates();
+  const p = TN.updatePopup(UPDATES.updates, UPDATES.seen_at);
+  if (p) showUpdate(p, 0); else if (TN.whatsNew(UPDATES.updates, UPDATES.seen_at).some(x => x.fresh)) seenUpdates();
+}
+// Waits for any other pop-up (level up, check-in) to close first, then marks updates seen once this one is closed.
+function showUpdate(p, tries) { if (document.querySelector('dialog[open]') || location.hash === '#auth') { if (tries < 20) setTimeout(() => showUpdate(p, tries + 1), 3000); return; }
+  $('#upTitle').textContent = p.update.title; $('#upText').textContent = p.update.body;
+  $('#upVer').textContent = p.update.version ? ` · version ${p.update.version}` : '';
+  $('#upMore').textContent = p.more ? `Plus ${p.more} more update${p.more === 1 ? '' : 's'} under What’s new on your home page.` : '';
+  const d = $('#updDlg'); d.addEventListener('close', seenUpdates, { once: true }); d.showModal(); d.querySelector('button').focus(); }
 /* ---------- notices: a member finished choosing, or the itinerary is ready ---------- */
 let NOTICES = [], noticesAt = 0;
 // Repeats of the same alert (same person, trip and change) show as one line; dismissing it clears them all.
@@ -2101,7 +2129,7 @@ async function startLive() {
   if (!window.DB) { show(); return; }
   LIVE = true; $('#demoNote').textContent = local ? 'This version keeps your account and trips in this browser only. Use the full site to share plans with real friends.' : '';
   // clear demo data
-  [HIST, FRPH, LOCS, STY, INFO].forEach(o => Object.keys(o).forEach(k => delete o[k])); ITS = []; LIS = null; USERS.length = 0;
+  [HIST, FRPH, LOCS, STY, INFO].forEach(o => Object.keys(o).forEach(k => delete o[k])); ITS = []; LIS = null; USERS.length = 0; paintUpdates();
   FR.friends.length = FR.incoming.length = FR.sent.length = 0;
   let loaded = false;
   DB.onAuth(async ev => {
@@ -2114,7 +2142,7 @@ async function startLive() {
   show(); setupIfNew();
 }
 
-paintMe();
+paintMe(); paintUpdates();
 
 if (window.TRAVELLER_CONFIG) startLive(); else show();
 }

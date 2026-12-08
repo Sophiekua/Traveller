@@ -18,7 +18,7 @@ h1{font-size:clamp(28px,4vw,40px)}
 h2{font-size:22px;margin-bottom:6px}
 p{margin:0}
 a{color:inherit}
-button,input{font:inherit;color:inherit}
+button,input,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 [tabindex="-1"]:focus{outline:none}
 :focus-visible{outline:3px solid var(--act);outline-offset:2px;border-radius:8px}
@@ -61,7 +61,7 @@ main{padding:28px 0 64px}
 ol.cities{margin:10px 0 0;padding:0;list-style:none;counter-reset:c}
 ol.cities li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--line)}ol.cities li span{text-transform:capitalize}
 label{display:block;font-weight:700;margin:12px 0 6px}
-input[type=text],input[type=email],input[type=password],input[type=search]{width:100%;min-height:46px;padding:10px 14px;border:1px solid #b8c7c4;border-radius:14px;background:#fff}
+input[type=text],input[type=email],input[type=password],input[type=search],textarea{width:100%;min-height:46px;padding:10px 14px;border:1px solid #b8c7c4;border-radius:14px;background:#fff}
 .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .row>div{flex:1 1 220px}
 .msg{min-height:1.5em;margin-top:10px;font-weight:700}
@@ -77,6 +77,7 @@ input[type=text],input[type=email],input[type=password],input[type=search]{width
 .reps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:12px}.rep{border:1px solid var(--line);border-radius:18px;padding:14px 16px;background:var(--tint)}
 .rephd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.repbody{margin:8px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}.repform{margin-top:6px}.repform label{margin-top:6px}
 select{min-height:46px;padding:8px 12px;border:1px solid #b8c7c4;border-radius:14px;background:#fff;font:inherit}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin:12px 0 6px}fieldset label{display:flex;align-items:center;gap:8px;font-weight:400;margin:4px 0;min-height:44px}fieldset input{width:20px;height:20px;accent-color:var(--act)}textarea{resize:vertical}
 .show{display:flex;align-items:center;gap:8px;font-weight:600;margin-top:8px}
 .show input{width:20px;height:20px}
 @media (prefers-reduced-motion:no-preference){
@@ -122,7 +123,7 @@ select{min-height:46px;padding:8px 12px;border:1px solid #b8c7c4;border-radius:1
   <div id="admin" hidden>
     <div class="hero"><div><h1 id="h-admin" tabindex="-1">Hello, admin</h1><p id="whoAmI"></p></div></div>
     <nav aria-label="Admin sections"><div class="tabs" id="tabs">
-      <a href="#overview" data-tab="overview">Overview</a><a href="#members" data-tab="members">Members</a><a href="#reports" data-tab="reports" id="repTab">Reports</a><a href="#admins" data-tab="admins">Admins</a><a href="#settings" data-tab="settings">Settings</a>
+      <a href="#overview" data-tab="overview">Overview</a><a href="#members" data-tab="members">Members</a><a href="#reports" data-tab="reports" id="repTab">Reports</a><a href="#updates" data-tab="updates">Updates</a><a href="#admins" data-tab="admins">Admins</a><a href="#settings" data-tab="settings">Settings</a>
     </div></nav>
 
     <section id="t-overview" data-panel="overview" aria-labelledby="h-ov">
@@ -152,6 +153,23 @@ select{min-height:46px;padding:8px 12px;border:1px solid #b8c7c4;border-radius:1
       <p class="meta" id="repCountMsg" role="status" style="margin-top:12px"></p>
       <p class="msg" id="repMsg" role="status" aria-live="polite"></p>
       <ul id="repList" class="reps"></ul>
+    </section>
+
+    <section id="t-updates" data-panel="updates" class="panel" aria-labelledby="h-upd" hidden>
+      <h2 id="h-upd">Site updates</h2>
+      <p class="meta">Tell travellers what changed. Major updates pop up once for everyone the next time they open Traveller. Every update is listed under What’s new on their home page.</p>
+      <form id="updForm" novalidate style="margin-top:12px">
+        <fieldset><legend>Type of update</legend>
+          <label><input type="radio" name="updLevel" value="minor" checked> Minor: listed in What’s new</label>
+          <label><input type="radio" name="updLevel" value="major"> Major: pops up once for everyone</label></fieldset>
+        <div><label for="updTitle">Title</label><input id="updTitle" type="text" maxlength="80" autocomplete="off" aria-describedby="updMsg"></div>
+        <div><label for="updBody">What changed</label><textarea id="updBody" rows="4" maxlength="600" aria-describedby="updBodyHint updMsg"></textarea><p class="meta" id="updBodyHint">Up to 600 characters. Line breaks are kept.</p></div>
+        <div><label for="updVer">Version <span class="meta">(optional, like 1.4)</span></label><input id="updVer" type="text" maxlength="14" inputmode="decimal" autocomplete="off" style="width:auto"></div>
+        <button class="btn go" type="submit">Post update</button>
+      </form>
+      <p class="msg" id="updMsg" role="status" aria-live="polite"></p>
+      <h3 style="margin-top:18px">Posted</h3>
+      <ul id="updList" class="reps"></ul>
     </section>
 
     <section id="t-admins" data-panel="admins" class="panel" aria-labelledby="h-adm" hidden>
