@@ -1488,24 +1488,33 @@ test('restaurant prices: a range counts as its middle, and a price level scales 
   assert.equal(L.itemCost({ kind: 'food', cost: 'Free' }, tier), 0);
 });
 
-test('chipView shows the first few popular picks plus anything picked, and counts the rest', () => {
-  const pop = ['Relaxed', 'Adventure', 'Foodie', 'Culture', 'Nightlife', 'Nature', 'Romantic', 'Family'];
-  const v = L.chipView(pop, new Set(['Family', 'Slow travel']), 4);
-  assert.deepEqual(v.shown, ['Relaxed', 'Adventure', 'Foodie', 'Culture', 'Family', 'Slow travel']);
-  assert.equal(v.more, 3, 'Nightlife, Nature and Romantic are tucked away');
-  assert.equal(v.picked, 2);
+test('styleView shows picks first, then popular styles, up to the limit', () => {
+  const pop = ['Relaxed', 'Adventure', 'Foodie', 'Culture', 'Nature', 'Museums', 'Markets'];
+  const v = L.styleView(pop, new Set(['Markets', 'Slow travel']), 5);
+  assert.deepEqual(v.shown, ['Markets', 'Slow travel', 'Relaxed', 'Adventure', 'Foodie']);
+  assert.equal(v.more, 3, 'Culture, Nature and Museums wait behind +more');
+  assert.equal(v.hiddenPicked, 0);
 });
 
-test('chipView shows everything when opened or when the list is short', () => {
+test('styleView keeps to the limit even with lots of picks, and counts the hidden picks', () => {
+  const pop = ['Relaxed', 'Adventure', 'Foodie', 'Culture', 'Nature', 'Museums'];
+  const v = L.styleView(pop, new Set(pop), 5);
+  assert.deepEqual(v.shown, pop.slice(0, 5));
+  assert.equal(v.more, 1);
+  assert.equal(v.hiddenPicked, 1);
+});
+
+test('styleView shows everything when opened, and drops unknown saved names', () => {
   const pop = ['Relaxed', 'Adventure', 'Foodie'];
-  assert.deepEqual(L.chipView(pop, new Set(), 2, true), { shown: pop, more: 0, picked: 0 });
-  assert.deepEqual(L.chipView(pop, new Set(), 6), { shown: pop, more: 0, picked: 0 });
+  assert.deepEqual(L.styleView(pop, new Set(['Bogus']), 2, true), { shown: pop, more: 0, hiddenPicked: 0 });
+  assert.deepEqual(L.styleView(pop, new Set(), 2), { shown: ['Relaxed', 'Adventure'], more: 1, hiddenPicked: 0 });
 });
 
-test('chipView never hides one chip behind a "1 more" button', () => {
-  const v = L.chipView(['A', 'B', 'C'], new Set(), 2);
-  assert.deepEqual(v.shown, ['A', 'B', 'C']);
-  assert.equal(v.more, 0);
+test('saveNoticeDue: the save itinerary notice shows only once the trip has started', () => {
+  assert.equal(L.saveNoticeDue('upcoming'), false);
+  assert.equal(L.saveNoticeDue('ongoing'), true);
+  assert.equal(L.saveNoticeDue('past'), true);
+  assert.equal(L.saveNoticeDue(undefined), false);
 });
 
 test('whyText gives one reason a place suits the group', () => {

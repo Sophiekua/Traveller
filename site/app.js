@@ -295,7 +295,7 @@ function renderFriendsPage() { const q = $('#frFilter').value.trim().toLowerCase
   $('#frSub').textContent = `${FR.friends.length} friends · ${FR.incoming.length} request${FR.incoming.length===1?'':'s'} waiting`;
   const list = FR.friends.map(user).filter(u => !q || u.n.toLowerCase().includes(q) || u.h.includes(q));
   $('#frList').innerHTML = list.map(u => { const i = INFO[u.h] || {trips:[],style:[]};
-    return `<div class="frow">${av(u.n,u.c)}<div><b>${E(u.n)}</b> <span class="hint">@${E(u.h)}</span><br><span class="meta">${i.trips.length ? 'Trips together: '+E(i.trips.join(', ')) : 'No trips together yet'}</span>${(k => k.shown.length ? `<div class="chips">${k.shown.map(x => `<span class="pill${ME.vibes.has(x)||ME.prefs.has(x) ? ' same' : ''}">${E(x)}</span>`).join('')}${k.more ? `<span class="meta" style="align-self:center">+${k.more} more</span>` : ''}</div>` : '')(TL.keyTags(i.style, [...ME.vibes, ...ME.prefs]))}</div>
+    return `<div class="frow">${av(u.n,u.c)}<div><b>${E(u.n)}</b> <span class="hint">@${E(u.h)}</span><br><span class="meta">${i.trips.length ? 'Trips together: '+E(i.trips.join(', ')) : 'No trips together yet'}</span>${(k => k.shown.length ? `<div class="frst">${styTags(k.shown, `${u.n}’s travel style`, x => ME.vibes.has(x) || ME.prefs.has(x))}${k.more ? `<span class="meta">+${k.more} more</span>` : ''}</div>` : '')(TL.keyTags(i.style, [...ME.vibes, ...ME.prefs]))}</div>
       <div class="acts"><button class="btn sm" type="button" data-prof="${E(u.h)}">View profile</button><button class="btn sm go" type="button" data-fr="plan" data-h="${E(u.h)}">Plan a trip</button><button class="link" type="button" data-fr="remove" data-h="${E(u.h)}" aria-label="Remove ${E(u.n)} from friends">Remove</button></div></div>`; }).join('')
     || `<p class="meta">${FR.friends.length ? 'No friends match that name.' : 'No friends yet. Search for a username to add someone.'}</p>`;
   $('#frReq').innerHTML = (FR.incoming.map(h => `<div class="frow">${av(user(h).n,user(h).c)}<div><b>${E(user(h).n)}</b> <span class="hint">@${E(h)}</span><br><span class="meta">Wants to be friends · profile visible once you accept</span></div><div class="acts"><button class="btn sm go" type="button" data-fr="accept" data-h="${E(h)}">Accept</button><button class="link" type="button" data-fr="decline" data-h="${E(h)}">Decline</button></div></div>`).join('') +
@@ -417,8 +417,8 @@ function styleFind(box) { const k = box.dataset.sf, inp = box.querySelector('inp
     ul.hidden = false; inp.setAttribute('aria-expanded', 'true'); mark();
     say.textContent = res.length ? `${res.length} style${res.length === 1 ? '' : 's'} found. Use the up and down arrows to choose, then Enter.` : 'No styles found.'; };
   const pick = n => { const s = SF_SETS[k](), g = TL.styleGroup(n); if (!s || !g) return; s[g].add(n);
-    const el = document.querySelector(`[data-${k}="${g}"]`); styleChips(el, g, s[g]); const b = [...el.children].find(c => c.dataset.v === n); if (b) b.classList.add('new');
-    inp.value = ''; close(); say.textContent = `Added ${n} to ${g === 'vibes' ? 'holiday vibe' : 'things you love'}.`; inp.focus(); };
+    const el = document.querySelector(`[data-${k}="styles"]`); styleChips(el, s); const b = [...el.children].find(c => c.dataset.v === n); if (b) b.classList.add('new');
+    inp.value = ''; close(); say.textContent = `Added ${n} to your holiday styles.`; inp.focus(); };
   inp.addEventListener('input', show);
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (ul.hidden) show(); else if (res.length) { act = (act + (e.key === 'ArrowDown' ? 1 : -1) + res.length) % res.length; mark(); } }
@@ -428,21 +428,30 @@ function styleFind(box) { const k = box.dataset.sf, inp = box.querySelector('inp
   ul.addEventListener('mousedown', e => e.preventDefault());
   ul.addEventListener('click', e => { const li = e.target.closest('[data-sfv]'); if (li) pick(li.dataset.sfv); }); }
 $$('[data-sf]').forEach(styleFind);
-// Vibes and interests show a few popular chips plus every pick; the rest sit behind a "+N more" chip.
-// open: true or false to set, left out to keep the group's current state.
-function styleChips(el, k, set, open) { if (k === 'diet') return chipSet(el, DIET, set);
-  if (open !== undefined) el.dataset.open = open ? '1' : ''; const isOpen = el.dataset.open === '1', v = TL.chipView(k === 'vibes' ? VIBES : PREFS, set, 6, isOpen);
-  chipSet(el, v.shown, set);
-  if (v.more || isOpen) el.insertAdjacentHTML('beforeend', `<button type="button" class="chip more" data-more aria-expanded="${isOpen}">${isOpen ? 'Show fewer' : `+${v.more} more`}</button>`); }
-document.addEventListener('click', e => { const b = e.target.closest('[data-more]'); if (!b) return; const el = b.parentElement, k = ['set', 'ts', 'ed'].find(a => el.dataset[a]), s = k && SF_SETS[k]();
-  if (!s) return; styleChips(el, el.dataset[k], s[el.dataset[k]], el.dataset.open !== '1'); el.querySelector('[data-more]').focus(); });
-function chipSet(el, all, set) { el.innerHTML = all.map(v => `<button type="button" class="chip" aria-pressed="${set.has(v)}" data-v="${E(v)}">${E(v)}</button>`).join(''); }
+// Holiday styles: vibes and interests in one group. Your picks show first, then popular ones, five at most;
+// the rest sit behind a "+N more" chip. obj holds the vibes, prefs and diet sets. open: true or false to set, left out to keep.
+const STYLE_POP = ['Relaxed', 'Foodie', 'Culture', 'Adventure', 'Nature', 'Hidden gems', 'Markets', 'Beaches', 'Museums', 'Nightlife', 'Romantic', 'Family', 'Shopping', 'Spa & beauty', 'Photo spots', 'Live music', 'Hikes'];
+const chipKey = el => ['set', 'ts', 'ed'].find(a => el.dataset[a]);
+// The set a chip's value lives in: styles split into vibes or prefs; diet is its own set.
+const setOf = (obj, k, v) => k === 'styles' ? obj[TL.styleGroup(v)] : obj[k];
+function styleChips(el, obj, open) { const k = el.dataset[chipKey(el)]; if (k !== 'styles') return chipSet(el, DIET, obj[k]);
+  if (open !== undefined) el.dataset.open = open ? '1' : ''; const isOpen = el.dataset.open === '1', picked = new Set([...obj.vibes, ...obj.prefs]), v = TL.styleView(STYLE_POP, picked, 5, isOpen);
+  chipSet(el, v.shown, picked);
+  if (v.more || isOpen) el.insertAdjacentHTML('beforeend', `<button type="button" class="chip more" data-more aria-expanded="${isOpen}">${isOpen ? 'Show fewer' : `+${v.more} more${v.hiddenPicked ? ` <span class="meta">(${v.hiddenPicked} picked)</span>` : ''}`}</button>`); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-more]'); if (!b) return; const el = b.parentElement, k = chipKey(el), s = k && SF_SETS[k]();
+  if (!s) return; styleChips(el, s, el.dataset.open !== '1'); el.querySelector('[data-more]').focus(); });
+const ICON0 = TL.styleIcon(''), sIco = k => `<svg class="si" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${(window.SI || {})[k] || ''}</svg>`;
+// Travel style tags shown as icons; each one's name slides out on hover, keyboard focus or tap, and screen readers always hear it.
+// list: style names, or [name, icon] pairs. same: marks tags you share.
+const styTags = (list, label, same) => `<ul class="stys" aria-label="${E(label)}">${list.map(x => { const [n, i] = Array.isArray(x) ? x : [x, TL.styleIcon(x)];
+  return `<li class="sty${same && same(n) ? ' same' : ''}" tabindex="0">${sIco(i)}<span class="lbl">${E(n)}${same && same(n) ? '<span class="sr"> (you both like this)</span>' : ''}</span></li>`; }).join('')}</ul>`;
+function chipSet(el, all, set) { el.innerHTML = all.map(v => { const i = TL.styleIcon(v); return `<button type="button" class="chip" aria-pressed="${set.has(v)}" data-v="${E(v)}">${i !== ICON0 ? sIco(i) : ''}${E(v)}</button>`; }).join(''); }
 function renderDetails() { steps(); const t = trip;
   const multi = t.multi || t.stops.length > 1;
   $('#detSub').textContent = `${multi ? t.stops.map(s => C(s.id).name).join(' → ') : `${t.city.name}, ${t.city.country}`}${t.nights === 0 ? ', day trip' : ''}. We filled this in from your saved travel style.`;
   $('#lenBox').hidden = multi; $('#stopsBox').hidden = !multi; renderStops();
   $('#start').value = t.start; $('#start').min = isoLocal(today); showEnd(); $('#people').textContent = t.people === 1 ? 'Just me' : `${t.people} people`;
-  $$('[data-set]').forEach(el => styleChips(el, el.dataset.set, t[el.dataset.set], false));
+  $$('[data-set]').forEach(el => styleChips(el, t, false));
   $('#modes').innerHTML = MODES.map(([k,l]) => `<button type="button" class="chip" role="radio" aria-checked="${t.mode===k}" data-mode="${k}">${l}</button>`).join('');
   $('#range').value = t.maxKm; rangeText(); renderFriends(); renderStays(); renderFlights(); renderBudget(); }
 /* ---------- flights: start day 1 at the airport and end the last day in time to fly ---------- */
@@ -505,7 +514,7 @@ function renderBudget() { const b = TL.cleanBudget(trip.budget); if (b) trip.cur
 function rangeText() { const k = trip.maxKm; $('#rangeOut').textContent = `${k} km`;
   $('#rangeHint').textContent = `About ${TL.travelMins(k, trip.mode)} min by ${MODES.find(m=>m[0]===trip.mode)[1].toLowerCase()} at most between stops.`; }
 $('#detForm').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !trip) return;
-  if (b.dataset.v !== undefined) { const set = trip[b.closest('[data-set]').dataset.set]; set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.setAttribute('aria-pressed', set.has(b.dataset.v)); }
+  if (b.dataset.v !== undefined) { const set = setOf(trip, b.closest('[data-set]').dataset.set, b.dataset.v); set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.setAttribute('aria-pressed', set.has(b.dataset.v)); }
   if (b.dataset.mode) { trip.mode = b.dataset.mode; $$('#modes .chip').forEach(c => c.setAttribute('aria-checked', c === b)); rangeText(); }
   if (b.id === 'toMulti') { trip.multi = true; if (!trip.stops[0].nights) trip.stops[0].nights = 2; syncNights(trip); renderDetails(); $('#sq').focus(); }
   if (b.dataset.stopN) { const [i, d] = b.dataset.stopN.split(',').map(Number); trip.stops[i].nights = Math.max(0, Math.min(21, trip.stops[i].nights + d)); syncNights(trip); renderStops(); $(`[data-stop-n="${i},${d}"]`).focus(); }
@@ -1130,6 +1139,10 @@ function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forE
      `</ol>${d.length ? '' : inA || outA ? '<p class="meta">Travel day. Drag something here if you have time.</p>' : '<p class="meta">Free day. Drag something here, or use Add a stop above.</p>'}` + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
 // One "Add a stop" for the whole itinerary: back to options and votes, where places are picked.
 $('#itAdd').onclick = () => go('options');
+// The itinerary toolbar sticks below the header; it gets a backdrop once it is stuck so the days scroll under it cleanly.
+{ const top = $('.top'), bar = $('#itinerary .itbar'), setTop = () => document.documentElement.style.setProperty('--toph', getComputedStyle(top).position === 'sticky' ? top.offsetHeight + 'px' : '0px');
+  setTop(); addEventListener('resize', setTop); if (window.ResizeObserver) new ResizeObserver(setTop).observe(top);
+  addEventListener('scroll', () => { bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1 && scrollY > 0); }, {passive:true}); }
 // Views: "Today" while the trip is on (that day plus a map), "5 at a time" (a carousel of day cards, the default),
 // "One day + map", or "See all days" (every card at once).
 let itFor = null, itView = 'carousel', itDay = 0, itPage = 0, itDir = 0, itPer = 5;
@@ -1460,7 +1473,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-ci]'
 let tsDraft = null;
 document.addEventListener('click', e => { if (!e.target.closest('[data-ts-open]') || !trip) return; const t = trip, b = TL.cleanBudget(t.budget), ro = isMember(t);
   tsDraft = {vibes:new Set(t.vibes), prefs:new Set(t.prefs), diet:new Set(t.diet)};
-  $$('[data-ts]').forEach(el => styleChips(el, el.dataset.ts, tsDraft[el.dataset.ts], false));
+  $$('[data-ts]').forEach(el => styleChips(el, tsDraft, false));
   $('#tsCur').innerHTML = $('#cur').innerHTML; $('#tsCur').value = CUR(); $('#tsBud').value = b ? b.amount : '';
   $$('[name=tsPer]').forEach(r => { r.checked = r.value === (b ? b.per : 'person'); });
   $('#tsMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}</option>`).join('');
@@ -1470,7 +1483,7 @@ document.addEventListener('click', e => { if (!e.target.closest('[data-ts-open]'
   $('#tsSub').innerHTML = ro ? `Only the organiser can change these. Your own vibes and interests also shape the suggestions: <a href="#profile" data-prof="${E(SELF)}">edit your profile</a>.`
     : t.friends.some(f => f.h) ? 'Changes update suggestions and the plan for everyone in the group.' : 'Changes update your suggestions and plan.';
   $('#tsDlg').showModal(); (ro ? $('#tsCancel') : $('#tsDlg [data-ts] .chip')).focus(); });
-$('#tsDlg').addEventListener('click', e => { if (e.target.closest('[data-prof]')) $('#tsDlg').close(); const b = e.target.closest('[data-v]'); if (!b || !tsDraft || $('#tsBody').disabled) return; const set = tsDraft[b.closest('[data-ts]').dataset.ts], v = b.dataset.v;
+$('#tsDlg').addEventListener('click', e => { if (e.target.closest('[data-prof]')) $('#tsDlg').close(); const b = e.target.closest('[data-v]'); if (!b || !tsDraft || $('#tsBody').disabled) return; const v = b.dataset.v, set = setOf(tsDraft, b.closest('[data-ts]').dataset.ts, v);
   set.has(v) ? set.delete(v) : set.add(v); b.setAttribute('aria-pressed', set.has(v)); });
 // Dates: the last day sets the length. The last stop gains or loses nights; plans on days that no longer exist go back to the options.
 function tsDatesRead(t) { const a = $('#tsStart').value, z = $('#tsEnd').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(z)) return {err:'Choose the first and last day.'};
@@ -1563,7 +1576,7 @@ function renderProfile() {
     <p class="hint" style="margin-top:8px">${got} of ${rw.length} stickers.${nx ? ` Next: ${nx.name}.` : ' All collected!'} Tap a sticker to see it.</p>`;
   stkData = {rw, mine, name:u.n};
   $('#prSaved').hidden = !mine; if (mine) renderSavedList();
-  $('#prStyle').innerHTML = (mine ? [...ME.vibes, ...ME.prefs, ...ME.diet, `${MODE_N[ME.mode]}, up to ${ME.maxKm} km`] : STY[h] || []).map(x => `<span class="pill">${E(x)}</span>`).join('');
+  $('#prStyle').innerHTML = styTags(mine ? [...ME.vibes, ...ME.prefs, ...ME.diet, [`${MODE_N[ME.mode]}, up to ${ME.maxKm} km`, TL.modeIcon(ME.mode)]] : STY[h] || [], 'Travel style');
   const src = mine ? itemsAll() : (HIST[h] || []).flatMap(t => t.items.map(x => ({x, city:C(t.c).name, c:t.c})));
   const pics = mine ? TL.profilePhotos(src) : (FRPH[h] || []);
   const rated = src.filter(o => o.x.rating > 0).sort((a,b) => b.x.rating - a.x.rating);
@@ -1605,7 +1618,7 @@ function registerIt() { const id = `trip-${trip.city.id}-${trip.start}`;
   deletedNote = r.removed.length ? `${r.removed.map(x => `${C(x.c).name} (${x.when})`).join(', ')} ${r.removed.length>1?'were':'was'} deleted because ${r.removed.length>1?'they weren’t':'it wasn’t'} saved.` : '';
   if (deletedNote) setTimeout(() => toast(deletedNote), 2800); }
 function itBanner() { const e = ITS.find(x => x.trip === trip), b = $('#itSave');
-  if (!e) { b.hidden = true; return; } b.hidden = false;
+  if (!e || !trip.start || !TL.saveNoticeDue(TL.tripPhase(trip.start, trip.nights, today))) { b.hidden = true; return; } b.hidden = false;
   b.className = 'banner ' + (e.saved ? 'ok' : 'warn');
   b.innerHTML = e.saved ? `<p><b>Saved to your profile.</b> This itinerary will be kept.</p><button class="link" type="button" data-save="${e.id}" data-v="0">Unsave</button>`
     : `<p><b>Want to keep this itinerary?</b> ${RULE}${deletedNote ? ' ' + E(deletedNote) : ''}</p><button class="btn go" type="button" data-save="${e.id}" data-v="1">Save itinerary</button>`; }
@@ -1737,7 +1750,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-prof
 /* edit profile */
 let draft = null;
 function edPaint() { $('#edAv').innerHTML = draft.photo ? `<span class="av xl" aria-hidden="true"><img src="${draft.photo}" alt=""></span>` : av(draft.name || '?','var(--peach)').replace('class="av"','class="av xl"');
-  $$('[data-ed]').forEach(el => styleChips(el, el.dataset.ed, draft[el.dataset.ed], false)); $('#edKmOut').textContent = draft.maxKm + ' km'; }
+  $$('[data-ed]').forEach(el => styleChips(el, draft, false)); $('#edKmOut').textContent = draft.maxKm + ' km'; }
 $('#profile').addEventListener('click', e => { if (!e.target.closest('#edOpen')) return;
   draft = {...ME, file:null, vibes:new Set(ME.vibes), prefs:new Set(ME.prefs), diet:new Set(ME.diet)};
   const own = LIVE && window.TRAVELLER_CONFIG.local; $('#edUserBox').hidden = !own; $('#edUser').value = ME.handle || '';
@@ -1748,7 +1761,7 @@ $('#profile').addEventListener('click', e => { if (!e.target.closest('#edOpen'))
 // first sign-in: ask for location and travel style straight away
 function setupIfNew() { if (!ME.isNew) return; ME.isNew = false; location.hash = 'profile'; show();
   setTimeout(() => { const b = $('#edOpen'); if (!b) return; b.click(); $('#edTitle').textContent = 'Set up your profile'; }, 60); }
-$('#editDlg').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const set = draft[b.closest('[data-ed]').dataset.ed], v = b.dataset.v;
+$('#editDlg').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v, set = setOf(draft, b.closest('[data-ed]').dataset.ed, v);
   set.has(v) ? set.delete(v) : set.add(v); b.setAttribute('aria-pressed', set.has(v)); });
 $('#edPhoto').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; draft.file = f;
   if (!TL.validImage(f)) { $('#edErr').textContent = 'Use a JPG, PNG, GIF or WebP image under 5 MB.'; return; }
