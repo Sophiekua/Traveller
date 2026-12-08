@@ -44,3 +44,27 @@ test('bookable places get their booking page from their own website', async () =
     assert.equal(asked.length, 1);
   } finally { global.fetch = saved; process.env = env; }
 });
+
+async function cached(query, { row, answer = { features: [{ properties: { name: 'Louvre', website: 'https://www.louvre.fr/', opening_hours: 'Mo-Su 09:00-18:00' } }] } } = {}) {
+  const saved = global.fetch, env = { ...process.env }, calls = [], puts = [];
+  process.env.GEOAPIFY_KEY = 'g';
+  global.fetch = async u => { calls.push(String(u)); return { ok: true, status: 200, json: async () => answer }; };
+  const r = res();
+  try { await D({ method: 'GET', query }, r, { cacheGet: async (c, k) => (calls.push('db:' + c + ':' + k), row), cachePut: async (c, k, d) => { puts.push([c, k, d]); } }); }
+  finally { global.fetch = saved; process.env = env; }
+  return { r, calls, puts };
+}
+
+test('details come from our database first, so Geoapify is only asked once per place', async () => {
+  const hit = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { row: { hours: 'Tu-Su 09:00-18:00', website: 'https://www.louvre.fr/', phone: '' } });
+  assert.deepEqual(hit.r.body, { hours: 'Tu-Su 09:00-18:00', website: 'https://www.louvre.fr/' });
+  assert.deepEqual(hit.calls, ['db:paris:louvre'], 'no Geoapify call');
+  const miss = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' });
+  assert.deepEqual(miss.r.body, { website: 'https://www.louvre.fr/', hours: 'Mo-Su 09:00-18:00' });
+  assert.equal(miss.calls.filter(u => u.startsWith('https://api.geoapify.com/')).length, 1);
+  assert.deepEqual(miss.puts, [['paris', 'louvre', { website: 'https://www.louvre.fr/', hours: 'Mo-Su 09:00-18:00' }]], 'saved for next time');
+  const none = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { answer: { features: [] } });
+  assert.deepEqual(none.puts, [['paris', 'louvre', {}]], '“nothing found” is saved too');
+  const bad = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { row: { website: 'javascript:alert(1)', hours: '<b>' } });
+  assert.deepEqual(bad.r.body, {}, 'cached rows are checked again before use');
+});
