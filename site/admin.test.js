@@ -69,3 +69,26 @@ test('admin.html: no inline scripts or handlers, labelled fields, a main landmar
   for (const [, id] of html.matchAll(/<input[^>]*\sid="([^"]+)"/g)) assert.match(html, new RegExp(`for="${id}"`), 'label for #' + id);
   assert.doesNotMatch(html, /Travell3r|kuasspam/i, 'no admin password or email in the page');
 });
+
+test('reportCounts counts reports by status, and the Reports tab says how many are new', () => {
+  const c = K.reportCounts({ new: 3, in_progress: 1, resolved: 7 });
+  assert.deepEqual(c, { new: 3, in_progress: 1, resolved: 7, open: 4 });
+  assert.deepEqual(K.reportCounts(null), { new: 0, in_progress: 0, resolved: 0, open: 0 });
+  assert.equal(K.reportsTab(c), 'Reports (3 new)');
+  assert.equal(K.reportsTab(K.reportCounts({})), 'Reports');
+});
+
+test('reportStatus names each status in words and only allows the three real ones', () => {
+  assert.deepEqual(K.REPORT_STATUSES.map(s => s.id), ['new', 'in_progress', 'resolved']);
+  assert.equal(K.reportStatus('in_progress'), 'In progress');
+  assert.equal(K.reportStatus('resolved'), 'Resolved');
+  assert.equal(K.reportStatus('weird'), 'New');
+});
+
+test('admin.html has a Reports tab with a status filter, and loads report.js for category names', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
+  assert.match(html, /<a href="#reports" data-tab="reports"/);
+  assert.match(html, /data-panel="reports"/);
+  assert.match(html, /<label for="repShow">/);
+  assert.ok(html.indexOf('src="report.js"') > -1 && html.indexOf('src="report.js"') < html.indexOf('src="admin.js"'));
+});

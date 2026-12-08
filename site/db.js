@@ -25,6 +25,8 @@
     // Traveller Plus: this traveller's own plan (see my_plan). Payments themselves go through /api/checkout.
     async myPlan() { return ok(await sb.rpc('my_plan')); },
     async isAdmin() { try { return !!ok(await sb.rpc('is_admin')); } catch (e) { return false; } },
+    // Report a problem (report.js). Row level security only lets a traveller add reports and read their own.
+    async report(row) { return ok(await sb.from('problem_reports').insert(row)); },
 
     async myProfile() { return ok(await sb.from('profiles').select('*').eq('id', this.user.id).single()); },
     async updateProfile(patch) { return ok(await sb.from('profiles').update(patch).eq('id', this.user.id).select().single()); },
