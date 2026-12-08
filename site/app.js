@@ -661,17 +661,24 @@ const LINK_ICON = {map:'map', web:'globe', book:'ticket', src:'list'};
 // Map, Website and Book as buttons: big enough to tap, Book filled so it stands out.
 const placeButtons = o => '<div class="obtns">' + TL.linkList(o, TL.mapsUrl(o.name, cityOf(o).name)).map(l =>
   `<a href="${E(l.url)}" class="ob ob-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${ico(LINK_ICON[l.t])}<span>${E(l.t === 'book' ? 'Book now' : l.label)}</span><span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</div>';
+// Opening and closing times, when the place's details have them (OpenStreetMap via /api/details). Today first, the week on request.
+function hoursBlock(o) { const d = isFinite(o.lat) && isFinite(o.lon) ? detailsFor(o, cityOf(o).id) : null, v = d && TL.hoursView(d.hours, new Date()); if (!v) return '';
+  if (!v.rows.length) return `<div class="ohours">${ico('clock')}<div><b>Opening times</b><p>${E(v.raw)}</p></div></div>`;
+  return `<details class="ohours"><summary>${ico('clock')}<span><b>${E(v.today)}</b><span class="meta">See the week</span></span></summary>
+    <table><caption class="sr">Opening times for ${E(o.name)}</caption><tbody>${v.rows.map(r => `<tr${r.today ? ' class="today" aria-current="date"' : ''}><th scope="row">${r.day}</th><td>${E(r.text)}</td></tr>`).join('')}</tbody></table></details>`; }
 function optDetails(o) { const v = votesOf(o), mine = v.includes(SELF), size = members().length, r = OPT_R[o.id] || TL.scorePlace(o, groupTastes(trip)), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
   const why = E(TL.whyText(r, size)), badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   const from = o.src==='list' ? ['list','Your list'] : o.src==='community' ? ['people','Other travellers'] : o.src==='db' ? ['people','Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
   const pb = priceBits(o), dist = mid ? TL.km(mid, o) : km, place = from && !o.exact ? tile('pin', 'Where', 'To confirm', o.where ? E(o.where) : 'Check the map') : tile('pin', 'Where', `${dist.toFixed(1)} km`, `from ${mid ? 'your stays' : 'the centre'}${o.where ? ' · ' + E(o.where) : ''}`);
   return `<div class="odet" style="--kc:${KCOL[o.kind] || KCOL.activity}">
-   ${pics.length ? carousel(pics, `Traveller photos of ${o.name}`, true) : `<div class="ohero" aria-hidden="true"><span class="hb hb1"></span><span class="hb hb2"></span><span class="hicon">${ico(o.kind)}</span></div>`}
+   <div class="ograb" aria-hidden="true"></div><div class="ohero" aria-hidden="true"><span class="hb hb1"></span><span class="hb hb2"></span><span class="hicon">${ico(o.kind)}</span></div>
    <div class="otags"><span class="pill k k-${o.kind}">${ico(o.kind)}${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>
    <h2 id="odTitle">${E(o.name)}</h2><p class="oblurb2">${E(o.blurb)}</p>
    ${why ? `<p class="owhy">${ico('people')}<span>${why}</span></p>` : ''}
    <ul class="otiles">${tile(pb.icon, 'Price', pb.main, pb.sub, pb.cls)}${place}${info && info.n ? tile('star', 'Rating', info.rating.toFixed(1), `from ${info.n} traveller${info.n > 1 ? 's' : ''}`, 'rated') : ''}${from ? tile(from[0], 'Found on', from[1], '') : ''}</ul>
+   ${hoursBlock(o)}
    ${placeButtons(o)}
+   ${pics.length ? `<section class="ophotos" aria-labelledby="odPh"><h3 id="odPh">${ico('slides')}Photos from travellers <span class="meta">${pics.length}</span></h3>${carousel(pics, `Traveller photos of ${o.name}`, true)}</section>` : ''}
    <footer class="ofoot"><span class="ovoters"><span class="avs">${avsOf(v)}</span><span class="meta">${v.length ? `${v.length} vote${v.length === 1 ? '' : 's'}` : 'No votes yet'}</span></span>
     <button type="button" class="vote big" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ <span aria-hidden="true">${mine ? 'Voted' : 'Vote'}</span></button></footer></div>`; }
 function paintOptDlg() { const d = $('#optDlg'), o = d && d.open && trip && trip.options.find(x => x.id === optDlgId); if (!o) return;
@@ -685,6 +692,18 @@ $('#optDlg').addEventListener('close', () => { const id = optDlgId; optDlgId = n
 // A click on the dimmed backdrop closes it too.
 $('#optDlg').addEventListener('click', e => { if (e.target === e.currentTarget) { const r = e.currentTarget.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close(); } });
+// Phones: the pop-up is a sheet. Swipe up to fill the screen, swipe down (from the top of its content) to close. The × button does the same job for everyone.
+const SHEET = {y0:null, dy:0, top:0};
+const isSheet = () => matchMedia('(max-width:560px)').matches;
+$('#optDlg').addEventListener('touchstart', e => { const d = e.currentTarget; if (!isSheet() || e.touches.length !== 1 || e.target.closest('.car-track,a,button,summary')) { SHEET.y0 = null; return; }
+  SHEET.y0 = e.touches[0].clientY; SHEET.dy = 0; SHEET.top = d.scrollTop; d.classList.add('dragging'); }, {passive:true});
+$('#optDlg').addEventListener('touchmove', e => { if (SHEET.y0 == null) return; const d = e.currentTarget; SHEET.dy = e.touches[0].clientY - SHEET.y0;
+  // Pulling down from the top drags the sheet with your finger; anything else scrolls as normal.
+  if (SHEET.dy > 0 && SHEET.top <= 0 && d.scrollTop <= 0) { e.preventDefault(); d.style.transform = `translateY(${SHEET.dy}px)`; } }, {passive:false});
+$('#optDlg').addEventListener('touchend', e => { if (SHEET.y0 == null) return; const d = e.currentTarget, dy = SHEET.dy; SHEET.y0 = null; d.classList.remove('dragging'); d.style.transform = '';
+  const act = TL.sheetSwipe(dy, SHEET.top, d.classList.contains('full'));
+  if (act === 'close') d.close(); else if (act === 'full') d.classList.add('full'); });
+$('#optDlg').addEventListener('close', e => { e.currentTarget.classList.remove('full'); e.currentTarget.style.transform = ''; });
 $('#odBody').addEventListener('click', e => { const b = e.target.closest('[data-vote]'); if (b) { toggleVote(b.dataset.vote); paintOptDlg(); } });
 function toggleVote(id) { const v = trip.votes[id] = trip.votes[id] || [], i = v.indexOf(SELF); i < 0 ? v.push(SELF) : v.splice(i,1); if (LIVE) liveVote(id, i < 0);
   syncMajority(trip); renderOptions(); }
