@@ -1,4 +1,4 @@
--- Run on a scratch Postgres 16: admin_stubs.sql, migrations/20261207110000_admin.sql, migrations/20261208020000_problem_reports.sql, then this file.
+-- Run on a scratch Postgres 16: admin_stubs.sql, migrations/20261207110000_admin.sql, migrations/20261208020100_problem_reports.sql, then this file.
 -- Travellers act as the "authenticated" role, so row level security and column grants are really tested.
 \set ON_ERROR_STOP 1
 grant usage on schema auth to authenticated; grant select, update on auth.cur to authenticated;
