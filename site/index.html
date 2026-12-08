@@ -408,6 +408,17 @@ dialog{max-height:90vh;overflow:auto}
 @media(max-width:600px){.phead{grid-template-columns:auto minmax(0,1fr)}.phead>div:last-child{grid-column:1/-1}}
 dialog{border:0;border-radius:14px;padding:24px;max-width:min(520px,92vw);background:var(--card);color:var(--ink);box-shadow:0 20px 50px #1e2b2f26}
 dialog::backdrop{background:#1e2b2f66}
+#pcDlg{width:min(720px,94vw);max-width:none;padding:32px}
+#pcDlg h2{font-size:1.75rem;margin:0 0 6px}
+#pcDlg .rb{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:18px}
+#pcDlg .rb .stars{grid-column:1/-1;gap:4px}
+#pcDlg .rb .stars label{font-size:40px;padding:6px 4px}
+#pcDlg .th{display:block}
+#pcDlg .th img{width:100%;height:auto;aspect-ratio:1;border-radius:14px}
+#pcDlg .th .lock{left:8px;bottom:8px;font-size:13px;padding:2px 8px;border-radius:6px}
+#pcDlg .addph{display:grid;place-items:center;aspect-ratio:1;border-radius:14px;font-size:1.05rem}
+#pcDlg .chips{margin-top:24px}#pcDlg .chips .btn{min-width:140px;min-height:52px;font-size:1.05rem}
+@media(max-width:560px){#pcDlg{width:100vw;min-height:75vh;max-height:92vh;margin:auto 0 0;border-radius:24px 24px 0 0;padding:24px 18px}#pcDlg .rb{grid-template-columns:repeat(2,1fr)}#pcDlg .rb .stars label{font-size:36px}}
 dialog[open]{animation:rise .3s ease}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:800;max-width:90vw;transition:opacity .3s;opacity:0;pointer-events:none}
 .toast.on{opacity:1}
