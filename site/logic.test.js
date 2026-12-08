@@ -1599,3 +1599,14 @@ test('linkList: Map, then Website, then Book; your own link is called Website; b
   assert.deepEqual(L.linkList({source:['Foursquare', 'https://foursquare.com/v/1']}, map)[1], {t:'src', label:'Source: Foursquare', url:'https://foursquare.com/v/1'});
   assert.deepEqual(L.linkList({web:'http://a.my/', book:'javascript:x', source:['Your link', 'ftp://x']}, map), [{t:'map', label:'Map', url:map}], 'https only');
 });
+
+test('dbVibes makes picked styles safe for the places database: no accents, allowed characters, 8 at most', () => {
+  assert.deepEqual(L.dbVibes(['Relaxed', 'Coffee & cafés', 'Bad<tag>', 'Relaxed']), ['Relaxed', 'Coffee & cafes']);
+  assert.equal(L.dbVibes(Array.from({ length: 12 }, (_, i) => 'Vibe ' + 'abcdefghijkl'[i])).length, 8);
+  assert.deepEqual(L.dbVibes(null), []);
+});
+
+test('fromDbVibes turns stored vibes back into style names', () => {
+  assert.deepEqual(L.fromDbVibes(['Coffee & cafes', 'Relaxed', 'Unknown thing']), ['Coffee & cafés', 'Relaxed']);
+  assert.deepEqual(L.fromDbVibes(undefined), []);
+});
