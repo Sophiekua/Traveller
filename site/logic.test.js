@@ -917,15 +917,28 @@ test('setRates takes live exchange rates, ignoring junk and anything far from th
   L.setRates({ EUR: before });
 });
 
-test('dueCheckin only asks while the trip is on: from 6pm on day 1 until the end of the day after the last day', () => {
+test('dueCheckin asks from 6pm on day 1 until 7 days after the last day', () => {
   const at = (d, h) => new Date(2030, 4, d, h);
   assert.equal(L.dueCheckin('2030-05-01', 3, [], at(1, 17)), -1, 'day 1 not over yet');
   assert.equal(L.dueCheckin('2030-05-01', 3, [], at(1, 18)), 0);
   assert.equal(L.dueCheckin('2030-05-01', 3, [0], at(3, 9)), 1);
   assert.equal(L.dueCheckin('2030-05-01', 3, [0, 1], at(4, 22)), 2, 'morning after the last day still counts');
   assert.equal(L.dueCheckin('2030-05-01', 3, [0, 1, 2], at(4, 9)), -1);
-  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(5, 9)), -1, 'trip over: no check-in needed');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(5, 9)), 0, 'trip over, but missed days can still be checked in');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [0], at(10, 23)), 1, 'the 7th day after the trip ends still counts');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(11, 0)), -1, 'a week after the trip: closed');
   assert.equal(L.dueCheckin('2030-05-01', 3, [], new Date(2030, 3, 20)), -1, 'not started');
+});
+
+test('checkinOpen: from the first day until the end of the 7th day after the last day', () => {
+  const at = (d, h) => new Date(2030, 4, d, h);
+  assert.equal(L.checkinOpen('2030-05-01', 3, new Date(2030, 3, 30, 23)), false);
+  assert.equal(L.checkinOpen('2030-05-01', 3, at(1, 0)), true);
+  assert.equal(L.checkinOpen('2030-05-01', 3, at(10, 23)), true);
+  assert.equal(L.checkinOpen('2030-05-01', 3, at(11, 0)), false);
+  assert.equal(L.checkinOpen('bad', 3, at(2, 0)), false);
+  assert.equal(L.CHECKIN_GRACE_DAYS, 7);
+  assert.equal(L.tripOn('2030-05-01', 3, at(5, 9)), false, 'the trip itself is still over');
 });
 
 test('tripOn is true from the first day until the end of the day after the last', () => {
