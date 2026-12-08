@@ -440,13 +440,12 @@ function styleChips(el, obj, open) { const k = el.dataset[chipKey(el)]; if (k !=
   if (v.more || isOpen) el.insertAdjacentHTML('beforeend', `<button type="button" class="chip more" data-more aria-expanded="${isOpen}">${isOpen ? 'Show fewer' : `+${v.more} more${v.hiddenPicked ? ` <span class="meta">(${v.hiddenPicked} picked)</span>` : ''}`}</button>`); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-more]'); if (!b) return; const el = b.parentElement, k = chipKey(el), s = k && SF_SETS[k]();
   if (!s) return; styleChips(el, s, el.dataset.open !== '1'); el.querySelector('[data-more]').focus(); });
-const ICON0 = TL.styleIcon('');
+const ICON0 = TL.styleIcon(''), sIco = k => `<svg class="si" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${(window.SI || {})[k] || ''}</svg>`;
 // Travel style tags shown as icons; each one's name slides out on hover, keyboard focus or tap, and screen readers always hear it.
 // list: style names, or [name, icon] pairs. same: marks tags you share.
-const MODE_ICON = {walk:'🚶', cycle:'🚲', transit:'🚌', car:'🚕'};
 const styTags = (list, label, same) => `<ul class="stys" aria-label="${E(label)}">${list.map(x => { const [n, i] = Array.isArray(x) ? x : [x, TL.styleIcon(x)];
-  return `<li class="sty${same && same(n) ? ' same' : ''}" tabindex="0"><span class="ei" aria-hidden="true">${i}</span><span class="lbl">${E(n)}${same && same(n) ? '<span class="sr"> (you both like this)</span>' : ''}</span></li>`; }).join('')}</ul>`;
-function chipSet(el, all, set) { el.innerHTML = all.map(v => { const i = TL.styleIcon(v); return `<button type="button" class="chip" aria-pressed="${set.has(v)}" data-v="${E(v)}">${i !== ICON0 ? `<span class="ei" aria-hidden="true">${i}</span>` : ''}${E(v)}</button>`; }).join(''); }
+  return `<li class="sty${same && same(n) ? ' same' : ''}" tabindex="0">${sIco(i)}<span class="lbl">${E(n)}${same && same(n) ? '<span class="sr"> (you both like this)</span>' : ''}</span></li>`; }).join('')}</ul>`;
+function chipSet(el, all, set) { el.innerHTML = all.map(v => { const i = TL.styleIcon(v); return `<button type="button" class="chip" aria-pressed="${set.has(v)}" data-v="${E(v)}">${i !== ICON0 ? sIco(i) : ''}${E(v)}</button>`; }).join(''); }
 function renderDetails() { steps(); const t = trip;
   const multi = t.multi || t.stops.length > 1;
   $('#detSub').textContent = `${multi ? t.stops.map(s => C(s.id).name).join(' → ') : `${t.city.name}, ${t.city.country}`}${t.nights === 0 ? ', day trip' : ''}. We filled this in from your saved travel style.`;
@@ -1577,7 +1576,7 @@ function renderProfile() {
     <p class="hint" style="margin-top:8px">${got} of ${rw.length} stickers.${nx ? ` Next: ${nx.name}.` : ' All collected!'} Tap a sticker to see it.</p>`;
   stkData = {rw, mine, name:u.n};
   $('#prSaved').hidden = !mine; if (mine) renderSavedList();
-  $('#prStyle').innerHTML = styTags(mine ? [...ME.vibes, ...ME.prefs, ...ME.diet, [`${MODE_N[ME.mode]}, up to ${ME.maxKm} km`, MODE_ICON[ME.mode] || '🧭']] : STY[h] || [], 'Travel style');
+  $('#prStyle').innerHTML = styTags(mine ? [...ME.vibes, ...ME.prefs, ...ME.diet, [`${MODE_N[ME.mode]}, up to ${ME.maxKm} km`, TL.modeIcon(ME.mode)]] : STY[h] || [], 'Travel style');
   const src = mine ? itemsAll() : (HIST[h] || []).flatMap(t => t.items.map(x => ({x, city:C(t.c).name, c:t.c})));
   const pics = mine ? TL.profilePhotos(src) : (FRPH[h] || []);
   const rated = src.filter(o => o.x.rating > 0).sort((a,b) => b.x.rating - a.x.rating);

@@ -146,11 +146,11 @@ textarea{min-height:96px;resize:vertical}
 .sfind{display:grid;gap:6px;margin-bottom:14px}.sfind label{margin:0}.sfind input{padding-left:42px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 14px 50%/18px}.sfind .hint{margin:0}.sflist{list-style:none;margin:0;padding:6px;display:flex;flex-wrap:wrap;gap:6px;border:1px dashed var(--line);border-radius:16px;background:var(--card);animation:ixIn .2s ease}.sflist[hidden]{display:none}.sflist li[role=option]{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);font-weight:700;cursor:pointer;transition:transform .15s,background .15s}.sflist li[role=option]::before{content:"+";font-weight:800;color:var(--act)}.sflist li[role=option]:hover,.sflist li[aria-selected=true]{background:var(--sky);border-color:var(--act);transform:translateY(-1px)}.sflist .hint{font-weight:600;font-size:12px}.sflist .sfnone{padding:8px 10px;color:var(--soft)}.chip.new{animation:pop .5s ease}
 .chip[aria-pressed=true],.chip[aria-checked=true]{background:var(--sky);border-color:var(--act);color:var(--ink)}
 .stys{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.frst{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.frst .stys{gap:6px}
-.sty{display:inline-flex;align-items:center;min-width:40px;height:40px;padding:0 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px;cursor:default;transition:background .2s,transform .2s}
-.sty .ei{font-size:19px;line-height:1;width:22px;text-align:center}.sty .lbl{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .3s ease,opacity .2s,margin .3s}
+.sty{display:inline-flex;align-items:center;line-height:1;min-width:40px;height:40px;padding:0 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px;cursor:default;transition:background .2s,transform .2s}
+.si{width:22px;height:22px;flex:none;fill:none;stroke:#1e2b2f;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.sty .lbl{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .3s ease,opacity .2s,margin .3s}
 .sty:hover,.sty:focus{background:var(--sky);transform:translateY(-1px)}.sty:hover .lbl,.sty:focus .lbl{max-width:16em;opacity:1;margin-left:6px}.sty:focus-visible{outline:3px solid var(--act);outline-offset:2px}
-.sty.same{border-color:var(--act)}.frst .sty{height:34px;min-width:34px;padding:0 6px}.frst .sty .ei{font-size:16px}
-.chip .ei{margin-right:6px;font-size:1.05em}
+.sty.same{border-color:var(--act)}.frst .sty{height:34px;min-width:34px;padding:0 6px}.frst .sty .si{width:19px;height:19px}
+.chip .si{width:20px;height:20px;margin:-2px 6px -2px 0;vertical-align:middle}
 .itbar{position:sticky;top:var(--toph,0px);z-index:15;margin:-6px calc(-1 * 12px) 14px;padding:8px 12px;border-radius:0 0 18px 18px;transition:background .2s,box-shadow .2s}
 .itbar.stuck{background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 16px rgba(20,40,40,.08)}
 @media(max-width:560px){.itbar.stuck .modepick{display:none}}
@@ -752,6 +752,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
 <script src="config.js"></script>
 <script src="airports.js"></script>
 <script src="logic.js"></script>
+<script src="styleicons.js"></script>
 <script src="notices.js"></script>
 <script src="app.js"></script>
 </body>

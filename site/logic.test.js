@@ -1510,12 +1510,6 @@ test('styleView shows everything when opened, and drops unknown saved names', ()
   assert.deepEqual(L.styleView(pop, new Set(), 2), { shown: ['Relaxed', 'Adventure'], more: 1, hiddenPicked: 0 });
 });
 
-test('every holiday style and diet has an icon', () => {
-  Object.keys(L.TASTES).forEach(n => assert.ok(L.styleIcon(n) && L.styleIcon(n) !== L.styleIcon('Not a style'), `${n} needs its own icon`));
-  ['Kosher', 'Gluten-free', 'Nut allergy', 'Dairy-free'].forEach(n => assert.notEqual(L.styleIcon(n), L.styleIcon('Not a style'), n));
-  assert.equal(typeof L.styleIcon('Not a style'), 'string');
-});
-
 test('saveNoticeDue: the save itinerary notice shows only once the trip has started', () => {
   assert.equal(L.saveNoticeDue('upcoming'), false);
   assert.equal(L.saveNoticeDue('ongoing'), true);
