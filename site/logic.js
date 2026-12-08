@@ -108,6 +108,28 @@
   }
   const carouselPageOf = (di, per = 5) => Math.max(0, Math.floor(di / per));
   // Claude's extra ideas for an itinerary: real map points in one of the trip's cities, nothing already planned, at most 6.
+  // The group's tastes for Claude: the trip's style, each traveller's own (no names), and dietary needs. Trimmed and capped.
+  function groupBody(g) {
+    const list = (x, n) => [...new Set([...(x && typeof x[Symbol.iterator] === 'function' && typeof x !== 'string' ? x : [])]
+      .map(v => String(v == null ? '' : v).replace(/[\s<>]+/g, ' ').trim().slice(0, 30)).filter(Boolean))].slice(0, n);
+    g = g || {};
+    return { trip: list(g.trip, 12), people: [...(Array.isArray(g.people) ? g.people : [])].map(p => list(p, 12)).filter(p => p.length).slice(0, 12), diet: list(g.diet, 8) };
+  }
+  // What Claude reads about the group. Falls back to the older flat "tastes" list.
+  function tasteText(b) {
+    b = b || {};
+    const g = groupBody(b.group), budget = /^[1-4]$/.test(String(b.budget)) ? Number(b.budget) : 0, out = [];
+    if (g.trip.length || g.people.length || g.diet.length) {
+      if (g.trip.length) out.push('Trip style: ' + g.trip.join(', ') + '.');
+      if (g.people.length) out.push('Each traveller’s tastes (find something for each traveller, not just the majority): ' + g.people.map((p, i) => `Traveller ${i + 1}: ${p.join(', ')}`).join('; ') + '.');
+      if (g.diet.length) out.push('Dietary needs: ' + g.diet.join(', ') + '. Food places must suit these.');
+    } else {
+      const flat = groupBody({ trip: b.tastes }).trip;
+      out.push('Their tastes: ' + (flat.join(', ') || 'not given') + '.');
+    }
+    if (budget) out.push(`Budget level: ${budget} (1 cheap to 4 splurge).`);
+    return out.join('\n');
+  }
   function cleanIdeas(list, have, cities) {
     const seen = new Set((have || []).map(placeKey)), out = [];
     for (const x of Array.isArray(list) ? list : []) {
@@ -1240,6 +1262,6 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  const api = { navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, chipView, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { groupBody, tasteText, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, chipView, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

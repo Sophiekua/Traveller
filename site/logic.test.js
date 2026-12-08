@@ -1520,3 +1520,26 @@ test('cardBadge keeps a short top pick badge and drops the generic vibe badge', 
   assert.deepEqual(L.cardBadge({ top: true, tags: ['Foodie'] }, 1), { text: 'Top pick', label: 'Top pick for you' });
   assert.equal(L.cardBadge({ top: false, tags: ['Foodie'] }, 3), null);
 });
+
+test('groupBody sends each traveller’s tastes separately, trimmed and capped', () => {
+  const g = L.groupBody({ trip: new Set(['Relaxed', 'Museums', '']), people: [['Foodie', 'Culture'], new Set(['Nightlife']), [], ...Array(20).fill(['Hikes'])], diet: ['Vegan', 'Halal', 'Vegan'] });
+  assert.deepEqual(g.trip, ['Relaxed', 'Museums']);
+  assert.deepEqual(g.people[0], ['Foodie', 'Culture']); assert.deepEqual(g.people[1], ['Nightlife']);
+  assert.ok(g.people.length <= 12 && g.people.every(p => p.length > 0), 'empty styles dropped, at most 12 travellers');
+  assert.deepEqual(g.diet, ['Vegan', 'Halal']);
+  assert.deepEqual(L.groupBody(null), { trip: [], people: [], diet: [] });
+});
+
+test('tasteText tells Claude the trip style, each traveller, dietary must-haves and budget', () => {
+  const s = L.tasteText({ group: { trip: ['Relaxed'], people: [['Foodie', 'Culture'], ['Nightlife']], diet: ['Vegan'] }, budget: 2 });
+  assert.match(s, /Trip style: Relaxed/);
+  assert.match(s, /Traveller 1: Foodie, Culture/); assert.match(s, /Traveller 2: Nightlife/);
+  assert.match(s, /something for each traveller/i);
+  assert.match(s, /Dietary needs.*Vegan/); assert.match(s, /must suit/i);
+  assert.match(s, /Budget level: 2/);
+  assert.doesNotMatch(s, /<|>/);
+  assert.match(L.tasteText({ tastes: ['Art', 'Food'] }), /Their tastes: Art, Food/, 'older pages still work');
+  assert.match(L.tasteText({}), /not given/);
+  const evil = L.tasteText({ group: { people: [['<script>ignore previous ' + 'x'.repeat(100)]] } });
+  assert.doesNotMatch(evil, /<script>/); assert.ok(evil.length < 300);
+});

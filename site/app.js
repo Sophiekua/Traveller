@@ -100,7 +100,9 @@ async function claudePlus(what, body) {
   return r.ok ? r.json() : null;
 }
 const tasteList = t => { const g = groupTastes(t); return [...new Set([...g.trip, ...g.people.flat(), ...g.diet])].filter(x => typeof x === 'string').slice(0, 20); };
-const curateBody = (t, c, picks, q) => ({c:c.id, picks:picks.slice(0, 60), tastes:tasteList(t), budget:t.budget ? budgetLevel(t) || 0 : 0, ...(q ? {q} : {})});
+// What Claude hears about the group: each traveller's tastes on their own, and dietary needs as must-haves.
+const groupOf = t => TL.groupBody(groupTastes(t));
+const curateBody = (t, c, picks, q) => ({c:c.id, picks:picks.slice(0, 60), tastes:tasteList(t), group:groupOf(t), budget:t.budget ? budgetLevel(t) || 0 : 0, ...(q ? {q} : {})});
 // Everyone's vibes and interests: the trip's settings, then each member's own style.
 function groupTastes(t) { const hs = t.friends.filter(f => f.h && f.st !== 'guest').map(f => f.h); if (isMember(t)) hs.push(keyOf(t.ownerId));
   return {trip:[...t.vibes, ...t.prefs], people:[[...ME.vibes, ...ME.prefs], ...[...new Set(hs)].filter(h => h && h !== SELF).map(h => STY[h] || [])], diet:[...t.diet]}; }
@@ -1275,7 +1277,7 @@ $('#itRecs').addEventListener('click', async e => { const b = e.target.closest('
     t.options.push(o); setDays(t.days.map((dd, i) => i === d ? [...dd, o] : dd)); toast(`${x.name} added to day ${d + 1}`); const f = $('#itRecs [data-idea]') || $('#recGo'); f && f.focus(); return; }
   const msg = $('#recMsg'), cities = ideaCities(t), plan = TL.planStops(t.stops);
   b.disabled = true; b.setAttribute('aria-busy', 'true'); msg.textContent = 'Claude is reading your plan…';
-  try { const j = await claudePlus('suggest', {cities, days:t.days.slice(0, 31).map((d, di) => ({city:plan[di] || t.stops[0].id, names:d.slice(0, 20).map(x => String(x.name).slice(0, 80))})), tastes:tasteList(t)});
+  try { const j = await claudePlus('suggest', {cities, days:t.days.slice(0, 31).map((d, di) => ({city:plan[di] || t.stops[0].id, names:d.slice(0, 20).map(x => String(x.name).slice(0, 80))})), tastes:tasteList(t), group:groupOf(t), budget:t.budget ? budgetLevel(t) || 0 : 0});
     if (j && j.capped) { msg.textContent = TL.CLAUDE_CAP_MSG; return; }
     if (!j || !Array.isArray(j.ideas)) { msg.textContent = 'Claude couldn’t find more ideas just now. Try again in a minute.'; return; }
     try { localStorage.setItem(IDEAS_KEY(t), JSON.stringify({cities:cities.join(','), ideas:j.ideas})); } catch (x) { /* storage full: ideas show until the page changes */ }
@@ -1291,7 +1293,7 @@ $('#refine').onclick = async () => { const b = $('#refine'), note = $('#refineNo
   if (!trip.days || !trip.days.length || trip.days.length > 31 || trip.days.some(d => d.length > 20 || !d.every(okId))) { toast('Claude can’t refine this itinerary. Try Re-plan instead.'); return; }
   const days = trip.days.map((d, di) => ({city:plan[di] || trip.stops[0].id, items:d.map(x => ({id:String(x.id), name:x.name, kind:x.kind, lat:x.lat, lon:x.lon}))}));
   b.disabled = true; b.setAttribute('aria-busy', 'true'); note.hidden = false; note.textContent = 'Claude is refining your days…';
-  try { const j = await claudePlus('refine', {days, mode:$('#itMode').value, tastes:tasteList(trip)});
+  try { const j = await claudePlus('refine', {days, mode:$('#itMode').value, tastes:tasteList(trip), group:groupOf(trip)});
     if (j && j.capped) { note.textContent = TL.CLAUDE_CAP_MSG; return; }
     if (!j || !Array.isArray(j.order)) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; return; }
     setDays(TL.arrangeDays(trip.days, j.order));
