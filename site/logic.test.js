@@ -1610,3 +1610,30 @@ test('fromDbVibes turns stored vibes back into style names', () => {
   assert.deepEqual(L.fromDbVibes(['Coffee & cafes', 'Relaxed', 'Unknown thing']), ['Coffee & cafés', 'Relaxed']);
   assert.deepEqual(L.fromDbVibes(undefined), []);
 });
+
+test('hoursView: a week of opening times from Monday, with today marked; raw text when it can’t be read', () => {
+  const wed = new Date(2030, 4, 1, 12); // 1 May 2030 is a Wednesday
+  const v = L.hoursView('Mo-Fr 09:00-17:30; Sa 10:00-14:00,15:00-18:00; Su off', wed);
+  assert.deepEqual(v.rows.map(r => r.day), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  assert.equal(v.rows[0].text, '09:00–17:30');
+  assert.equal(v.rows[5].text, '10:00–14:00, 15:00–18:00');
+  assert.equal(v.rows[6].text, 'Closed');
+  assert.deepEqual(v.rows.filter(r => r.today).map(r => r.day), ['Wed']);
+  assert.equal(v.today, 'Open today 09:00–17:30');
+  assert.equal(L.hoursView('Mo-Fr 09:00-17:00; Sa,Su off', new Date(2030, 4, 5)).today, 'Closed today');
+  assert.equal(L.hoursView('Mo-Su 18:00-02:00', wed).rows[0].text, '18:00–02:00', 'past midnight');
+  assert.deepEqual(L.hoursView('24/7', wed).today, 'Open 24 hours today');
+  assert.deepEqual(L.hoursView('Apr-Oct Mo-Su 09:00-18:00', wed), { rows: [], today: '', raw: 'Apr-Oct Mo-Su 09:00-18:00' });
+  assert.equal(L.hoursView('', wed), null);
+  assert.equal(L.hoursView(null, wed), null);
+});
+
+test('sheetSwipe: a firm swipe up fills the screen, a firm swipe down from the top closes, small moves do nothing', () => {
+  assert.equal(L.sheetSwipe(-80, 0, false), 'full');
+  assert.equal(L.sheetSwipe(-80, 0, true), null, 'already full: up just scrolls');
+  assert.equal(L.sheetSwipe(-20, 0, false), null);
+  assert.equal(L.sheetSwipe(120, 0, false), 'close');
+  assert.equal(L.sheetSwipe(120, 0, true), 'close');
+  assert.equal(L.sheetSwipe(120, 300, true), null, 'scrolled down: a swipe down scrolls back up instead');
+  assert.equal(L.sheetSwipe(40, 0, false), null);
+});
