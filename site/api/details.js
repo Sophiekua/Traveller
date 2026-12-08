@@ -1,4 +1,5 @@
 // GET /api/details?c=<city>&lat=&lon=&n=<name>: website, opening hours and phone for a place, from Geoapify (OpenStreetMap).
+// With b=1 (a place people book: classes, tours, tables), its website is opened safely (see check-link.js) to find the booking page.
 // Only answers when the place found at that spot has the same name, so we never show another place's details. Cached 30 days.
 const { CITIES } = require('./places.js');
 
@@ -17,7 +18,7 @@ function fromDetails(json, name) {
   return out;
 }
 
-async function handler(req, res) {
+async function handler(req, res, deps = {}) {
   const q = req.query || {}, id = String(q.c || ''), name = String(q.n || '').trim().slice(0, 80);
   const fail = (code, error) => { res.setHeader('Cache-Control', 'no-store'); return res.status(code).json({ error }); };
   if (req.method && req.method !== 'GET') return fail(405, 'GET only');
@@ -30,7 +31,11 @@ async function handler(req, res) {
     const r = await fetch(`https://api.geoapify.com/v2/place-details?lat=${lat}&lon=${lon}&features=details&lang=en&apiKey=${encodeURIComponent(process.env.GEOAPIFY_KEY)}`, { signal: AbortSignal.timeout(6000) });
     if (!r.ok) throw new Error('Upstream ' + r.status);
     res.setHeader('Cache-Control', 'public, s-maxage=2592000, stale-while-revalidate=86400');
-    return res.status(200).json(fromDetails(await r.json(), name));
+    const out = fromDetails(await r.json(), name);
+    if (out.website && q.b === '1') {
+      try { const c = await (deps.check || require('./check-link.js').check)(out.website, name); if (c && c.ok && typeof c.book === 'string' && /^https:\/\//.test(c.book)) out.book = c.book; }
+      catch (e) { console.error('Booking link:', e.message); } }
+    return res.status(200).json(out);
   } catch (e) { console.error('Details:', e.message); return fail(502, 'Details lookup failed'); }
 }
 

@@ -28,3 +28,19 @@ test('handler answers with details and caches them', async () => {
   assert.equal((await call({ c: 'paris', lat: '40', lon: '2', n: 'Louvre' }, null)).code, 400);
   assert.equal((await call({ c: 'paris', lat: '48.86', lon: '2.33', n: '' }, null)).code, 400);
 });
+
+test('bookable places get their booking page from their own website', async () => {
+  const saved = global.fetch, env = { ...process.env }; process.env.GEOAPIFY_KEY = 'g';
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ features: [{ properties: { name: 'Louvre', website: 'https://www.louvre.fr/' } }] }) });
+  const asked = [], check = async (u, n) => { asked.push([u, n]); return { ok: true, book: 'https://www.louvre.fr/tickets' }; };
+  try {
+    const r = res(); await D({ method: 'GET', query: { c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre', b: '1' } }, r, { check });
+    assert.deepEqual(r.body, { website: 'https://www.louvre.fr/', book: 'https://www.louvre.fr/tickets' });
+    assert.deepEqual(asked, [['https://www.louvre.fr/', 'Louvre']]);
+    const r2 = res(); await D({ method: 'GET', query: { c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' } }, r2, { check });
+    assert.deepEqual(r2.body, { website: 'https://www.louvre.fr/' }, 'not bookable: the site is not opened');
+    const r3 = res(); await D({ method: 'GET', query: { c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre', b: '1' } }, r3, { check: async () => { throw new Error('down'); } });
+    assert.deepEqual(r3.body, { website: 'https://www.louvre.fr/' }, 'a failed check still answers');
+    assert.equal(asked.length, 1);
+  } finally { global.fetch = saved; process.env = env; }
+});
