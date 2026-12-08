@@ -118,6 +118,10 @@ section.blk{margin-bottom:32px}
 .note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px dashed var(--line)}
 .note:first-of-type{border-top:0}
 .note p{flex:1 1 160px}
+.news{list-style:none;margin:0;padding:0}.news li{padding:10px 0;border-top:1px dashed var(--line)}.news li:first-child{border-top:0}.news li[hidden]{display:none}
+.news p{margin:2px 0}.news .pill{margin-left:6px;font-size:12px}.upbody,.news .meta{white-space:pre-line}#updDlg{text-align:center;max-width:420px}#updDlg h2{margin:10px 0 6px}#updDlg .btn{margin-top:14px}
+.upbadge{font-size:40px;line-height:1;animation:upPop .6s cubic-bezier(.3,1.6,.5,1) both}@keyframes upPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.upbadge{animation:none}}
 .note time{font-size:12px}.noticesTop{display:flex;justify-content:flex-end;margin:0 0 2px}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .steps{display:flex;gap:6px;list-style:none;padding:0;margin:18px 0 10px;flex-wrap:wrap;counter-reset:s}
@@ -510,6 +514,8 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
         <div id="waitCi"></div><div id="waitTrips"><div class="note"><span class="av" style="background:#ffc2cc">MI</span><p><b>Mia</b> wants your votes for Tokyo</p><button class="btn sm go" type="button" data-open="tokyo">Vote</button></div></div>
         <div id="notices"></div><div id="homeReq"></div><p class="meta" id="waitEmpty" hidden>You’re all caught up.</p>
       </div>
+      <div class="panel" id="newsBox" hidden><h2 id="h-news">What’s new</h2><ul class="news" id="newsList" aria-labelledby="h-news"></ul>
+        <button class="link" type="button" id="newsMore" aria-expanded="false" aria-controls="newsList" hidden>Show older updates</button></div>
       <div class="panel"><h2>Your travel style</h2><div class="chips" aria-label="Saved preferences" id="homeStyle"></div>
         <p class="meta" style="margin-top:10px">These fill in new trips for you. <a class="link" href="#profile" style="min-height:0;padding:0">Edit in your profile</a></p></div>
       <div class="panel grow"><h2>Help us grow our database!</h2><p class="meta">Know a great place? Add it once and every traveller can find it in their suggestions.</p><button class="btn sm go" type="button" data-grow>Add a place</button></div>
@@ -758,6 +764,9 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div class="tsrow" id="tmItem"><div><label for="tmAt">Start at</label><input id="tmAt" type="time" step="900" aria-describedby="tmAtHint"><p class="hint" id="tmAtHint">Leave empty to fit it around travel.</p></div><div><label for="tmDur">Stay for</label><select id="tmDur"></select></div></div>
   <p class="err" id="tmMsg" role="status" aria-live="polite"></p>
   <div class="chips"><button class="btn go" type="submit">Save</button><button class="btn" type="button" id="tmAuto">Reset</button><button class="btn" type="button" id="tmClose">Cancel</button></div></form></dialog>
+<dialog id="updDlg" aria-labelledby="upTitle" aria-describedby="upText"><div class="upbadge" aria-hidden="true">✨</div>
+  <p class="pill hot">New on Traveller<span id="upVer"></span></p><h2 id="upTitle"></h2><p id="upText" class="upbody"></p><p class="meta" id="upMore"></p>
+  <button class="btn go" type="button" data-close-dialog>Got it</button></dialog>
 <dialog id="lvDlg" aria-labelledby="luTitle" aria-describedby="luText"><div id="lvFx" aria-hidden="true"></div>
   <div class="lvbadge" aria-hidden="true"><span class="lvstar">★</span><b id="lvBadge">1</b></div>
   <h2 id="luTitle">Level up!</h2><p class="pill hot" id="lvTier"></p><p id="luText"></p>

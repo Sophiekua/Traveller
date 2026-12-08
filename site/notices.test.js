@@ -32,3 +32,29 @@ test('agoText: short relative times for when an alert was sent', () => {
   assert.equal(N.agoText(at(-30), now), 'Just now', 'clock skew never shows a future time');
   assert.equal(N.agoText('not a date', now), '');
 });
+
+// Site updates from admins: a major one pops up once per account; every update lists under "What's new".
+const UPD = [
+  { id: 1, level: 'major', title: 'Group voting', published_at: '2026-12-01T10:00:00Z' },
+  { id: 2, level: 'minor', title: 'Faster maps', published_at: '2026-12-03T10:00:00Z' },
+  { id: 3, level: 'major', title: 'Offline trips', published_at: '2026-12-05T10:00:00Z' },
+  { id: 4, level: 'major', title: 'Photo albums', published_at: '2026-12-04T10:00:00Z' },
+];
+
+test('updatePopup: the newest major update not seen yet, and how many other unseen ones there are', () => {
+  assert.deepEqual(N.updatePopup(UPD, '2026-12-02T00:00:00Z'), { update: UPD[2], more: 2 });
+  assert.deepEqual(N.updatePopup(UPD, null), { update: UPD[2], more: 3 });
+});
+
+test('updatePopup: nothing to show when every major one is seen, or there are none', () => {
+  assert.equal(N.updatePopup(UPD, '2026-12-05T10:00:00Z'), null);
+  assert.equal(N.updatePopup([UPD[1]], null), null);
+  assert.equal(N.updatePopup(undefined, null), null);
+});
+
+test('whatsNew: newest first, with updates since the last look marked new', () => {
+  const w = N.whatsNew(UPD, '2026-12-03T12:00:00Z');
+  assert.deepEqual(w.map(u => [u.id, u.fresh]), [[3, true], [4, true], [2, false], [1, false]]);
+  assert.equal(UPD[0].fresh, undefined, 'leaves the list it was given alone');
+  assert.deepEqual(N.whatsNew(null, null), []);
+});

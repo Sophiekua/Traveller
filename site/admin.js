@@ -58,6 +58,18 @@
     reportCounts(o) { const c = { new: 0, in_progress: 0, resolved: 0 }; for (const k in c) c[k] = Number(o && o[k]) || 0; c.open = c.new + c.in_progress; return c; },
     reportsTab: c => c.new ? `Reports (${c.new} new)` : 'Reports',
 
+    // Site updates: major ones pop up once for every traveller, minor ones only go in "What's new".
+    updateProblem({ level, title, body, version } = {}) {
+      title = String(title || '').trim(); body = String(body || '').trim(); version = String(version || '').trim();
+      if (level !== 'major' && level !== 'minor') return 'Choose major or minor.';
+      if (!title) return 'Add a title.';
+      if (title.length > 80) return 'Keep the title to 80 characters.';
+      if (body.length < 5) return 'Add a few words about what changed.';
+      if (body.length > 600) return 'Keep the details to 600 characters.';
+      if (version && !/^\d{1,4}(\.\d{1,4}){0,2}$/.test(version)) return 'Use a version like 1.4 or 1.4.2, or leave it blank.';
+      return null;
+    },
+
     friendly(e) {
       const code = e && e.code, msg = String((e && e.message) || '');
       if (code === '42501') return 'Only admins can do that. Try signing in again.';
@@ -107,12 +119,12 @@ function start(K) {
   }
 
   // Tabs follow the URL hash, so the back button and links work.
-  const TABS = ['overview', 'members', 'reports', 'admins', 'settings'], loaded = {};
+  const TABS = ['overview', 'members', 'reports', 'updates', 'admins', 'settings'], loaded = {};
   function tab() {
     const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
     document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== t; });
     document.querySelectorAll('[data-tab]').forEach(a => { if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    if (!loaded[t]) { loaded[t] = true; ({ overview, members, reports, admins, settings })[t](); }
+    if (!loaded[t]) { loaded[t] = true; ({ overview, members, reports, updates, admins, settings })[t](); }
   }
   window.addEventListener('hashchange', () => { if (!$('#admin').hidden) tab(); });
 
@@ -176,6 +188,34 @@ function start(K) {
     busy(f, true);
     try { await rpc('admin_set_report', { r: Number(id), s, note: note || null }); say($('#repMsg'), `Report marked ${K.reportStatus(s).toLowerCase()}.`, true); reportBadge(); }
     catch (x) { say($('#repMsg'), K.friendly(x)); } finally { busy(f, false); }
+  });
+
+  // Site updates: post one, see what's been posted, delete a mistake (two clicks, like removing an admin).
+  async function updates() {
+    const ul = $('#updList');
+    try {
+      const { updates: list } = await rpc('my_updates');
+      ul.innerHTML = list.length ? list.map(u => `<li class="rep"><div class="rephd"><span class="pill${u.level === 'major' ? ' warn' : ''}">${u.level === 'major' ? 'Major' : 'Minor'}</span><b>${E(u.title)}</b>
+          <span class="meta">${E(K.ago(u.published_at))}${u.version ? ` · version ${E(u.version)}` : ''}</span></div><p class="repbody">${E(u.body)}</p>
+          <button class="btn small" type="button" data-upd-rm="${E(u.id)}" aria-label="Delete update: ${E(u.title)}">Delete</button></li>`).join('') : '<li class="meta">No updates posted yet.</li>';
+    } catch (e) { ul.innerHTML = ''; say($('#updMsg'), K.friendly(e)); }
+  }
+  $('#updForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.currentTarget, u = { level: (f.querySelector('[name=updLevel]:checked') || {}).value, title: $('#updTitle').value, body: $('#updBody').value, version: $('#updVer').value };
+    const p = K.updateProblem(u);
+    if (p) { say($('#updMsg'), p); ($('#updTitle').value.trim() ? (/version/.test(p) ? $('#updVer') : $('#updBody')) : $('#updTitle')).focus(); return; }
+    busy(f, true);
+    try { await rpc('admin_add_update', { l: u.level, t: u.title.trim(), b: u.body.trim(), v: u.version.trim() || null }); f.reset();
+      say($('#updMsg'), u.level === 'major' ? 'Posted. Travellers will see it pop up next time they open Traveller.' : 'Posted to What’s new.', true); await updates(); }
+    catch (x) { say($('#updMsg'), K.friendly(x)); } finally { busy(f, false); }
+  });
+  $('#updList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-upd-rm]'); if (!b) return;
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Click again to delete'; return; }
+    b.disabled = true;
+    try { await rpc('admin_delete_update', { u: Number(b.dataset.updRm) }); say($('#updMsg'), 'Update deleted.', true); await updates(); $('#updTitle').focus(); }
+    catch (x) { b.disabled = false; say($('#updMsg'), K.friendly(x)); }
   });
 
   async function admins() {
