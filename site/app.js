@@ -22,6 +22,8 @@ const ICON_PATHS = {
   beauty:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   pin:'<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
   ticket:'<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v2M14 11v2M14 15v2"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+  map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
   coin:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a2.5 2 0 0 0-5 0c0 2.5 5 1.5 5 4a2.5 2 0 0 1-5 0M12 6v1.5M12 16.5V18"/>',
   ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.5L16 9.5"/>',
   warn:'<path d="M12 3l10 18H2zM12 10v5M12 18v.01"/>',
@@ -102,7 +104,9 @@ async function claudePlus(what, body) {
   return r.ok ? r.json() : null;
 }
 const tasteList = t => { const g = groupTastes(t); return [...new Set([...g.trip, ...g.people.flat(), ...g.diet])].filter(x => typeof x === 'string').slice(0, 20); };
-const curateBody = (t, c, picks, q) => ({c:c.id, picks:picks.slice(0, 60), tastes:tasteList(t), budget:t.budget ? budgetLevel(t) || 0 : 0, ...(q ? {q} : {})});
+// What Claude hears about the group: each traveller's tastes on their own, and dietary needs as must-haves.
+const groupOf = t => TL.groupBody(groupTastes(t));
+const curateBody = (t, c, picks, q) => ({c:c.id, picks:picks.slice(0, 60), tastes:tasteList(t), group:groupOf(t), budget:t.budget ? budgetLevel(t) || 0 : 0, ...(q ? {q} : {})});
 // Everyone's vibes and interests: the trip's settings, then each member's own style.
 function groupTastes(t) { const hs = t.friends.filter(f => f.h && f.st !== 'guest').map(f => f.h); if (isMember(t)) hs.push(keyOf(t.ownerId));
   return {trip:[...t.vibes, ...t.prefs], people:[[...ME.vibes, ...ME.prefs], ...[...new Set(hs)].filter(h => h && h !== SELF).map(h => STY[h] || [])], diet:[...t.diet]}; }
@@ -155,7 +159,7 @@ function loadCommunity(t, c) {
   if (!LIVE || !DB.communityPlaces) return;
   dbPlaces(c).then(rows => { if (!rows.length) return; const have = new Set(t.options.map(o => TL.placeKey(o.name))), ids = new Set(t.options.map(o => o.id));
     const add = rows.filter(r => !have.has(TL.placeKey(r.name))).map(r => ({id:dbId(c, r.name_key), name:r.name, kind:r.kind, lat:r.lat, lon:r.lon, blurb:r.note || 'Added by a traveller', src:'db', exact:true,
-      ...(r.url ? {source:['Website', r.url]} : {}), ...(r.cost ? {cost:r.cost} : {}), ...(r.area ? {where:r.area} : {}), ...(r.vibes && r.vibes.length ? {vibes:r.vibes} : {})})).filter(o => !ids.has(o.id));
+      ...(r.url ? {source:['Website', r.url]} : {}), ...(r.cost ? {cost:r.cost} : {}), ...(r.area ? {where:r.area} : {}), ...(r.vibes && r.vibes.length ? {vibes:TL.fromDbVibes(r.vibes)} : {})})).filter(o => !ids.has(o.id));
     if (!add.length) return; t.options = t.options.concat(add); if (t.dbId) queueSave(t); if (trip === t && location.hash === '#options') renderOptions(); });
   DB.communityPlaces(c.id).then(rows => { const have = new Set(t.options.map(o => TL.placeKey(o.name)));
     const add = TL.communityPicks(rows || []).filter(([n]) => !have.has(TL.placeKey(n))).map(([name,kind,lat,lon,blurb,source], i) => ({id:`${c.id}-${500+i}`, name, kind, lat, lon, blurb, src:'community', ...(source ? {source} : {})}));
@@ -407,7 +411,7 @@ $('#cityList').addEventListener('click', e => { const b = e.target.closest('[dat
 /* ---------- details ---------- */
 // Holiday style search: an ARIA 1.2 combobox with a listbox of matches. k is the chip group's data attribute
 // (set: trip details, ts: trip settings, ed: edit profile); its sets are read when used, since they're rebuilt on open.
-const SF_SETS = {set:() => trip, ts:() => tsDraft, ed:() => draft};
+const SF_SETS = {set:() => trip, ts:() => tsDraft, ed:() => draft, gr:() => grDraft};
 function styleFind(box) { const k = box.dataset.sf, inp = box.querySelector('input'), ul = box.querySelector('[role=listbox]'), say = box.querySelector('[role=status]'); let res = [], act = -1;
   const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); act = -1; };
   const mark = () => { [...ul.querySelectorAll('[role=option]')].forEach((li, i) => li.setAttribute('aria-selected', i === act));
@@ -420,7 +424,7 @@ function styleFind(box) { const k = box.dataset.sf, inp = box.querySelector('inp
     say.textContent = res.length ? `${res.length} style${res.length === 1 ? '' : 's'} found. Use the up and down arrows to choose, then Enter.` : 'No styles found.'; };
   const pick = n => { const s = SF_SETS[k](), g = TL.styleGroup(n); if (!s || !g) return; s[g].add(n);
     const el = document.querySelector(`[data-${k}="styles"]`); styleChips(el, s); const b = [...el.children].find(c => c.dataset.v === n); if (b) b.classList.add('new');
-    inp.value = ''; close(); say.textContent = `Added ${n} to your holiday styles.`; inp.focus(); };
+    inp.value = ''; close(); say.textContent = `Added ${n} to ${k === 'gr' ? 'this place’s vibes' : 'your holiday styles'}.`; inp.focus(); };
   inp.addEventListener('input', show);
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (ul.hidden) show(); else if (res.length) { act = (act + (e.key === 'ArrowDown' ? 1 : -1) + res.length) % res.length; mark(); } }
@@ -433,7 +437,7 @@ $$('[data-sf]').forEach(styleFind);
 // Holiday styles: vibes and interests in one group. Your picks show first, then popular ones, five at most;
 // the rest sit behind a "+N more" chip. obj holds the vibes, prefs and diet sets. open: true or false to set, left out to keep.
 const STYLE_POP = ['Relaxed', 'Foodie', 'Culture', 'Adventure', 'Nature', 'Hidden gems', 'Markets', 'Beaches', 'Museums', 'Nightlife', 'Romantic', 'Family', 'Shopping', 'Spa & beauty', 'Photo spots', 'Live music', 'Hikes'];
-const chipKey = el => ['set', 'ts', 'ed'].find(a => el.dataset[a]);
+const chipKey = el => ['set', 'ts', 'ed', 'gr'].find(a => el.dataset[a]);
 // The set a chip's value lives in: styles split into vibes or prefs; diet is its own set.
 const setOf = (obj, k, v) => k === 'styles' ? obj[TL.styleGroup(v)] : obj[k];
 function styleChips(el, obj, open) { const k = el.dataset[chipKey(el)]; if (k !== 'styles') return chipSet(el, DIET, obj[k]);
@@ -648,15 +652,28 @@ function optCard(o, r, size) { const v = votesOf(o), mine = v.includes(SELF);
    <footer><span class="avs">${avsOf(v)}</span><span class="oact"><button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
 // The details pop-up: everything about one option. A native modal dialog: Esc closes it, the page behind can't be reached, and focus goes back to the card.
 let optDlgId = null, optDlgFrom = null; const OPT_R = {};
-function optDetails(o) { const v = votesOf(o), size = members().length, r = OPT_R[o.id] || TL.scorePlace(o, groupTastes(trip)), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
+// Price for the details pop-up: the headline price, the detail under it, and whether it fits the budget.
+function priceBits(o) { const b = TL.cleanBudget(trip.budget), c = TL.itemCost(withPaid(o), TL.priceTier(cityOf(o).country)), own = o.cost && o.src !== 'rec' && c !== 0 && !/^free$/i.test(o.cost.trim());
+  const main = c === 0 ? 'Free' : own ? E(o.cost) : `~${M(c)}`, each = c === 0 ? '' : own ? `~${M(c)} each` : `each${o.cost ? '' : ' (typical)'}`, pricey = b && isPricey(o);
+  return {main, sub:[each, b ? pricey ? 'pricey for your budget' : 'fits your budget' : ''].filter(Boolean).join(' · '), cls:b ? pricey ? 'pricey' : 'fits' : '', icon:b ? pricey ? 'warn' : 'ok' : 'coin'}; }
+const tile = (icon, label, main, sub, cls) => `<li class="tile${cls ? ' ' + cls : ''}"><span class="ti">${ico(icon)}</span><span class="tt"><small>${label}</small><b>${main}</b>${sub ? `<small>${sub}</small>` : ''}</span></li>`;
+const LINK_ICON = {map:'map', web:'globe', book:'ticket', src:'list'};
+// Map, Website and Book as buttons: big enough to tap, Book filled so it stands out.
+const placeButtons = o => '<div class="obtns">' + TL.linkList(o, TL.mapsUrl(o.name, cityOf(o).name)).map(l =>
+  `<a href="${E(l.url)}" class="ob ob-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${ico(LINK_ICON[l.t])}<span>${E(l.t === 'book' ? 'Book now' : l.label)}</span><span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</div>';
+function optDetails(o) { const v = votesOf(o), mine = v.includes(SELF), size = members().length, r = OPT_R[o.id] || TL.scorePlace(o, groupTastes(trip)), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
   const why = E(TL.whyText(r, size)), badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
-  const from = o.src==='list' ? ['list','From your list'] : o.src==='community' ? ['people','From travellers'] : o.src==='db' ? ['people','From the Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
-  return `<div class="odet" style="--kc:${KCOL[o.kind] || KCOL.activity}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
-   <h2 id="odTitle">${E(o.name)}</h2><p>${E(o.blurb)}</p>
-   <ul class="facts">${why ? `<li class="why">${ico('people')}<span>${why}</span></li>` : ''}${info && info.n ? `<li class="rated">${ico('star')}<span><b>${info.rating.toFixed(1)}</b> from ${info.n} traveller${info.n > 1 ? 's' : ''}</span></li>` : ''}${budgetPill(o)}
-    <li>${ico('pin')}<span>${from && !o.exact ? 'Location to confirm' : mid ? `${TL.km(mid, o).toFixed(1)} km from the middle of your stays` : `${km.toFixed(1)} km from centre`}${o.where ? ' · ' + E(o.where) : ''}</span></li>
-    ${from ? `<li>${ico(from[0])}<span>${from[1]}</span></li>` : ''}</ul>${placeLinks(o)}
-   <footer><span class="avs">${avsOf(v)}</span>${voteBtn(o)}</footer></div>`; }
+  const from = o.src==='list' ? ['list','Your list'] : o.src==='community' ? ['people','Other travellers'] : o.src==='db' ? ['people','Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
+  const pb = priceBits(o), dist = mid ? TL.km(mid, o) : km, place = from && !o.exact ? tile('pin', 'Where', 'To confirm', o.where ? E(o.where) : 'Check the map') : tile('pin', 'Where', `${dist.toFixed(1)} km`, `from ${mid ? 'your stays' : 'the centre'}${o.where ? ' · ' + E(o.where) : ''}`);
+  return `<div class="odet" style="--kc:${KCOL[o.kind] || KCOL.activity}">
+   ${pics.length ? carousel(pics, `Traveller photos of ${o.name}`, true) : `<div class="ohero" aria-hidden="true"><span class="hb hb1"></span><span class="hb hb2"></span><span class="hicon">${ico(o.kind)}</span></div>`}
+   <div class="otags"><span class="pill k k-${o.kind}">${ico(o.kind)}${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>
+   <h2 id="odTitle">${E(o.name)}</h2><p class="oblurb2">${E(o.blurb)}</p>
+   ${why ? `<p class="owhy">${ico('people')}<span>${why}</span></p>` : ''}
+   <ul class="otiles">${tile(pb.icon, 'Price', pb.main, pb.sub, pb.cls)}${place}${info && info.n ? tile('star', 'Rating', info.rating.toFixed(1), `from ${info.n} traveller${info.n > 1 ? 's' : ''}`, 'rated') : ''}${from ? tile(from[0], 'Found on', from[1], '') : ''}</ul>
+   ${placeButtons(o)}
+   <footer class="ofoot"><span class="ovoters"><span class="avs">${avsOf(v)}</span><span class="meta">${v.length ? `${v.length} vote${v.length === 1 ? '' : 's'}` : 'No votes yet'}</span></span>
+    <button type="button" class="vote big" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ <span aria-hidden="true">${mine ? 'Voted' : 'Vote'}</span></button></footer></div>`; }
 function paintOptDlg() { const d = $('#optDlg'), o = d && d.open && trip && trip.options.find(x => x.id === optDlgId); if (!o) return;
   const f = document.activeElement && d.contains(document.activeElement) && document.activeElement.dataset.vote; $('#odBody').innerHTML = optDetails(o);
   if (f) { const b = $(`#odBody [data-vote="${CSS.escape(f)}"]`); b && b.focus(); } }
@@ -1322,7 +1339,7 @@ $('#itRecs').addEventListener('click', async e => { const b = e.target.closest('
     t.options.push(o); setDays(t.days.map((dd, i) => i === d ? [...dd, o] : dd)); toast(`${x.name} added to day ${d + 1}`); const f = $('#itRecs [data-idea]') || $('#recGo'); f && f.focus(); return; }
   const msg = $('#recMsg'), cities = ideaCities(t), plan = TL.planStops(t.stops);
   b.disabled = true; b.setAttribute('aria-busy', 'true'); msg.textContent = 'Claude is reading your plan…';
-  try { const j = await claudePlus('suggest', {cities, days:t.days.slice(0, 31).map((d, di) => ({city:plan[di] || t.stops[0].id, names:d.slice(0, 20).map(x => String(x.name).slice(0, 80))})), tastes:tasteList(t)});
+  try { const j = await claudePlus('suggest', {cities, days:t.days.slice(0, 31).map((d, di) => ({city:plan[di] || t.stops[0].id, names:d.slice(0, 20).map(x => String(x.name).slice(0, 80))})), tastes:tasteList(t), group:groupOf(t), budget:t.budget ? budgetLevel(t) || 0 : 0});
     if (j && j.capped) { msg.textContent = TL.CLAUDE_CAP_MSG; return; }
     if (!j || !Array.isArray(j.ideas)) { msg.textContent = 'Claude couldn’t find more ideas just now. Try again in a minute.'; return; }
     try { localStorage.setItem(IDEAS_KEY(t), JSON.stringify({cities:cities.join(','), ideas:j.ideas})); } catch (x) { /* storage full: ideas show until the page changes */ }
@@ -1338,7 +1355,7 @@ $('#refine').onclick = async () => { const b = $('#refine'), note = $('#refineNo
   if (!trip.days || !trip.days.length || trip.days.length > 31 || trip.days.some(d => d.length > 20 || !d.every(okId))) { toast('Claude can’t refine this itinerary. Try Re-plan instead.'); return; }
   const days = trip.days.map((d, di) => ({city:plan[di] || trip.stops[0].id, items:d.map(x => ({id:String(x.id), name:x.name, kind:x.kind, lat:x.lat, lon:x.lon}))}));
   b.disabled = true; b.setAttribute('aria-busy', 'true'); note.hidden = false; note.textContent = 'Claude is refining your days…';
-  try { const j = await claudePlus('refine', {days, mode:$('#itMode').value, tastes:tasteList(trip)});
+  try { const j = await claudePlus('refine', {days, mode:$('#itMode').value, tastes:tasteList(trip), group:groupOf(trip)});
     if (j && j.capped) { note.textContent = TL.CLAUDE_CAP_MSG; return; }
     if (!j || !Array.isArray(j.order)) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; return; }
     setDays(TL.arrangeDays(trip.days, j.order));
@@ -1348,15 +1365,15 @@ $('#refine').onclick = async () => { const b = $('#refine'), note = $('#refineNo
   finally { b.disabled = false; b.removeAttribute('aria-busy'); } };
 // "Help us grow our database": a traveller adds a place once. Claude looks it up on the web when the key is set
 // (/api/enrich on the live site, Claude in the Claude version); otherwise we use what they typed and find it on the map.
-let grVibes = new Set();
+let grDraft = {vibes:new Set(), prefs:new Set()};
 document.addEventListener('click', e => { if (!e.target.closest('[data-grow]')) return; if (!LIVE) { toast('Sign in to add places'); return; }
   const def = trip ? (stopFilter !== 'all' ? stopFilter : trip.stops[0].id) : (CITIES.find(c => (ME && ME.loc || '').toLowerCase().includes(c.name.toLowerCase())) || CITIES[0]).id;
   $('#grCity').innerHTML = [...CITIES].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}" ${c.id === def ? 'selected' : ''}>${E(c.name)}, ${E(c.country)}</option>`).join('');
   $('#grKind').innerHTML = '<option value="">Not sure</option>' + Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
-  grVibes = new Set(); chipSet($('#grVibes'), [...VIBES, ...PREFS], grVibes); ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grMsg').textContent = '';
+  grDraft = {vibes:new Set(), prefs:new Set()}; styleChips($('#grVibes'), grDraft, false); $('#sfGr').value = ''; ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grMsg').textContent = '';
   $('#grAi').textContent = aiOpen ? 'Claude will look this place up and fill in anything you leave out.' : 'Adding places by hand is free. With Traveller Plus, Claude fills in the details for you.';
   $('#growDlg').showModal(); $('#grName').focus(); });
-$('#grVibes').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; grVibes.has(v) ? grVibes.delete(v) : grVibes.add(v); b.setAttribute('aria-pressed', grVibes.has(v)); });
+$('#grVibes').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v, set = setOf(grDraft, 'styles', v); if (!set) return; set.has(v) ? set.delete(v) : set.add(v); b.setAttribute('aria-pressed', set.has(v)); });
 $('#grClose').onclick = () => $('#growDlg').close();
 $('#growForm').addEventListener('input', () => { $('#grMsg').textContent = ''; });
 async function lookUp(c, name, url) {
@@ -1382,12 +1399,12 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
     if (have && have.listed) { const added = photo && await growPhoto(have.id, photo); msg.textContent = `${have.name} is already in our database.${added ? ' We added your photo.' : ''} Thanks!`; if (added) $('#grPhoto').value = ''; return; }
     msg.textContent = aiOpen ? 'Looking it up…' : 'Saving…';
     let found = null; try { found = await lookUp(c, name, link); } catch (x) { msg.className = 'err'; msg.textContent = x.message; return; }
-    const mine = {kind:$('#grKind').value || undefined, cost:$('#grCost').value.trim() || undefined, vibes:grVibes.size ? [...grVibes] : undefined, url:link || undefined, area:!TL.coordsFromUrl(where) ? where.slice(0, 60) || undefined : undefined};
+    const mine = {kind:$('#grKind').value || undefined, cost:$('#grCost').value.trim() || undefined, vibes:(v => v.length ? v : undefined)([...grDraft.vibes, ...grDraft.prefs]), url:link || undefined, area:!TL.coordsFromUrl(where) ? where.slice(0, 60) || undefined : undefined};
     let point = found ? {lat:found.lat, lon:found.lon} : null;
     if (where) { const g = await geocode(c.id, where); if (g) point = {lat:g.lat, lon:g.lon}; }
     if (!point && !found) { const g = await geocode(c.id, `${name}, ${c.name}`); if (g) point = {lat:g.lat, lon:g.lon}; }
     const p = TL.cleanPlace({...(found || {}), name:(found && found.name) || name, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)), ...(point || {})}, c);
-    const r = await DB.contributePlace({...p, city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'});
+    const r = await DB.contributePlace({...p, vibes:TL.dbVibes(p.vibes), city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'});
     const added = photo && r.id != null && await growPhoto(r.id, photo); delete DBP[c.id]; delete PINFO[c.id];
     msg.textContent = (r.added ? `Added ${p.name} to ${c.name}.` : `${p.name} was already there, so we filled in what was missing.`) + (photo ? added ? ' Your photo is on its card.' : ' Your photo didn’t upload, so try again later.' : '') + ' Thanks for helping other travellers!';
     toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost', '#grPhoto'].forEach(i => { $(i).value = ''; }); $('#grName').focus();
@@ -1446,12 +1463,12 @@ $('#spClear').onclick = () => { spDone(null); toast('Using our estimate'); };
 $('#spClose').onclick = () => { $('#spDlg').close(); const b = $(spNow.b); b && b.focus(); };
 // End-of-day check-in, only while the trip is on: from 6pm each day (until the end of the day after the last day), ask which stops you went to and where else you went, then ask for ratings and photos.
 const inTripMe = t => t.isOwner || t.myStatus === 'joined' || t.friends.some(f => f.h === keyOf(t.ownerId));
-const canCheckin = (t, di) => LIVE && t.dbId && t.days && inTripMe(t) && TL.tripOn(t.start, t.days.length, new Date()) && new Date() >= new Date(parseDate(t.start).getFullYear(), parseDate(t.start).getMonth(), parseDate(t.start).getDate() + di, 18);
+const canCheckin = (t, di) => LIVE && t.dbId && t.days && inTripMe(t) && TL.checkinOpen(t.start, t.days.length, new Date()) && new Date() >= new Date(parseDate(t.start).getFullYear(), parseDate(t.start).getMonth(), parseDate(t.start).getDate() + di, 18);
 let ciNow = null;
 function askCheckin() { paintDueCheckins(); if (!LIVE || $('dialog[open]')) return; let skip = []; try { skip = JSON.parse(sessionStorage.getItem('traveller-ci-later') || '[]'); } catch (x) {}
   for (const t of TRIPS) { if (!t.dbId || !t.days || t.phase === 'upcoming' || !inTripMe(t)) continue;
     const di = TL.dueCheckin(t.start, t.days.length, checksOf(t).map(c => c.day), new Date()); if (di >= 0 && !skip.includes(t.dbId + ':' + di)) { openCheckin(t, di); return; } } }
-// Check-ins that are due (from 6pm on each day of a trip that's on), shown under "Waiting on you" and on the itinerary until done.
+// Check-ins that are due (from 6pm on each day, until a week after the trip ends), shown under "Waiting on you" and on the itinerary until done.
 const dueCheckins = () => LIVE ? TRIPS.filter(t => t.dbId && t.days && t.phase !== 'upcoming' && inTripMe(t)).map(t => ({t, di:TL.dueCheckin(t.start, t.days.length, checksOf(t).map(c => c.day), new Date())})).filter(x => x.di >= 0) : [];
 const ciCity = (t, di) => C(TL.planStops(t.stops)[di] || t.stops[0].id).name;
 function paintDueCheckins() { const due = dueCheckins(), w = $('#waitCi');

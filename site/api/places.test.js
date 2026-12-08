@@ -200,3 +200,34 @@ test('handler leaves picks unsigned when PLACES_KEY is not set', async () => {
   try { await P({ query: { c: 'rome', q: 'trattoria' } }, r); } finally { global.fetch = saved; if (f === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = f; if (p !== undefined) process.env.PLACES_KEY = p; }
   assert.equal(r.body.picks[0].sig, undefined);
 });
+
+const res = () => { const r = { h: {}, setHeader(k, v) { r.h[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
+test('every place a search returns is saved to our places database (through the server, not the browser)', async () => {
+  const saved = global.fetch, key = process.env.FOURSQUARE_KEY, got = [];
+  process.env.FOURSQUARE_KEY = 'k';
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ results: [
+    { fsq_place_id: 'a1', name: 'Bottega Pottery', latitude: 41.9, longitude: 12.49, categories: [{ name: 'Arts and Crafts Store' }] },
+    { fsq_place_id: 'a2', name: 'Trattoria Da Enzo', latitude: 41.89, longitude: 12.47, categories: [{ name: 'Italian Restaurant' }] }] }) });
+  const r = res();
+  try { await P.handler({ query: { c: 'rome', q: 'pottery' } }, r, { save: async (c, rows) => { got.push([c, rows]); } }); }
+  finally { global.fetch = saved; if (key === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = key; }
+  assert.equal(r.code, 200); assert.equal(got.length, 1);
+  assert.equal(got[0][0], 'rome');
+  assert.deepEqual(got[0][1].map(x => [x.city_id, x.name, x.name_key, x.kind]), [['rome', 'Bottega Pottery', 'bottegapottery', 'shopping'], ['rome', 'Trattoria Da Enzo', 'trattoriadaenzo', 'food']]);
+  assert.equal(got[0][1][0].url, 'https://foursquare.com/v/a1');
+});
+
+test('saving is best effort: a database error never breaks the search', async () => {
+  const saved = global.fetch, key = process.env.FOURSQUARE_KEY; process.env.FOURSQUARE_KEY = 'k';
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ results: [{ fsq_place_id: 'a1', name: 'Bottega Pottery', latitude: 41.9, longitude: 12.49, categories: [] }] }) });
+  const r = res();
+  try { await P.handler({ query: { c: 'rome', q: 'pottery' } }, r, { save: async () => { throw new Error('db down'); } }); }
+  finally { global.fetch = saved; if (key === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = key; }
+  assert.equal(r.code, 200); assert.equal(r.body.picks.length, 1);
+});
+
+test('placeRowsFor keeps only rows the database accepts', () => {
+  const rows = P.placeRowsFor('rome', [{ name: 'Colosseum', kind: 'sight', lat: 41.89, lon: 12.49, url: 'https://www.openstreetmap.org/way/1', cost: '18 EUR', note: 'Landmark, on OpenStreetMap' },
+    { name: '!!!', kind: 'sight', lat: 41.89, lon: 12.49 }, { name: 'Far', kind: 'sight', lat: 'x', lon: 1 }]);
+  assert.deepEqual(rows, [{ city_id: 'rome', name: 'Colosseum', name_key: 'colosseum', kind: 'sight', lat: 41.89, lon: 12.49, url: 'https://www.openstreetmap.org/way/1', cost: '18 EUR', note: 'Landmark, on OpenStreetMap' }]);
+});

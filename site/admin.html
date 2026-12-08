@@ -74,6 +74,9 @@ input[type=text],input[type=email],input[type=password],input[type=search]{width
 .pill.warn{background:var(--butter);color:#6b4a00}
 .adm{list-style:none;padding:0;margin:14px 0}.adm li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.adm li b{margin-right:auto;overflow-wrap:anywhere}
 .card{max-width:440px;margin:40px auto}
+.reps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:12px}.rep{border:1px solid var(--line);border-radius:18px;padding:14px 16px;background:var(--tint)}
+.rephd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.repbody{margin:8px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}.repform{margin-top:6px}.repform label{margin-top:6px}
+select{min-height:46px;padding:8px 12px;border:1px solid #b8c7c4;border-radius:14px;background:#fff;font:inherit}
 .show{display:flex;align-items:center;gap:8px;font-weight:600;margin-top:8px}
 .show input{width:20px;height:20px}
 @media (prefers-reduced-motion:no-preference){
@@ -119,7 +122,7 @@ input[type=text],input[type=email],input[type=password],input[type=search]{width
   <div id="admin" hidden>
     <div class="hero"><div><h1 id="h-admin" tabindex="-1">Hello, admin</h1><p id="whoAmI"></p></div></div>
     <nav aria-label="Admin sections"><div class="tabs" id="tabs">
-      <a href="#overview" data-tab="overview">Overview</a><a href="#members" data-tab="members">Members</a><a href="#admins" data-tab="admins">Admins</a><a href="#settings" data-tab="settings">Settings</a>
+      <a href="#overview" data-tab="overview">Overview</a><a href="#members" data-tab="members">Members</a><a href="#reports" data-tab="reports" id="repTab">Reports</a><a href="#admins" data-tab="admins">Admins</a><a href="#settings" data-tab="settings">Settings</a>
     </div></nav>
 
     <section id="t-overview" data-panel="overview" aria-labelledby="h-ov">
@@ -140,6 +143,15 @@ input[type=text],input[type=email],input[type=password],input[type=search]{width
       <div class="scroll"><table class="tbl"><caption class="sr">Traveller members, newest first</caption>
         <thead><tr><th scope="col">Name</th><th scope="col">Plan</th><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Last seen</th><th scope="col">Trips</th></tr></thead>
         <tbody id="memRows"></tbody></table></div>
+    </section>
+
+    <section id="t-reports" data-panel="reports" class="panel" aria-labelledby="h-rep" hidden>
+      <h2 id="h-rep">Reports from travellers</h2>
+      <p class="meta">Wrong place info and site problems that travellers have sent. Newest first.</p>
+      <div style="margin-top:12px"><label for="repShow">Show</label><select id="repShow" style="width:auto"><option value="open">Open (new and in progress)</option><option value="new">New</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option><option value="all">All</option></select></div>
+      <p class="meta" id="repCountMsg" role="status" style="margin-top:12px"></p>
+      <p class="msg" id="repMsg" role="status" aria-live="polite"></p>
+      <ul id="repList" class="reps"></ul>
     </section>
 
     <section id="t-admins" data-panel="admins" class="panel" aria-labelledby="h-adm" hidden>
@@ -168,6 +180,7 @@ input[type=text],input[type=email],input[type=password],input[type=search]{width
   </div>
 </main>
 <script src="config.js"></script>
+<script src="report.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

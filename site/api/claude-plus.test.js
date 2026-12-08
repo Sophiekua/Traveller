@@ -291,3 +291,15 @@ test('a paused web search turn resumes in the same container', async () => {
   assert.equal(sent[1].container, 'cont_1');
   assert.equal(sent[0].container, undefined);
 });
+
+test('Claude is told each traveller’s tastes, dietary must-haves and the budget', async () => {
+  const group = { trip: ['Relaxed'], people: [['Foodie'], ['Nightlife']], diet: ['Halal'] };
+  const answer = JSON.stringify({ ideas: [{ name: 'Musée Rodin', city: 'paris', kind: 'sight', lat: 48.855, lon: 2.316 }] });
+  const s = (await run('suggest', { ...PLAN, group, budget: 3 }, { answer })).sent[0].messages[0].content;
+  assert.match(s, /Traveller 2: Nightlife/); assert.match(s, /Dietary needs.*Halal/); assert.match(s, /Budget level: 3/);
+  const c = (await run('curate', { c: 'paris', picks: PICKS, group, budget: 2 }, { answer: '{"order":[0]}' })).sent[0].messages[0].content;
+  assert.match(c, /Traveller 1: Foodie/); assert.match(c, /Budget level: 2/);
+  const days = [{ city: 'paris', items: [{ id: 'a', name: 'Louvre', kind: 'sight', lat: 48.86, lon: 2.33 }] }];
+  const r = (await run('refine', { days, group }, { answer: '{"order":[["a"]],"notes":[""]}' })).sent[0].messages[0].content;
+  assert.match(r, /Traveller 2: Nightlife/);
+});

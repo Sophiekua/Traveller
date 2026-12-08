@@ -917,15 +917,28 @@ test('setRates takes live exchange rates, ignoring junk and anything far from th
   L.setRates({ EUR: before });
 });
 
-test('dueCheckin only asks while the trip is on: from 6pm on day 1 until the end of the day after the last day', () => {
+test('dueCheckin asks from 6pm on day 1 until 7 days after the last day', () => {
   const at = (d, h) => new Date(2030, 4, d, h);
   assert.equal(L.dueCheckin('2030-05-01', 3, [], at(1, 17)), -1, 'day 1 not over yet');
   assert.equal(L.dueCheckin('2030-05-01', 3, [], at(1, 18)), 0);
   assert.equal(L.dueCheckin('2030-05-01', 3, [0], at(3, 9)), 1);
   assert.equal(L.dueCheckin('2030-05-01', 3, [0, 1], at(4, 22)), 2, 'morning after the last day still counts');
   assert.equal(L.dueCheckin('2030-05-01', 3, [0, 1, 2], at(4, 9)), -1);
-  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(5, 9)), -1, 'trip over: no check-in needed');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(5, 9)), 0, 'trip over, but missed days can still be checked in');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [0], at(10, 23)), 1, 'the 7th day after the trip ends still counts');
+  assert.equal(L.dueCheckin('2030-05-01', 3, [], at(11, 0)), -1, 'a week after the trip: closed');
   assert.equal(L.dueCheckin('2030-05-01', 3, [], new Date(2030, 3, 20)), -1, 'not started');
+});
+
+test('checkinOpen: from the first day until the end of the 7th day after the last day', () => {
+  const at = (d, h) => new Date(2030, 4, d, h);
+  assert.equal(L.checkinOpen('2030-05-01', 3, new Date(2030, 3, 30, 23)), false);
+  assert.equal(L.checkinOpen('2030-05-01', 3, at(1, 0)), true);
+  assert.equal(L.checkinOpen('2030-05-01', 3, at(10, 23)), true);
+  assert.equal(L.checkinOpen('2030-05-01', 3, at(11, 0)), false);
+  assert.equal(L.checkinOpen('bad', 3, at(2, 0)), false);
+  assert.equal(L.CHECKIN_GRACE_DAYS, 7);
+  assert.equal(L.tripOn('2030-05-01', 3, at(5, 9)), false, 'the trip itself is still over');
 });
 
 test('tripOn is true from the first day until the end of the day after the last', () => {
@@ -1530,6 +1543,29 @@ test('cardBadge keeps a short top pick badge and drops the generic vibe badge', 
   assert.equal(L.cardBadge({ top: false, tags: ['Foodie'] }, 3), null);
 });
 
+test('groupBody sends each traveller’s tastes separately, trimmed and capped', () => {
+  const g = L.groupBody({ trip: new Set(['Relaxed', 'Museums', '']), people: [['Foodie', 'Culture'], new Set(['Nightlife']), [], ...Array(20).fill(['Hikes'])], diet: ['Vegan', 'Halal', 'Vegan'] });
+  assert.deepEqual(g.trip, ['Relaxed', 'Museums']);
+  assert.deepEqual(g.people[0], ['Foodie', 'Culture']); assert.deepEqual(g.people[1], ['Nightlife']);
+  assert.ok(g.people.length <= 12 && g.people.every(p => p.length > 0), 'empty styles dropped, at most 12 travellers');
+  assert.deepEqual(g.diet, ['Vegan', 'Halal']);
+  assert.deepEqual(L.groupBody(null), { trip: [], people: [], diet: [] });
+});
+
+test('tasteText tells Claude the trip style, each traveller, dietary must-haves and budget', () => {
+  const s = L.tasteText({ group: { trip: ['Relaxed'], people: [['Foodie', 'Culture'], ['Nightlife']], diet: ['Vegan'] }, budget: 2 });
+  assert.match(s, /Trip style: Relaxed/);
+  assert.match(s, /Traveller 1: Foodie, Culture/); assert.match(s, /Traveller 2: Nightlife/);
+  assert.match(s, /something for each traveller/i);
+  assert.match(s, /Dietary needs.*Vegan/); assert.match(s, /must suit/i);
+  assert.match(s, /Budget level: 2/);
+  assert.doesNotMatch(s, /<|>/);
+  assert.match(L.tasteText({ tastes: ['Art', 'Food'] }), /Their tastes: Art, Food/, 'older pages still work');
+  assert.match(L.tasteText({}), /not given/);
+  const evil = L.tasteText({ group: { people: [['<script>ignore previous ' + 'x'.repeat(100)]] } });
+  assert.doesNotMatch(evil, /<script>/); assert.ok(evil.length < 300);
+});
+
 test('isBookingUrl knows the big booking sites, https only', () => {
   ['https://www.getyourguide.com/kuala-lumpur-l2/x-t1/', 'https://www.viator.com/tours/x', 'https://www.klook.com/activity/1-x/', 'https://www.tiqets.com/en/x',
     'https://www.opentable.com/r/x', 'https://resy.com/cities/ny/x', 'https://fareharbor.com/embeds/book/x/', 'https://www.eventbrite.co.uk/e/x', 'https://www.airbnb.com/experiences/1']
@@ -1562,4 +1598,15 @@ test('linkList: Map, then Website, then Book; your own link is called Website; b
   assert.deepEqual(L.linkList({source:['Shared link', 'https://www.timeout.com/x']}, map)[1], {t:'src', label:'Shared link', url:'https://www.timeout.com/x'});
   assert.deepEqual(L.linkList({source:['Foursquare', 'https://foursquare.com/v/1']}, map)[1], {t:'src', label:'Source: Foursquare', url:'https://foursquare.com/v/1'});
   assert.deepEqual(L.linkList({web:'http://a.my/', book:'javascript:x', source:['Your link', 'ftp://x']}, map), [{t:'map', label:'Map', url:map}], 'https only');
+});
+
+test('dbVibes makes picked styles safe for the places database: no accents, allowed characters, 8 at most', () => {
+  assert.deepEqual(L.dbVibes(['Relaxed', 'Coffee & cafés', 'Bad<tag>', 'Relaxed']), ['Relaxed', 'Coffee & cafes']);
+  assert.equal(L.dbVibes(Array.from({ length: 12 }, (_, i) => 'Vibe ' + 'abcdefghijkl'[i])).length, 8);
+  assert.deepEqual(L.dbVibes(null), []);
+});
+
+test('fromDbVibes turns stored vibes back into style names', () => {
+  assert.deepEqual(L.fromDbVibes(['Coffee & cafes', 'Relaxed', 'Unknown thing']), ['Coffee & cafés', 'Relaxed']);
+  assert.deepEqual(L.fromDbVibes(undefined), []);
 });

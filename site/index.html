@@ -208,10 +208,42 @@ input[type=range]{width:100%;accent-color:var(--act);height:44px}
 .opt[data-ocard]{cursor:pointer}.oblurb{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0}
 .oprice{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:700;color:var(--ink)}.oprice .gi{color:var(--soft)}.oprice.fits .gi{color:#1f7a4d}.oprice.pricey{color:#8a4b00}.oprice.pricey .gi{color:#b25e00}
 .oact{display:flex;align-items:center;gap:10px}.omore{padding:8px 4px}
-dialog.optdlg{width:min(520px,94vw);padding:0;overflow:auto;background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}.optdlg .odet{display:flex;flex-direction:column;gap:10px;padding:0 20px 20px}.optdlg .ohead{margin:0 -20px 2px;padding:16px 56px 12px 20px}
-.optdlg h2{margin:0;font-size:22px}.optdlg p{margin:0;color:var(--soft)}.optdlg footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px}
-.odx{position:sticky;top:8px;float:right;margin:8px 8px -48px 0;z-index:2;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:24px;line-height:1;cursor:pointer;color:var(--ink)}
+dialog.optdlg{width:min(540px,94vw);padding:0;overflow:auto;background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:24px}
+.optdlg .odet{display:flex;flex-direction:column;gap:14px;padding:0 22px 0}
+.optdlg .car{margin:0 -22px}
+.ohero{position:relative;height:132px;margin:0 -22px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--kc) 38%,#fff),color-mix(in srgb,var(--kc) 10%,#fff))}
+.ohero .hb{position:absolute;border-radius:50%;background:color-mix(in srgb,var(--kc) 30%,#fff);opacity:.7}
+.ohero .hb1{width:180px;height:180px;left:-50px;top:-70px}.ohero .hb2{width:120px;height:120px;right:-30px;bottom:-60px;opacity:.5}
+.hicon{position:relative;display:grid;place-items:center;width:76px;height:76px;border-radius:24px;background:#fff;color:color-mix(in srgb,var(--kc) 70%,#1e2b2f);box-shadow:0 10px 24px color-mix(in srgb,var(--kc) 35%,transparent);animation:bob 3.2s ease-in-out infinite}
+.hicon .gi{width:40px;height:40px;stroke-width:1.6}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-3deg)}}
+.otags{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:-30px;position:relative}
+.otags .pill{display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(30,43,47,.1)}.otags .pill .gi{width:16px;height:16px}
+.optdlg h2{margin:0;font-size:24px;line-height:1.2}.oblurb2{margin:-6px 0 0;color:var(--soft)}
+.owhy{display:flex;gap:8px;align-items:center;margin:0;padding:10px 12px;border-radius:14px;background:#fff7dc;color:#5c4400;font-weight:600;font-size:14px}
+.otiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:16px;background:color-mix(in srgb,var(--kc) 8%,#fff);border:1px solid color-mix(in srgb,var(--kc) 20%,#fff)}
+.ti{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#fff;color:var(--soft);box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.tt{display:flex;flex-direction:column;min-width:0}.tt small{font-size:12px;color:var(--soft)}.tt b{font-size:16px;color:var(--ink);overflow-wrap:anywhere}
+.tile.fits .ti{color:#1f7a4d}.tile.pricey .ti{color:#b25e00}.tile.pricey .tt small:last-child{color:#8a4b00;font-weight:700}.tile.rated .ti{color:#c48a00}
+.obtns{display:flex;flex-wrap:wrap;gap:8px}
+.ob{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--act);color:var(--act);font-weight:800;text-decoration:none;background:#fff;transition:transform .15s ease,box-shadow .15s ease}
+.ob:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(11,122,124,.18)}.ob:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.ob-book{background:var(--act);color:var(--on-act);flex:1 1 100%;justify-content:center;order:-1}
+.ofoot{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -22px;padding:14px 22px;background:rgba(255,255,255,.94);border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+.ovoters{display:flex;align-items:center;gap:8px}
+.vote.big{min-height:48px;padding:0 24px;font-size:16px}
+.vote.big[aria-pressed=true]{animation:pop .35s ease}
+.odx{position:sticky;top:10px;float:right;margin:10px 10px -50px 0;z-index:3;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(30,43,47,.15);font-size:24px;line-height:1;cursor:pointer;color:var(--ink)}
+.odrep{margin:0;padding:10px 22px 14px;text-align:right}.odrep .link{font-size:14px;font-weight:700;color:var(--soft)}
+.repcard{margin-bottom:16px}.repcard h2{font-size:18px;margin:0 0 4px}.repcard .btn{margin-top:10px}
+.repdlg{width:min(480px,94vw)}.repdlg form{display:grid;gap:14px;margin-top:14px}.repdlg #repOut,.repdlg .repdone{margin-top:12px;display:grid;gap:14px;justify-items:start}
+.repfx{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--peach,#ffe4cc);margin-bottom:8px}.repfx svg{width:24px;height:24px;fill:none;stroke:#7a3d0a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:no-preference){.repdlg[open] .repfx{animation:repwave 1.2s ease-in-out 1}.repdone:not([hidden]){animation:reppop .4s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes repwave{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}75%{transform:rotate(8deg)}}@keyframes reppop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}}
 .odx:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.hicon,.vote.big[aria-pressed=true]{animation:none}.ob{transition:none}.ob:hover{transform:none}}
+@media (max-width:380px){.otiles{grid-template-columns:1fr}}
 .plinks .pl-book{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:var(--act);color:var(--on-act);text-decoration:none}
 @media (max-width:560px){dialog.optdlg{width:100%;max-width:none;max-height:92vh;margin:auto 0 0;inset:auto 0 0 0;border-radius:18px 18px 0 0}}
 .opt footer{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px}
@@ -496,6 +528,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
         <section class="panel plan" aria-labelledby="h-plan" id="prPlan" hidden><h2 id="h-plan">Your plan</h2><div id="prPlanBody"></div><p class="err" id="planMsg" role="status" aria-live="polite"></p></section>
         <section class="panel" aria-labelledby="h-rw"><h2 id="h-rw">Level and rank</h2><div id="prLevel"></div></section>
         <section class="panel" aria-labelledby="h-sty" id="prStyleBox"><h2 id="h-sty">Travel style</h2><div id="prStyle"></div></section>
+        <section class="panel repcard" aria-labelledby="h-rep"><h2 id="h-rep">Spotted a problem?</h2><p class="meta">Wrong info or something not working? Let us know.</p><button class="btn sm" type="button" data-problem="site" aria-haspopup="dialog">Report a problem</button></section>
         <section class="panel planit" aria-labelledby="h-planit" id="prPlanit"><p class="meta">If you like this app, check out</p>
           <div class="pli"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" focusable="false"><g class="plb"><path d="M5 40A27 7 0 0 1 59 40" fill="none" stroke="#f2994a" stroke-width="3" stroke-linecap="round" transform="rotate(-12 32 40)"/><circle cx="32" cy="32" r="17" fill="#c9bff8"/><path d="M15.5 36a17 17 0 0 0 33 0c-6 3-27 3-33 0z" fill="#9d8df1"/><circle cx="26" cy="31" r="2" fill="#1e2b2f"/><circle cx="38" cy="31" r="2" fill="#1e2b2f"/><path d="M29 36q3 3 6 0" stroke="#1e2b2f" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="22" cy="35" r="2.2" fill="#ffb8a8"/><circle cx="42" cy="35" r="2.2" fill="#ffb8a8"/><path d="M5 40A27 7 0 0 0 59 40" fill="none" stroke="#f2994a" stroke-width="3" stroke-linecap="round" transform="rotate(-12 32 40)"/></g><path class="pls" d="M52 8l1.6 3.6L57 13l-3.4 1.4L52 18l-1.6-3.6L47 13l3.4-1.4z" fill="#f2c94c"/><circle class="pls" cx="10" cy="14" r="2" fill="#2a9d8f"/></svg>
           <div><h2 id="h-planit">Planit</h2><p class="meta">A cosmic little planner for work, daily life and travel. Tick off tasks, earn points, collect space stickers and share planners with friends.</p></div></div>
@@ -698,7 +731,8 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div><label for="grLink">Link <span class="meta">(optional)</span></label><input id="grLink" type="url" maxlength="300" placeholder="https://" autocomplete="off"></div>
   <div><label for="grWhere">Location <span class="meta">(address, area or Google Maps link)</span></label><input id="grWhere" type="text" maxlength="200" autocomplete="off"></div>
   <div><label for="grCost">Price <span class="meta">(optional)</span></label><input id="grCost" type="text" maxlength="30" placeholder="e.g. 22 EUR, £8, Free" autocomplete="off" aria-describedby="grCostHint"><p class="hint" id="grCostHint">Entry or a typical meal, in local money.</p></div>
-  <fieldset style="margin:0"><legend>Vibes <span class="meta">(pick any)</span></legend><div class="chips" id="grVibes"></div></fieldset>
+  <div class="sfind" data-sf="gr"><label for="sfGr">Vibes <span class="meta">(optional)</span></label><input id="sfGr" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sfGrList" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Search vibes, e.g. rooftop" aria-describedby="sfGrHint"><ul class="sflist" id="sfGrList" role="listbox" aria-label="Matching vibes" hidden></ul><p class="hint" id="sfGrHint">Search, or tap a popular pick below.</p><p class="sr" role="status" aria-live="polite"></p></div>
+  <div class="chips" id="grVibes" data-gr="styles" role="group" aria-label="Vibes for this place"></div>
   <div><label for="grPhoto">Photo <span class="meta">(optional)</span></label><input id="grPhoto" type="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-describedby="grPhHint"><p class="hint" id="grPhHint">Every traveller can see it on this place’s card. Only add photos you took. You can remove it from the card later.</p></div>
   <p class="hint" id="grAi"></p>
   <p class="err" id="grMsg" role="status" aria-live="polite"></p>
@@ -735,7 +769,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div><label for="tsMode">Getting around</label><select id="tsMode"></select></div>
   <div><label for="tsKm">Most I’ll travel between places: <output id="tsKmOut"></output></label><input id="tsKm" type="range" min="1" max="30"></div></fieldset>
   <div class="chips"><button class="btn go" type="submit" id="tsSave">Save settings</button><button class="btn" type="button" id="tsCancel">Cancel</button></div></form></dialog>
-<dialog id="optDlg" class="optdlg" aria-labelledby="odTitle"><button type="button" class="odx" id="odClose" data-close-dialog aria-label="Close details">×</button><div id="odBody"></div></dialog>
+<dialog id="optDlg" class="optdlg" aria-labelledby="odTitle"><button type="button" class="odx" id="odClose" data-close-dialog aria-label="Close details">×</button><div id="odBody"></div><p class="odrep"><button type="button" class="link" data-problem="place" aria-haspopup="dialog">Report wrong info</button></p></dialog>
 <dialog id="stkDlg" aria-labelledby="sTitle"><div id="sBody"></div><button class="btn go" type="button" id="sClose" style="margin-top:16px">Close</button></dialog>
 <dialog id="phDlg" aria-labelledby="phTitle" style="text-align:center"><h2 id="phTitle">Who can see this?</h2><p class="meta" id="phText"></p><div class="prv" id="phPrev"></div>
   <div class="lvls" role="group" aria-label="Who can see it">
@@ -756,6 +790,15 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <label for="pplGuest">Friend not on Traveller? <span class="meta">(optional)</span></label><input id="pplGuest" type="text" maxlength="40" placeholder="Their name" autocomplete="off">
   <p class="err" id="pplMsg" role="status" aria-live="polite"></p>
   <div class="chips" style="margin-top:12px"><button class="btn go" type="button" id="pplAdd">Add</button><button class="btn" type="button" id="pplNo">Cancel</button></div></dialog>
+<dialog id="repDlg" class="repdlg" aria-labelledby="repTitle" aria-describedby="repSub"><span class="repfx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg></span><h2 id="repTitle">Report a problem</h2><p class="meta" id="repSub"></p>
+  <form id="repForm" novalidate>
+  <div><label for="repCat">What’s wrong?</label><select id="repCat" required aria-describedby="repMsg"></select></div>
+  <div><label for="repText">Tell us more</label><textarea id="repText" maxlength="1000" required aria-describedby="repHint repMsg" placeholder="e.g. It closed down last year"></textarea>
+  <p class="hint" id="repHint"><span id="repCount">0 / 1000</span> · We’ll include the page you’re on so we can find it. Please don’t add passwords or card details.</p></div>
+  <p class="err" id="repMsg" role="status" aria-live="polite"></p>
+  <div class="chips"><button class="btn go" type="submit" id="repSend">Send report</button><button class="btn" type="button" data-close-dialog>Cancel</button></div></form>
+  <div id="repDone" class="repdone" hidden><p>An admin will take a look. If it’s about a place, we’ll fix it for every traveller.</p><button class="btn go" type="button" id="repDoneClose" data-close-dialog>Done</button></div>
+  <div id="repOut" hidden><p class="meta">Sign in to send a report, so we can look into it properly.</p><div class="chips"><a class="btn go" href="#auth" data-close-dialog>Sign in</a><button class="btn" type="button" id="repOutClose" data-close-dialog>Close</button></div></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="land.js"></script>
@@ -765,6 +808,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
 <script src="logic.js"></script>
 <script src="styleicons.js"></script>
 <script src="notices.js"></script>
+<script src="report.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
