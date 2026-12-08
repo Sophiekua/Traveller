@@ -124,7 +124,7 @@ const havePicks = (c, sig) => !!PL[c.id] && (!apiSite() || (PLSIG[c.id] || []).i
 async function aiPicks(c, sig) {
   if (havePicks(c, sig) || !canFetchPicks()) return false;
   let got = await fetchPicks(c, sig);
-  if (got.by === 'api' && plusOn() && trip && Array.isArray(got.raw.picks) && got.raw.picks.length) {
+  if (got.by === 'api' && plusOn() && trip && Array.isArray(got.raw.picks) && got.raw.picks.length && TL.needsClaude({found:got.raw.picks.length, min:12})) {
     try { const cu = await claudePlus('curate', curateBody(trip, c, got.raw.picks)); if (cu && cu.ranked) got = {by:'plus', raw:cu}; } catch (x) {}
   }
   const items = cleanPicks(got.raw, c);
@@ -196,7 +196,10 @@ const MAX_NIGHTS = 21;
 // One city: the end date sets the length. Keep it in step with the start date and the nights.
 function showEnd() { const t = trip, n = t.stops[0].nights, end = $('#end');
   end.value = TL.endDate(t.start, n); end.min = t.start || isoLocal(today); end.max = TL.endDate(t.start, MAX_NIGHTS);
-  $('#nights').textContent = n ? TL.lengthText(n) : 'Day trip, back the same day'; $('#endErr').textContent = ''; }
+  $('#nights').textContent = n ? TL.lengthText(n) : 'Day trip, back the same day'; $('#endErr').textContent = ''; bookAsks(); }
+// Flight and hotel questions fold away, and don't show at all on a day trip. Opened ones stay open.
+function bookAsks() { const a = TL.bookingAsks(trip);
+  [['#flAsk', a.flOpen], ['#stayAsk', a.stayOpen]].forEach(([id, open]) => { const d = $(id); d.hidden = !a.show; if (open) d.open = true; }); }
 function endProblem(v) { const n = TL.nightsBetween(trip.start, v);
   return n === null ? (v ? 'Pick an end date on or after the start date.' : 'Pick an end date.') : n > MAX_NIGHTS ? `Trips can be up to ${MAX_NIGHTS} nights. Pick an earlier end date.` : ''; }
 const stopOpts = (t, c) => t.options.filter(o => TL.stopOf(o) === c);
@@ -459,7 +462,7 @@ function renderDetails() { steps(); const t = trip;
   $('#start').value = t.start; $('#start').min = isoLocal(today); showEnd(); $('#people').textContent = t.people === 1 ? 'Just me' : `${t.people} people`;
   $$('[data-set]').forEach(el => styleChips(el, t, false));
   $('#modes').innerHTML = MODES.map(([k,l]) => `<button type="button" class="chip" role="radio" aria-checked="${t.mode===k}" data-mode="${k}">${l}</button>`).join('');
-  $('#range').value = t.maxKm; rangeText(); renderFriends(); renderStays(); renderFlights(); renderBudget(); }
+  $('#range').value = t.maxKm; rangeText(); renderFriends(); renderStays(); renderFlights(); renderBudget(); bookAsks(); }
 /* ---------- flights: start day 1 at the airport and end the last day in time to fly ---------- */
 const AIRS = window.AIRPORTS || {}, airOf = code => code ? TL.airportOf(code, AIRS) : null;
 const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
@@ -536,7 +539,7 @@ $('#modes').addEventListener('keydown', e => { const i = MODES.findIndex(m=>m[0]
 $('#range').addEventListener('input', e => { trip.maxKm = +e.target.value; rangeText(); });
 const MAX_STOPS = 6;
 function setFirst() { trip.city = C(trip.stops[0].id); }
-function renderStops() { const t = trip, n = t.stops.length;
+function renderStops() { const t = trip, n = t.stops.length; bookAsks();
   $('#stopList').innerHTML = t.stops.map((s, i) => { const c = C(s.id), nm = E(c.name);
     return `<li><span><b>${i+1}. ${nm}</b> <span class="hint">${E(c.country)}</span></span>
     <span class="stepper" role="group" aria-label="Nights in ${nm}"><button type="button" data-stop-n="${i},-1" aria-label="One fewer night in ${nm}">−</button><output aria-live="polite">${s.nights ? TL.lengthText(s.nights) : 'Day visit'}</output><button type="button" data-stop-n="${i},1" aria-label="One more night in ${nm}">+</button></span>
@@ -640,7 +643,7 @@ function priceChip(o) { const b = TL.cleanBudget(trip.budget), c = TL.itemCost(w
   const price = c === 0 ? 'Free' : own ? E(o.cost) : `~${M(c)}`, pricey = b && isPricey(o);
   return `<p class="oprice${b ? pricey ? ' pricey' : ' fits' : ''}">${ico(b ? pricey ? 'warn' : 'ok' : 'coin')}<span>${price}${b ? pricey ? ' · pricey' : '<span class="sr"> · fits your budget</span>' : ''}</span></p>`; }
 const votesOf = o => trip.votes[o.id] || [];
-const avsOf = v => v.map(h => h===SELF?av(ME.name,'#ffe4cc'):av(user(h)?.n||h,user(h)?.c||'#e3e8f2')).join('');
+const avsOf = v => v.map(h => faceOf(h, true)).join('');
 const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button>`; };
 const optHead = (o, badge) => `<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>`;
 // Cards keep to the essentials: photo, category, top pick, name, one line about it, price and votes. Everything else is in the details pop-up.
@@ -648,7 +651,7 @@ function optCard(o, r, size) { const v = votesOf(o), mine = v.includes(SELF);
   r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; OPT_R[o.id] = r;
   const badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}" data-ocard="${E(o.id)}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
-   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${priceChip(o)}
+   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${(h => h ? `<p class="hrs">${ico('clock')}<span class="sr">Opening hours: </span>${E(h)}</p>` : '')(knownHours(o))}${priceChip(o)}
    <footer><span class="avs">${avsOf(v)}</span><span class="oact"><button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
 // The details pop-up: everything about one option. A native modal dialog: Esc closes it, the page behind can't be reached, and focus goes back to the card.
 let optDlgId = null, optDlgFrom = null; const OPT_R = {};
@@ -707,10 +710,17 @@ $('#optDlg').addEventListener('close', e => { e.currentTarget.classList.remove('
 $('#odBody').addEventListener('click', e => { const b = e.target.closest('[data-vote]'); if (b) { toggleVote(b.dataset.vote); paintOptDlg(); } });
 function toggleVote(id) { const v = trip.votes[id] = trip.votes[id] || [], i = v.indexOf(SELF); i < 0 ? v.push(SELF) : v.splice(i,1); if (LIVE) liveVote(id, i < 0);
   syncMajority(trip); renderOptions(); }
+let pickAll = false;
+$('#pickMore').addEventListener('click', () => { pickAll = !pickAll; renderPicks(); });
+// A person's face: their profile photo when we have it, otherwise their initials. quiet: decorative (a label is given nearby).
+const faceOf = (h, quiet) => { const me = h === SELF, u = me ? null : user(h) || {}, ph = me ? ME.photo : u.photo, n = me ? 'You' : u.n || h;
+  return ph ? `<span class="av" ${quiet ? 'aria-hidden="true"' : `role="img" aria-label="${E(n)}"`}><img src="${E(ph)}" alt=""></span>` : av(me ? ME.name : n, me ? 'var(--peach)' : u.c || '#e3e8f2', quiet ? '' : n); };
 function renderPicks() { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), ranked = TL.tally(ids, t.votes).filter(r => r.count > 0), n = quota(), m = members().length, chosen = TL.choosePicks(ranked, n, m);
   $('#pickMeta').textContent = `${ranked.length} places have votes. The top ${n} fit ${t.nights ? TL.lengthText(t.nights) : 'your day trip'}.${m > 1 ? ' Anything at least half the group votes for always goes in.' : ''}`;
-  $('#pickList').innerHTML = ranked.slice(0, Math.max(n, chosen.length) + 3).map((r,i) => { const o = t.options.find(x => x.id === r.id);
-    return `<li class="${chosen.includes(r.id)?'':'cut'}"><span>${i+1}. ${E(o.name)}${TL.majority(r.count, m) ? ' <span class="meta">· half the group</span>' : ''}</span><span class="meta">${r.count}/${m}</span><span class="m"><i style="width:${r.count/m*100}%"></i></span></li>`; }).join('') || '<li class="meta">No votes yet. Tap ♥ on the places you like.</li>';
+  const sp = TL.shortPicks(ranked, chosen), rows = pickAll ? [...sp.shown, ...sp.hidden] : sp.shown;
+  $('#pickList').innerHTML = rows.map((r,i) => { const o = t.options.find(x => x.id === r.id), who = (t.votes[r.id] || []).filter(h => members().includes(h));
+    return `<li class="${chosen.includes(r.id)?'':'cut'}"><span>${i+1}. ${E(o.name)}${chosen.includes(r.id) ? '' : '<span class="sr"> (not in the plan yet)</span>'}</span><span class="pav"><span class="sr">Picked by ${E(who.map(h => h === SELF ? 'you' : (user(h) || {}).n || h).join(', '))}</span><span class="avs" aria-hidden="true">${who.slice(0, 4).map(h => faceOf(h, true)).join('')}</span>${who.length > 4 ? `<span class="meta" aria-hidden="true">+${who.length - 4}</span>` : ''}${m > 1 ? `<span class="meta" aria-hidden="true">${r.count}/${m}</span>` : ''}</span></li>`; }).join('') || '<li class="meta">No votes yet. Tap ♥ on the places you like.</li>';
+  const more = $('#pickMore'); more.hidden = !sp.hidden.length; more.setAttribute('aria-expanded', pickAll); more.textContent = pickAll ? 'Show fewer' : `Show all ${ranked.length}`;
   const waiting = t.friends.filter(f => f.st === 'pending').map(f => user(f.h).n), owner = LIVE && t.dbId && !t.isOwner, ownerName = owner ? (user(keyOf(t.ownerId)) || {}).n || 'The organiser' : '';
   const joined = t.friends.filter(f => f.st === 'in' && f.h && f.h !== keyOf(t.ownerId)), done = joined.filter(f => f.picked);
   $('#voters').innerHTML = `<p class="meta">${m} of ${m + waiting.length} have voted${waiting.length ? `. Waiting on ${E(waiting.join(', '))}.` : '.'}</p>` +
@@ -746,7 +756,7 @@ async function prepare(entries, raw) { const msg = $('#upMsg'), city = stopFilte
       const cards = ((j && j.places) || (Array.isArray(j) ? j : [])).map(TL.cleanCard).filter(Boolean).slice(0, 50);
       if (cards.length) { entries = cards; tidied = true; } } catch (x) { /* keep our own reading of the list */ } }
   let looked = false;
-  if (plusOn() && entries.length) { msg.textContent = 'Claude is reading your list and looking up each place. This can take up to a minute…';
+  if (plusOn() && entries.length && TL.listNeedsClaude(entries)) { msg.textContent = 'Claude is reading your list and looking up each place. This can take up to a minute…';
     const text = (raw || entries.map(e => [e.name, e.url, e.where, e.cost].filter(Boolean).join(' ')).join('\n')).slice(0, 30000);
     const j = await claudePlus('analyse', {c:city.id, text, tastes:tasteList(trip)}).catch(() => null);
     if (j && Array.isArray(j.places) && j.places.length) { const mine = new Map(entries.map(e => [TL.placeKey(e.name), e]));
@@ -827,24 +837,28 @@ function addEntries(entries, listCity) { const msg = $('#upMsg'), shared = [];
 const searchCity = () => stopFilter !== 'all' ? C(stopFilter) : trip.city;
 let qTimer = 0;
 $('#actQ').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { actQuery = e.target.value.trim(); $('#actRes').innerHTML = ''; renderOptions(); }, 150); });
-$('#actSearch').addEventListener('submit', async e => { e.preventDefault(); clearTimeout(qTimer); actQuery = $('#actQ').value.trim(); renderOptions();
+// Search: places in our own database first, then Foursquare; with Plus, Claude only when those find too little or you ask.
+$('#actSearch').addEventListener('submit', e => { e.preventDefault(); actSearch(false); });
+async function actSearch(asked) { clearTimeout(qTimer); actQuery = $('#actQ').value.trim(); renderOptions();
   const res = $('#actRes'), q = actQuery, c = searchCity(); let plusFound = false; found = [];
   if (q.length < 2) { res.innerHTML = '<p class="meta">Type at least 2 letters.</p>'; return; }
   const addBtn = `<p class="meta">Can’t find it? <button class="link" type="button" id="aaOpen">Add “${E(q)}” yourself</button></p>`;
   if (!apiSite()) { res.innerHTML = addBtn; return; }
   res.innerHTML = `<p class="meta">Searching ${E(c.name)}…</p>`;
-  try { const r = await fetch(`/api/places?v=6&c=${encodeURIComponent(c.id)}&q=${encodeURIComponent(q.toLowerCase())}`); const j = r.ok ? await r.json() : { picks: [] };
-    const have = new Set(trip.options.map(o => TL.placeKey(o.name)));
-    found = (j.picks || []).filter(p => !have.has(TL.placeKey(p.name)) && Object.keys(KINDS).includes(p.kind));
-    if (plusOn() && q === actQuery) { res.innerHTML = `<p class="meta">Claude is finding the best matches in ${E(c.name)}…</p>`;
+  try { const have = new Set(trip.options.map(o => TL.placeKey(o.name))), qk = TL.placeKey(q), ok = p => p && !have.has(TL.placeKey(p.name)) && Object.keys(KINDS).includes(p.kind);
+    const ours = (await dbPlaces(c)).filter(p => typeof p.lat === 'number' && TL.placeKey(p.name).includes(qk)).map(p => ({name:p.name, kind:p.kind, lat:p.lat, lon:p.lon, note:p.note || '', url:p.url || undefined}));
+    const r = await fetch(`/api/places?v=6&c=${encodeURIComponent(c.id)}&q=${encodeURIComponent(q.toLowerCase())}`); const j = r.ok ? await r.json() : { picks: [] };
+    const seen = new Set(); found = [...ours, ...(j.picks || [])].filter(p => ok(p) && !seen.has(TL.placeKey(p.name)) && seen.add(TL.placeKey(p.name)));
+    if (plusOn() && q === actQuery && TL.needsClaude({found:found.length, min:3, asked})) { res.innerHTML = `<p class="meta">Claude is finding the best matches in ${E(c.name)}…</p>`;
       const cu = await claudePlus('curate', curateBody(trip, c, found, q)).catch(() => null);
       if (cu && cu.ranked) { plusFound = true; found = cu.picks.filter(p => p && !have.has(TL.placeKey(p.name)) && Object.keys(KINDS).includes(p.kind)); } }
   } catch (x) { found = []; }
   if (q !== actQuery) return;
-  const from = plusFound ? 'picked by Claude from Foursquare and the web' : 'from Foursquare';
+  const from = plusFound ? 'picked by Claude from Foursquare and the web' : 'from Traveller and Foursquare';
   res.innerHTML = (found.length ? `<p class="meta">${found.length} more in ${E(c.name)} ${from}:</p><ul class="found">${found.map((p, i) => `<li><span><b>${E(p.name)}</b> <span class="pill k k-${p.kind}">${KINDS[p.kind]}</span>${p.source === 'Claude' ? ' <span class="pill">Found by Claude</span>' : ''}</span><button class="btn sm" type="button" data-found="${i}" style="margin:0">Add<span class="sr"> ${E(p.name)}</span> to options</button></li>`).join('')}</ul>`
-    : `<p class="meta">Nothing else called “${E(q)}” found in ${E(c.name)}.</p>`) + addBtn; });
-$('#actRes').addEventListener('click', e => { const b = e.target.closest('[data-found],#aaOpen'); if (!b) return;
+    : `<p class="meta">Nothing else called “${E(q)}” found in ${E(c.name)}.</p>`) + (plusOn() && !plusFound ? `<p class="meta"><button class="link" type="button" id="askC">Ask Claude for more like “${E(q)}”</button></p>` : '') + addBtn; }
+$('#actRes').addEventListener('click', e => { const b = e.target.closest('[data-found],#aaOpen,#askC'); if (!b) return;
+  if (b.id === 'askC') { actSearch(true); return; }
   if (b.id === 'aaOpen') { openAdd(actQuery); return; }
   const p = found[+b.dataset.found], c = searchCity(); if (!p) return;
   const [name, kind, lat, lon, note, source, cost, sig] = cleanPicks({picks:[p]}, c)[0] || [p.name, p.kind, p.lat, p.lon, p.note];
@@ -1133,10 +1147,17 @@ function faresFor(cid) { if (FARES_CITY[cid]) return FARES_CITY[cid];
 // Places people usually book ahead: their own site is read for a Book link.
 const BOOKABLE = new Set(['workshop', 'activity', 'sight', 'beauty', 'food']);
 const realSpot = o => o.exact || (o.source && /Foursquare|OpenStreetMap/.test(o.source[0]));
-function detailsFor(o, cid) { if (!apiSite() || !realSpot(o)) return null; const k = `${cid}|${o.name}|${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
+const detKey = (o, cid) => `${cid}|${o.name}|${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
+// Opening hours we already have for a place, without asking the server (cards on the options page).
+const knownHours = o => { if (!realSpot(o) || !isFinite(o.lat) || !isFinite(o.lon)) return ''; const d = DETAILS[detKey(o, cityOf(o).id)]; return d && d.hours ? TL.hoursShort(TL.parseHours(d.hours)) : ''; };
+function detailsFor(o, cid) { if (!apiSite() || !realSpot(o)) return null; const k = detKey(o, cid);
   if (DETAILS[k] === undefined) { DETAILS[k] = null;
     fetch(`/api/details?c=${encodeURIComponent(cid)}&lat=${o.lat.toFixed(4)}&lon=${o.lon.toFixed(4)}&n=${encodeURIComponent(o.name)}${BOOKABLE.has(o.kind) ? '&b=1' : ''}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
-      .then(j => { DETAILS[k] = j || {}; if (j && (j.website || j.hours || j.book)) { if (j.website && !(o.source && /^(Official site|Website|Your link)/.test(o.source[0]))) o.web = j.website; if (j.book && !o.book) o.book = j.book; redrawDays(); paintOptDlg(); } }); }
+      .then(j => { DETAILS[k] = j || {}; if (j && (j.website || j.hours || j.book)) { if (j.website && !(o.source && /^(Official site|Website|Your link)/.test(o.source[0]))) o.web = j.website; if (j.book && !o.book) o.book = j.book; if (j.hours) hoursArrived(); redrawDays(); paintOptDlg(); } }); }
+// Hours that arrive after the plan was made: a stop that's closed on its day moves to the nearest day it's open,
+// unless you've already rearranged the days yourself (then the clash note offers the move instead).
+function hoursArrived() { const t = trip; if (!t || !t.days || isMember(t) || (t.hist && t.hist.length) || t.phase === 'past') return;
+  const d2 = openOnly(t, t.days); if (d2 === t.days) return; t.days = routeDays(t, d2); if (LIVE && t.dbId) queueSave(t); toast('Moved a place to a day it’s open'); }
   return DETAILS[k]; }
 // A place's week of opening hours (from its details), or null while unknown.
 const weekOf = (o, cid) => { const d = detailsFor(o, cid || cityOfItem(o).id); return d && d.hours ? TL.parseHours(d.hours) : null; };
@@ -1199,7 +1220,7 @@ function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forE
       const lr = (l ? `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)}${l.over ? ` · ${l.km.toFixed(1)} km, over your limit` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>` : '');
       const open = OPEN.has(x.id), xid = `xp-${di}-${i}`;
       return lr + `<li class="item cmp" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span>
-       <div class="im"><b>${E(x.name)}</b><span class="isub">${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(x.name)} from ${time.replace('–', ' to ')}${sl.set ? ', set by you' : ''}${tightTxt ? '. ' + tightTxt : ''}. Change timing">${time}${sl.tight ? ' <small>Tight</small>' : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}${priceBit(t, x, di, i, started)}${clash}</span></div>
+       <div class="im"><b>${E(x.name)}</b><span class="isub">${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(x.name)} from ${time.replace('–', ' to ')}${sl.set ? ', set by you' : ''}${tightTxt ? '. ' + tightTxt : ''}. Change timing">${time}${sl.tight ? ' <small>Tight</small>' : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}${priceBit(t, x, di, i, started)}${clash || (weeks[i] ? `<span class="hrs">${TL.dayHours(weeks[i], wds[di])}</span>` : '')}</span></div>
        <span class="iact"><button type="button" class="xp" data-xp="${E(x.id)}" aria-expanded="${open}" aria-controls="${xid}" aria-label="Details for ${E(x.name)}">${ico('chev')}</button><details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
        ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `<button type="button" data-rmv>Remove</button>`}</div></details></span>${askBits(x, t)}
@@ -1649,13 +1670,21 @@ function renderProfile() {
   $('#prStyle').innerHTML = styTags(mine ? [...ME.vibes, ...ME.prefs, ...ME.diet, [`${MODE_N[ME.mode]}, up to ${ME.maxKm} km`, TL.modeIcon(ME.mode)]] : STY[h] || [], 'Travel style');
   const src = mine ? itemsAll() : (HIST[h] || []).flatMap(t => t.items.map(x => ({x, city:C(t.c).name, c:t.c})));
   const pics = mine ? TL.profilePhotos(src) : (FRPH[h] || []);
-  const rated = src.filter(o => o.x.rating > 0).sort((a,b) => b.x.rating - a.x.rating);
-  $('#prTripNote').textContent = mine ? 'Add photos and ratings from any itinerary. Photos you choose to show appear here for friends.' : `Photos and ratings ${u.n} has shared.`;
+  $('#h-tr').textContent = mine ? 'Your places' : 'Photos and ratings';
+  $('#prTripNote').textContent = mine ? 'Choose a place to change its rating, photos and who can see them.' : `Photos and ratings ${u.n} has shared.`;
+  if (mine) { const cards = TL.placeCards(src, SELF);
+    $('#prTrips').innerHTML = (cards.length ? `<div class="pcards">${cards.map(c => `<button type="button" class="pcard" data-pc="${uidOf(c.x)}" aria-haspopup="dialog" aria-label="${E(c.x.name)}, ${E(c.city)}. ${c.rating ? c.rating + ' out of 5 stars' : 'Not rated'}, ${c.n} photo${c.n === 1 ? '' : 's'}. Edit">${c.src ? `<img src="${E(c.src)}" alt="">` : `<span class="ph0" aria-hidden="true">${ico(c.x.kind || 'activity')}</span>`}<span class="t"><b>${E(c.x.name)}</b><span class="meta">${E(c.city)}${c.n > 1 ? ` · ${c.n} photos` : ''}</span>${c.rating ? stars(c.rating) : '<span class="meta">Not rated yet</span>'}</span></button>`).join('')}</div>` : '<p class="meta">No places yet. Rate a place or add a photo from any past itinerary.</p>') +
+      (ITS.length ? `<p style="margin-top:12px"><button class="link" type="button" data-past="${ITS[0].id}" style="padding:0;min-height:0">Rate your latest itinerary</button></p>` : '');
+    return; }
   $('#prTrips').innerHTML = (pics.length ? `<div class="gal">${TL.placeGroups(pics).map(g => `<figure>${carousel(g.srcs.map((src, i) => ({src, alt:`${g.place}, ${g.city}, photo ${i + 1}`})), `Photos of ${g.place}`)}<figcaption><b>${E(g.place)}</b><span class="meta">${E(g.city)}${g.srcs.length > 1 ? ` · ${g.srcs.length} photos` : ''}</span><span><span class="pill k k-${g.kind}">${KINDS[g.kind]}</span> ${g.rating ? stars(g.rating) : ''}</span></figcaption></figure>`).join('')}</div>` : `<p class="meta">${mine ? 'No photos on your profile yet.' : 'No photos shared yet.'}</p>`) +
-    (mine ? myPhotoList(src) : '') +
-    (rated.length ? `<details class="fold" style="margin-top:14px"><summary><h3>All ratings (${rated.length})</h3></summary><ul class="rlist">${rated.map(o => `<li><span><b>${E(o.x.name)}</b> <span class="meta">${E(o.city)}</span></span><span><span class="pill k k-${o.x.kind}">${KINDS[o.x.kind]}</span> ${stars(o.x.rating)}</span></li>`).join('')}</ul></details>` : '') +
-    (mine && ITS.length ? `<p style="margin-top:12px"><button class="link" type="button" data-past="${ITS[0].id}" style="padding:0;min-height:0">Rate your latest itinerary</button></p>` : '');
+'';
 }
+// A profile place card opens a pop-up to change its rating, photos and who can see each photo.
+let pcUid = null;
+function paintPc() { const x = pcUid && findItem(pcUid); if (!x) { $('#pcDlg').open && $('#pcDlg').close(); return; }
+  $('#pcTitle').textContent = x.name; $('#pcBody').innerHTML = rateBits(x); }
+$('#prTrips').addEventListener('click', e => { const b = e.target.closest('[data-pc]'); if (!b) return; pcUid = b.dataset.pc; paintPc(); $('#pcDlg').showModal(); });
+$('#pcDlg').addEventListener('close', () => { const b = pcUid && $(`[data-pc="${CSS.escape(pcUid)}"]`); pcUid = null; b && b.focus(); });
 function tipOn(e) { const g = e.target.closest && e.target.closest('.pin'), tip = $('#mtip'); if (!tip) return;
   if (!g) { tip.hidden = true; return; }
   const w = $('#prMap').getBoundingClientRect(), r = g.getBoundingClientRect();
@@ -1754,10 +1783,7 @@ function rateBits(x) { const u = uidOf(x); x.photos = x.photos || []; x.rating =
     x.photos.map((p,i) => p.by && p.by !== SELF ? `<span class="th"><img src="${p.src}" alt="${E(x.name)}, photo by ${E(((USERS.find(u => u.h === p.by)) || {}).n || 'a group member')}"></span>` : `<span class="th"><img src="${p.src}" alt="">${p.all?'<span class="lock all">Public</span>':p.pub?'':'<span class="lock">Private</span>'}<button type="button" data-th="${u},${i}" aria-label="Photo ${i+1} of ${E(x.name)}, ${p.all?'public to everyone':p.pub?'shown on profile':'private'}. Open"></button></span>`).join('') +
     (x.photos.length < 6 ? `<label class="addph" for="ph-${u}">+ Photo<span class="sr"> of ${E(x.name)}</span></label><input class="sr" type="file" id="ph-${u}" data-phu="${u}" multiple accept="image/jpeg,image/png,image/gif,image/webp">` : '') + '</div>'; }
 // Every photo you added (private ones too), so you can change who sees each one or remove it.
-function myPhotoList(src) { const all = src.flatMap(({x, city}) => (x.photos || []).map((p, i) => ({x, p, i, city})).filter(o => !(o.p.by && o.p.by !== SELF)));
-  if (!all.length) return ''; const lvTxt = p => p.all ? 'Everyone' : p.pub ? 'Friends' : 'Only me';
-  return `<details class="fold" style="margin-top:14px"><summary><h3>Your photos (${all.length})</h3></summary><p class="meta" style="margin:0 0 8px">Choose a photo to change who can see it.</p><div class="myph">${all.map(({x, p, i, city}) => `<button type="button" class="myp" data-th="${uidOf(x)},${i}" aria-label="${E(x.name)}, ${E(city)}. Seen by ${lvTxt(p).toLowerCase()}. Change"><img src="${p.src}" alt=""><span><b>${E(x.name)}</b><span class="meta">${lvTxt(p)}</span></span></button>`).join('')}</div></details>`; }
-const rerender = () => { const on = $('.view.on').id; ({past:renderPast, itinerary:renderDays, profile:renderProfile})[on]?.(); };
+const rerender = () => { const on = $('.view.on').id; ({past:renderPast, itinerary:renderDays, profile:renderProfile})[on]?.(); if ($('#pcDlg').open) paintPc(); };
 document.addEventListener('change', e => { const t = e.target;
   if (t.dataset.rateU) { const x = findItem(t.dataset.rateU); if (!x) return; x.rating = +t.value; rerender(); if (LIVE) { queueSave(tripOfItem(x)); placeIdOf(x).then(id => DB.ratePlace(id, x.rating)).then(() => { delete PINFO[cityOfItem(x).id]; }).catch(() => {}); } const n = document.getElementById(t.id); n && n.focus(); toast(`Rated ${x.name} ${t.value} out of 5`); }
   if (t.dataset.phu) { const x = findItem(t.dataset.phu); if (!x) return; const files = [...t.files], ok = files.filter(TL.validImage).slice(0, 6 - x.photos.length), bad = files.length - ok.length; t.value = '';
@@ -1888,9 +1914,9 @@ function mergeTripPhotos(rows) { rows.forEach(r => { const t = TRIPS.find(x => x
   const lv = r.path.split('/')[1]; x.photos.push({path:r.path, pub:lv !== 'private', ...(lv === 'everyone' ? {all:true} : {}), row:true, by:keyOf(r.user_id)}); }); }
 async function signAll() {
   const ph = []; TRIPS.forEach(t => (t.days || []).flat().forEach(x => (x.photos || []).forEach(p => p.path && !p.src && ph.push(p))));
-  const paths = [...new Set(ph.map(p => p.path))]; if (ME.avatarPath) paths.push(ME.avatarPath);
+  const paths = [...new Set(ph.map(p => p.path))]; if (ME.avatarPath) paths.push(ME.avatarPath); USERS.forEach(u => u.avatarPath && paths.push(u.avatarPath));
   const urls = await DB.sign(paths).catch(() => ({}));
-  ph.forEach(p => { p.src = urls[p.path] || ''; }); if (ME.avatarPath) ME.photo = urls[ME.avatarPath] || null;
+  ph.forEach(p => { p.src = urls[p.path] || ''; }); if (ME.avatarPath) ME.photo = urls[ME.avatarPath] || null; USERS.forEach(u => { u.photo = u.avatarPath ? urls[u.avatarPath] || null : null; });
   Object.values(FRPH).flat().forEach(p => { if (!p.src && p.path) p.src = urls[p.path] || ''; });
 }
 async function loadAll() {
@@ -1903,7 +1929,7 @@ async function loadAll() {
   cons.forEach(c => { USERS.push({h:c.username, n:c.display_name, c:TL.colorFor(c.username), id:c.user_id, fid:c.friendship_id}); ID2H[c.user_id] = c.username;
     (c.status === 'accepted' ? FR.friends : c.incoming ? FR.incoming : FR.sent).push(c.username); });
   [LOCS, STY, INFO].forEach(o => Object.keys(o).forEach(k => delete o[k]));
-  (await DB.profiles(FR.friends.map(idOf))).forEach(f => { const s2 = f.style || {}; LOCS[f.username] = f.location || ''; STY[f.username] = [...(s2.vibes || []), ...(s2.prefs || [])]; });
+  (await DB.profiles(FR.friends.map(idOf))).forEach(f => { const s2 = f.style || {}, u = USERS.find(x => x.h === f.username); if (u) u.avatarPath = f.avatar_path || null; LOCS[f.username] = f.location || ''; STY[f.username] = [...(s2.vibes || []), ...(s2.prefs || [])]; });
   const rows = await DB.trips(), mem = await DB.members(rows.map(r => r.id));
   TRIPS = rows.map(r => rowToTrip(r, mem));
   FR.friends.forEach(h => { const id = idOf(h); INFO[h] = {trips:[...new Set(TRIPS.filter(t => t.ownerId === id || t.friends.some(f => f.h === h)).map(t => t.city.name))], style:STY[h] || []}; });

@@ -1154,6 +1154,47 @@
     const t = week[wd], today = !t.length ? 'Closed today' : t.length === 1 && t[0][0] === 0 && t[0][1] >= 1440 ? 'Open 24 hours today' : `Open today ${span(t)}`;
     return { rows, today };
   }
+  // One day's hours as a short line for a card ('' when unknown).
+  const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const spanText = t => t.map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join(', ');
+  const allDay = t => t.length === 1 && t[0][0] === 0 && t[0][1] >= 1440;
+  function dayHours(week, wd) {
+    const t = week && week[wd]; if (!t) return '';
+    return !t.length ? 'Closed' : allDay(t) ? 'Open 24 hours' : 'Open ' + spanText(t);
+  }
+  // The usual hours across the week (the most common span), and the days it's closed.
+  function hoursShort(week) {
+    if (!week) return '';
+    if (week.every(allDay)) return 'Open 24 hours';
+    const open = week.map(spanText).filter(Boolean); if (!open.length) return '';
+    const n = {}; open.forEach(x => { n[x] = (n[x] || 0) + 1; });
+    const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0], closed = [1, 2, 3, 4, 5, 6, 0].filter(d => !week[d].length).map(d => WEEK_NAMES[d]);
+    return `${top}${open.length === 7 && n[top] === 7 ? ' daily' : n[top] < open.length ? ' most days' : ''}${closed.length ? ' · closed ' + closed.join(', ') : ''}`;
+  }
+  // Traveller Plus: our own database and the cheaper map APIs come first. Claude is called only when they found fewer than
+  // `min` places, or when the member asked for it (for example "Ask Claude").
+  const needsClaude = ({ found = 0, min = 0, asked = false } = {}) => !!asked || found < min;
+  // An imported list goes to Claude only when we can't place most of it ourselves (no link, address, area or map point).
+  const listNeedsClaude = entries => !(entries || []).length || entries.filter(e => !e.url && !e.where && e.lat === undefined).length > entries.length / 2;
+  // Flight and hotel questions: none on a day trip; each starts folded unless something is already filled in.
+  function bookingAsks(t) {
+    if (!t || !t.nights) return { show: false, flOpen: false, stayOpen: false };
+    const f = t.flights || {}, has = o => !!o && Object.values(o).some(Boolean);
+    return { show: true, flOpen: has(f.arr) || has(f.dep), stayOpen: Object.values(t.stays || {}).some(s => s && s.kind && s.kind !== 'none') };
+  }
+  // Top picks: a short list first (up to `max`), the rest behind "Show all".
+  function shortPicks(ranked, chosen, max = 5) {
+    const list = ranked || [];
+    return { shown: list.slice(0, max), hidden: list.slice(max), chosen: (chosen || []).length };
+  }
+  // Profile place cards: each place you've rated or added your own photos to, once, best rated first.
+  function placeCards(src, self) {
+    const seen = new Set(), out = [];
+    (src || []).forEach(({ x, city }) => { if (!x || seen.has(x)) return; seen.add(x);
+      const own = (x.photos || []).filter(p => !p.by || p.by === self);
+      if (own.length || x.rating > 0) out.push({ x, city, src: own.length ? own[0].src || '' : '', n: own.length, rating: x.rating || 0 }); });
+    return out.sort((a, b) => b.rating - a.rating);
+  }
   // When a place is closed on the day it's planned for, move it to the nearest day of the trip it's open (by distance to that
   // day's stops). weekOf(stop) gives a week from parseHours, or null; weekdays[i] is day i's weekday. Returns `days` when nothing moves.
   function openDays(days, weekOf, weekdays) {
@@ -1336,6 +1377,6 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  const api = { sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
