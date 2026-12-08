@@ -155,7 +155,7 @@ function loadCommunity(t, c) {
   if (!LIVE || !DB.communityPlaces) return;
   dbPlaces(c).then(rows => { if (!rows.length) return; const have = new Set(t.options.map(o => TL.placeKey(o.name))), ids = new Set(t.options.map(o => o.id));
     const add = rows.filter(r => !have.has(TL.placeKey(r.name))).map(r => ({id:dbId(c, r.name_key), name:r.name, kind:r.kind, lat:r.lat, lon:r.lon, blurb:r.note || 'Added by a traveller', src:'db', exact:true,
-      ...(r.url ? {source:['Website', r.url]} : {}), ...(r.cost ? {cost:r.cost} : {}), ...(r.area ? {where:r.area} : {}), ...(r.vibes && r.vibes.length ? {vibes:r.vibes} : {})})).filter(o => !ids.has(o.id));
+      ...(r.url ? {source:['Website', r.url]} : {}), ...(r.cost ? {cost:r.cost} : {}), ...(r.area ? {where:r.area} : {}), ...(r.vibes && r.vibes.length ? {vibes:TL.fromDbVibes(r.vibes)} : {})})).filter(o => !ids.has(o.id));
     if (!add.length) return; t.options = t.options.concat(add); if (t.dbId) queueSave(t); if (trip === t && location.hash === '#options') renderOptions(); });
   DB.communityPlaces(c.id).then(rows => { const have = new Set(t.options.map(o => TL.placeKey(o.name)));
     const add = TL.communityPicks(rows || []).filter(([n]) => !have.has(TL.placeKey(n))).map(([name,kind,lat,lon,blurb,source], i) => ({id:`${c.id}-${500+i}`, name, kind, lat, lon, blurb, src:'community', ...(source ? {source} : {})}));
@@ -407,7 +407,7 @@ $('#cityList').addEventListener('click', e => { const b = e.target.closest('[dat
 /* ---------- details ---------- */
 // Holiday style search: an ARIA 1.2 combobox with a listbox of matches. k is the chip group's data attribute
 // (set: trip details, ts: trip settings, ed: edit profile); its sets are read when used, since they're rebuilt on open.
-const SF_SETS = {set:() => trip, ts:() => tsDraft, ed:() => draft};
+const SF_SETS = {set:() => trip, ts:() => tsDraft, ed:() => draft, gr:() => grDraft};
 function styleFind(box) { const k = box.dataset.sf, inp = box.querySelector('input'), ul = box.querySelector('[role=listbox]'), say = box.querySelector('[role=status]'); let res = [], act = -1;
   const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); act = -1; };
   const mark = () => { [...ul.querySelectorAll('[role=option]')].forEach((li, i) => li.setAttribute('aria-selected', i === act));
@@ -420,7 +420,7 @@ function styleFind(box) { const k = box.dataset.sf, inp = box.querySelector('inp
     say.textContent = res.length ? `${res.length} style${res.length === 1 ? '' : 's'} found. Use the up and down arrows to choose, then Enter.` : 'No styles found.'; };
   const pick = n => { const s = SF_SETS[k](), g = TL.styleGroup(n); if (!s || !g) return; s[g].add(n);
     const el = document.querySelector(`[data-${k}="styles"]`); styleChips(el, s); const b = [...el.children].find(c => c.dataset.v === n); if (b) b.classList.add('new');
-    inp.value = ''; close(); say.textContent = `Added ${n} to your holiday styles.`; inp.focus(); };
+    inp.value = ''; close(); say.textContent = `Added ${n} to ${k === 'gr' ? 'this place’s vibes' : 'your holiday styles'}.`; inp.focus(); };
   inp.addEventListener('input', show);
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (ul.hidden) show(); else if (res.length) { act = (act + (e.key === 'ArrowDown' ? 1 : -1) + res.length) % res.length; mark(); } }
@@ -433,7 +433,7 @@ $$('[data-sf]').forEach(styleFind);
 // Holiday styles: vibes and interests in one group. Your picks show first, then popular ones, five at most;
 // the rest sit behind a "+N more" chip. obj holds the vibes, prefs and diet sets. open: true or false to set, left out to keep.
 const STYLE_POP = ['Relaxed', 'Foodie', 'Culture', 'Adventure', 'Nature', 'Hidden gems', 'Markets', 'Beaches', 'Museums', 'Nightlife', 'Romantic', 'Family', 'Shopping', 'Spa & beauty', 'Photo spots', 'Live music', 'Hikes'];
-const chipKey = el => ['set', 'ts', 'ed'].find(a => el.dataset[a]);
+const chipKey = el => ['set', 'ts', 'ed', 'gr'].find(a => el.dataset[a]);
 // The set a chip's value lives in: styles split into vibes or prefs; diet is its own set.
 const setOf = (obj, k, v) => k === 'styles' ? obj[TL.styleGroup(v)] : obj[k];
 function styleChips(el, obj, open) { const k = el.dataset[chipKey(el)]; if (k !== 'styles') return chipSet(el, DIET, obj[k]);
@@ -1348,15 +1348,15 @@ $('#refine').onclick = async () => { const b = $('#refine'), note = $('#refineNo
   finally { b.disabled = false; b.removeAttribute('aria-busy'); } };
 // "Help us grow our database": a traveller adds a place once. Claude looks it up on the web when the key is set
 // (/api/enrich on the live site, Claude in the Claude version); otherwise we use what they typed and find it on the map.
-let grVibes = new Set();
+let grDraft = {vibes:new Set(), prefs:new Set()};
 document.addEventListener('click', e => { if (!e.target.closest('[data-grow]')) return; if (!LIVE) { toast('Sign in to add places'); return; }
   const def = trip ? (stopFilter !== 'all' ? stopFilter : trip.stops[0].id) : (CITIES.find(c => (ME && ME.loc || '').toLowerCase().includes(c.name.toLowerCase())) || CITIES[0]).id;
   $('#grCity').innerHTML = [...CITIES].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}" ${c.id === def ? 'selected' : ''}>${E(c.name)}, ${E(c.country)}</option>`).join('');
   $('#grKind').innerHTML = '<option value="">Not sure</option>' + Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
-  grVibes = new Set(); chipSet($('#grVibes'), [...VIBES, ...PREFS], grVibes); ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grMsg').textContent = '';
+  grDraft = {vibes:new Set(), prefs:new Set()}; styleChips($('#grVibes'), grDraft, false); $('#sfGr').value = ''; ['#grName', '#grLink', '#grWhere', '#grCost'].forEach(i => { $(i).value = ''; }); $('#grMsg').textContent = '';
   $('#grAi').textContent = aiOpen ? 'Claude will look this place up and fill in anything you leave out.' : 'Adding places by hand is free. With Traveller Plus, Claude fills in the details for you.';
   $('#growDlg').showModal(); $('#grName').focus(); });
-$('#grVibes').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; grVibes.has(v) ? grVibes.delete(v) : grVibes.add(v); b.setAttribute('aria-pressed', grVibes.has(v)); });
+$('#grVibes').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v, set = setOf(grDraft, 'styles', v); if (!set) return; set.has(v) ? set.delete(v) : set.add(v); b.setAttribute('aria-pressed', set.has(v)); });
 $('#grClose').onclick = () => $('#growDlg').close();
 $('#growForm').addEventListener('input', () => { $('#grMsg').textContent = ''; });
 async function lookUp(c, name, url) {
@@ -1382,12 +1382,12 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
     if (have && have.listed) { const added = photo && await growPhoto(have.id, photo); msg.textContent = `${have.name} is already in our database.${added ? ' We added your photo.' : ''} Thanks!`; if (added) $('#grPhoto').value = ''; return; }
     msg.textContent = aiOpen ? 'Looking it up…' : 'Saving…';
     let found = null; try { found = await lookUp(c, name, link); } catch (x) { msg.className = 'err'; msg.textContent = x.message; return; }
-    const mine = {kind:$('#grKind').value || undefined, cost:$('#grCost').value.trim() || undefined, vibes:grVibes.size ? [...grVibes] : undefined, url:link || undefined, area:!TL.coordsFromUrl(where) ? where.slice(0, 60) || undefined : undefined};
+    const mine = {kind:$('#grKind').value || undefined, cost:$('#grCost').value.trim() || undefined, vibes:(v => v.length ? v : undefined)([...grDraft.vibes, ...grDraft.prefs]), url:link || undefined, area:!TL.coordsFromUrl(where) ? where.slice(0, 60) || undefined : undefined};
     let point = found ? {lat:found.lat, lon:found.lon} : null;
     if (where) { const g = await geocode(c.id, where); if (g) point = {lat:g.lat, lon:g.lon}; }
     if (!point && !found) { const g = await geocode(c.id, `${name}, ${c.name}`); if (g) point = {lat:g.lat, lon:g.lon}; }
     const p = TL.cleanPlace({...(found || {}), name:(found && found.name) || name, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)), ...(point || {})}, c);
-    const r = await DB.contributePlace({...p, city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'});
+    const r = await DB.contributePlace({...p, vibes:TL.dbVibes(p.vibes), city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'});
     const added = photo && r.id != null && await growPhoto(r.id, photo); delete DBP[c.id]; delete PINFO[c.id];
     msg.textContent = (r.added ? `Added ${p.name} to ${c.name}.` : `${p.name} was already there, so we filled in what was missing.`) + (photo ? added ? ' Your photo is on its card.' : ' Your photo didn’t upload, so try again later.' : '') + ' Thanks for helping other travellers!';
     toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost', '#grPhoto'].forEach(i => { $(i).value = ''; }); $('#grName').focus();

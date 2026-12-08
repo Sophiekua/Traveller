@@ -396,3 +396,8 @@ test('clearNotices marks every unread notice read, only for you', async () => {
   await db.signOut(); await db.signIn(ACCT.email, ACCT.password);
   assert.equal((await db.notices()).length, 1, 'other people keep theirs');
 });
+
+test('watchTrip returns a promise, like the live database, so callers can chain .catch', async () => {
+  const db = makeLocalDB(memStore()); await db.signUp(ACCT);
+  const r = db.watchTrip('x', () => {}); assert.ok(r && typeof r.catch === 'function'); await r;
+});

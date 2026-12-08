@@ -698,7 +698,8 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div><label for="grLink">Link <span class="meta">(optional)</span></label><input id="grLink" type="url" maxlength="300" placeholder="https://" autocomplete="off"></div>
   <div><label for="grWhere">Location <span class="meta">(address, area or Google Maps link)</span></label><input id="grWhere" type="text" maxlength="200" autocomplete="off"></div>
   <div><label for="grCost">Price <span class="meta">(optional)</span></label><input id="grCost" type="text" maxlength="30" placeholder="e.g. 22 EUR, £8, Free" autocomplete="off" aria-describedby="grCostHint"><p class="hint" id="grCostHint">Entry or a typical meal, in local money.</p></div>
-  <fieldset style="margin:0"><legend>Vibes <span class="meta">(pick any)</span></legend><div class="chips" id="grVibes"></div></fieldset>
+  <div class="sfind" data-sf="gr"><label for="sfGr">Vibes <span class="meta">(optional)</span></label><input id="sfGr" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sfGrList" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Search vibes, e.g. rooftop" aria-describedby="sfGrHint"><ul class="sflist" id="sfGrList" role="listbox" aria-label="Matching vibes" hidden></ul><p class="hint" id="sfGrHint">Search, or tap a popular pick below.</p><p class="sr" role="status" aria-live="polite"></p></div>
+  <div class="chips" id="grVibes" data-gr="styles" role="group" aria-label="Vibes for this place"></div>
   <div><label for="grPhoto">Photo <span class="meta">(optional)</span></label><input id="grPhoto" type="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-describedby="grPhHint"><p class="hint" id="grPhHint">Every traveller can see it on this place’s card. Only add photos you took. You can remove it from the card later.</p></div>
   <p class="hint" id="grAi"></p>
   <p class="err" id="grMsg" role="status" aria-live="polite"></p>

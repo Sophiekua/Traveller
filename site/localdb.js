@@ -192,7 +192,7 @@
         if (!x) { x = { id: nextId('place'), city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: me().id }; s.places.push(x); save(); } return x.id; },
       // Places from itineraries people saved: added once, listed for suggestions; existing details are never overwritten.
       // Live updates from friends: nobody else uses this browser's data, so there is nothing to listen for.
-      watchTrip() {},
+      async watchTrip() {},
       async savePlaces(rows) { me(); let n = 0; const F = ['url', 'cost', 'note', 'area'];
         (rows || []).slice(0, 60).forEach(r => { const x = placeFor(r, { source: 'api', added_by: me().id }); if (x.listed) return; F.forEach(k => { if (!x[k] && r[k]) x[k] = r[k]; }); x.listed = true; n++; });
         save(); return n; },
