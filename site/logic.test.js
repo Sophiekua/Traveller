@@ -1637,3 +1637,53 @@ test('sheetSwipe: a firm swipe up fills the screen, a firm swipe down from the t
   assert.equal(L.sheetSwipe(120, 300, true), null, 'scrolled down: a swipe down scrolls back up instead');
   assert.equal(L.sheetSwipe(40, 0, false), null);
 });
+
+test('bookingAsks: no flight or hotel questions on a day trip; open only when something is already filled in', () => {
+  assert.deepEqual(L.bookingAsks({ nights: 0, flights: { arr: { code: 'LHR' } } }), { show: false, flOpen: false, stayOpen: false });
+  assert.deepEqual(L.bookingAsks({ nights: 3, stops: [{ id: 'paris' }], stays: { paris: { kind: 'none' } } }), { show: true, flOpen: false, stayOpen: false });
+  assert.deepEqual(L.bookingAsks({ nights: 3, flights: { dep: { date: '2030-01-02' } }, stays: { paris: { kind: 'address', text: 'Hotel X' } } }), { show: true, flOpen: true, stayOpen: true });
+});
+
+test('shortPicks: the top few show, the rest wait behind "show all"', () => {
+  const r = n => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, count: n - i }));
+  assert.deepEqual(L.shortPicks(r(3), ['p0', 'p1']).shown.map(x => x.id), ['p0', 'p1', 'p2']);
+  const big = L.shortPicks(r(12), ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+  assert.equal(big.shown.length, 5); assert.equal(big.hidden.length, 7); assert.equal(big.chosen, 7);
+});
+
+test('placeCards: one card per place with your own photos or a rating, best rated first', () => {
+  const a = { name: 'Louvre', rating: 4, photos: [{ src: 'f.jpg', by: 'raj' }, { src: 'a.jpg' }] }, b = { name: 'Cafe', rating: 0, photos: [] },
+    c = { name: 'Park', rating: 0, photos: [{ src: 'p.jpg', by: 'me' }] }, d = { name: 'Bar', rating: 5, photos: [] };
+  const out = L.placeCards([{ x: a, city: 'Paris' }, { x: b, city: 'Paris' }, { x: c, city: 'Paris' }, { x: d, city: 'Rome' }, { x: a, city: 'Paris' }], 'me');
+  assert.deepEqual(out.map(o => [o.x.name, o.src, o.n]), [['Bar', '', 0], ['Louvre', 'a.jpg', 1], ['Park', 'p.jpg', 1]]);
+});
+
+test('dayHours: a short line for one day of a week from parseHours', () => {
+  const w = L.parseHours('Mo-Fr 09:00-17:30; Sa 10:00-14:00,15:00-18:00; Su off');
+  assert.equal(L.dayHours(w, 1), 'Open 09:00–17:30');
+  assert.equal(L.dayHours(w, 6), 'Open 10:00–14:00, 15:00–18:00');
+  assert.equal(L.dayHours(w, 0), 'Closed');
+  assert.equal(L.dayHours(L.parseHours('24/7'), 3), 'Open 24 hours');
+  assert.equal(L.dayHours(null, 3), '');
+});
+
+test('hoursShort: the usual hours for a card, with closed days named', () => {
+  assert.equal(L.hoursShort(L.parseHours('Mo-Fr 09:00-17:30; Sa 10:00-14:00; Su off')), '09:00–17:30 most days · closed Sun');
+  assert.equal(L.hoursShort(L.parseHours('Mo-Su 10:00-18:00')), '10:00–18:00 daily');
+  assert.equal(L.hoursShort(L.parseHours('Tu-Su 10:00-18:00; Mo off')), '10:00–18:00 · closed Mon');
+  assert.equal(L.hoursShort(L.parseHours('24/7')), 'Open 24 hours');
+  assert.equal(L.hoursShort(null), '');
+});
+
+test('needsClaude: our database and the map APIs first; Claude only when they come up short or the member asks', () => {
+  assert.equal(L.needsClaude({ found: 20, min: 12 }), false);
+  assert.equal(L.needsClaude({ found: 4, min: 12 }), true);
+  assert.equal(L.needsClaude({ found: 20, min: 12, asked: true }), true);
+  assert.equal(L.needsClaude({}), false);
+});
+
+test('listNeedsClaude: only a list we can’t place ourselves goes to Claude', () => {
+  assert.equal(L.listNeedsClaude([]), true);
+  assert.equal(L.listNeedsClaude([{ name: 'A', url: 'https://a.com' }, { name: 'B', where: 'Soho' }, { name: 'C' }]), false);
+  assert.equal(L.listNeedsClaude([{ name: 'A' }, { name: 'B' }, { name: 'C', where: 'Soho' }]), true);
+});

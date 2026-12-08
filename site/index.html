@@ -337,6 +337,22 @@ details.fold>summary h2{margin:0}
 details.fold>summary::after{content:"";width:10px;height:10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);transition:transform .2s;margin-right:6px}
 details.fold:not([open])>summary::after{transform:rotate(-45deg)}
 details.fold[open]>summary{margin-bottom:10px}
+details.ask{border:1px solid var(--line);border-radius:14px;padding:0 14px;margin:0 0 16px;background:var(--card)}
+details.ask>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;font-weight:700}
+details.ask>summary::-webkit-details-marker{display:none}
+details.ask>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);transition:transform .2s}
+details.ask:not([open])>summary::after{transform:rotate(-45deg)}
+details.ask>summary:focus-visible{outline:3px solid var(--act);outline-offset:2px;border-radius:8px}
+details.ask>fieldset{border:0;padding:0 0 14px;margin:0}
+.picks .pav{display:flex;align-items:center;gap:6px}.picks .pav .av{width:24px;height:24px;font-size:10px;margin-left:-8px}.picks .pav .av:first-child{margin-left:0}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pcard{display:grid;grid-template-rows:110px auto;text-align:left;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);cursor:pointer;font:inherit;color:inherit;transition:transform .2s}
+.pcard:hover,.pcard:focus-visible{transform:translateY(-2px);border-color:var(--act)}
+.pcard img,.pcard .ph0{width:100%;height:110px;object-fit:cover;display:grid;place-items:center;background:var(--tint)}
+.pcard span.t{display:grid;gap:2px;padding:8px 10px}
+.hrs{font-size:12px;color:var(--soft)}
+@media(prefers-reduced-motion:reduce){.pcard,details.ask>summary::after{transition:none}}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
 .gal figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
 .gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
@@ -612,8 +628,8 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
           <ol class="stops" id="stopList" aria-labelledby="sLbl"></ol>
           <label for="sq" style="margin-top:10px">Add a stop</label><input id="sq" type="search" autocomplete="off" placeholder="City or country" aria-describedby="sqMsg">
           <p class="hint" id="sqMsg" role="status"></p><div class="cities" id="sqRes"></div></div></fieldset>
-        <fieldset class="flights"><legend>Flights <span class="meta">(optional)</span></legend>
-          <p class="hint" style="margin-top:0">Add your flights and day 1 starts at the airport, and your last day ends in time to fly.</p>
+        <details class="ask" id="flAsk"><summary>Booked a flight?</summary><fieldset class="flights"><legend class="sr">Flights</legend>
+          <p class="hint" style="margin-top:0">Optional. Add your flights and day 1 starts at the airport, and your last day ends in time to fly.</p>
           <div class="chips" style="margin:8px 0"><label class="btn sm" for="flFile" style="margin:0">Upload booking</label><input id="flFile" type="file" class="sr" accept=".ics,.txt,.eml,.htm,.html">
             <button class="btn sm" type="button" id="flPasteOpen" aria-expanded="false" aria-controls="flPasteBox" style="margin:0">Paste booking email</button></div>
           <div id="flPasteBox" hidden><label for="flPaste">Booking email or itinerary text</label><textarea id="flPaste" maxlength="50000" placeholder="Paste the flight part of your confirmation email"></textarea><button class="btn sm go" type="button" id="flRead" style="margin-top:8px">Read flights</button></div>
@@ -631,7 +647,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
               <div><label for="flDepNo">Flight <span class="meta">(optional)</span></label><input id="flDepNo" type="text" maxlength="7" autocomplete="off" placeholder="BA 551" data-fl="dep.flight"></div></fieldset>
           </div>
           <p class="hint" id="flHint" role="status" aria-live="polite"></p>
-        </fieldset>
+        </fieldset></details>
         <fieldset><legend>Budget <span class="meta">(optional)</span></legend>
           <p class="hint" style="margin-top:0" id="budNote">For food, things to do and getting around. Not flights or where you stay.</p>
           <label for="cur">Currency</label><select id="cur" aria-describedby="curHint" style="max-width:220px"></select><p class="hint" id="curHint">Prices and estimates show in this currency, using rough exchange rates.</p>
@@ -639,7 +655,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
           <div class="seg" role="radiogroup" aria-label="Who the budget covers"><label><input type="radio" name="budPer" value="person" checked> Per person</label><label><input type="radio" name="budPer" value="group"> For the whole group</label></div>
           <p class="hint" id="budHint" role="status" aria-live="polite"></p>
         </fieldset>
-        <fieldset><legend>Where you’re staying</legend><p class="hint" style="margin-top:0">Each day starts from here. You can change it later.</p><div id="stayList"></div></fieldset>
+        <details class="ask" id="stayAsk"><summary>Booked somewhere to stay?</summary><fieldset><legend class="sr">Where you’re staying</legend><p class="hint" style="margin-top:0">Optional. Each day starts from here. You can change it later.</p><div id="stayList"></div></fieldset></details>
         <fieldset><legend>Who’s going</legend>
           <div class="stepper" role="group" aria-label="Number of travellers"><button type="button" data-step-p="-1" aria-label="One fewer traveller">−</button><output id="people" aria-live="polite"></output><button type="button" data-step-p="1" aria-label="One more traveller">+</button></div>
           <div id="friendBox" class="panel" style="margin-top:14px" hidden>
@@ -702,7 +718,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
         </div>
       </div>
       <aside class="panel picks" aria-labelledby="h-picks" style="align-self:start;position:sticky;top:80px">
-        <h2 id="h-picks">Top picks</h2><p class="meta" id="pickMeta"></p><ol id="pickList" aria-live="polite"></ol>
+        <h2 id="h-picks">Top picks</h2><p class="meta" id="pickMeta"></p><ol id="pickList" aria-live="polite"></ol><button class="link" type="button" id="pickMore" aria-controls="pickList" aria-expanded="false" hidden>Show all</button>
         <div id="voters" style="margin:12px 0"></div>
         <button class="btn go" type="button" id="backIt" style="width:100%" hidden>Back to itinerary</button>
         <button class="btn go" type="button" id="submitVotes" style="width:100%">Create itinerary</button>
@@ -793,6 +809,8 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
     <button class="btn go" type="button" id="phPub"><b>Friends</b><span>On your profile only</span></button>
     <button class="btn" type="button" id="phPriv"><b>Only me</b><span>Private</span></button></div>
   <p class="hint">Only share photos you took. Photos reported by 3 travellers are hidden.</p></dialog>
+<dialog id="pcDlg" aria-labelledby="pcTitle"><h2 id="pcTitle"></h2><p class="meta">Tap the stars to rate it. Choose a photo to change who can see it.</p><div id="pcBody"></div>
+  <div class="chips" style="margin-top:12px"><button class="btn go" type="button" data-close-dialog>Done</button></div></dialog>
 <dialog id="thDlg" aria-labelledby="thTitle"><h2 id="thTitle"></h2><img id="thImg" alt="" style="width:100%;border-radius:12px;margin:10px 0"><p class="meta" id="thText"></p>
   <div class="seg" role="radiogroup" aria-label="Who can see it" id="thLv"><label><input type="radio" name="thLv" value="all"> Everyone</label><label><input type="radio" name="thLv" value="pub"> Friends</label><label><input type="radio" name="thLv" value="priv"> Only me</label></div>
   <div class="chips" style="margin-top:12px"><button class="btn" type="button" id="thRm">Remove photo</button><button class="link" type="button" id="thClose">Close</button></div></dialog>
