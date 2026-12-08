@@ -107,3 +107,19 @@ test('the profile side column ends with a Planit card that opens safely in a new
   assert.match(card, /opens in a new tab/, 'screen readers hear that it opens a new tab');
   assert.match(card, /<svg [^>]*aria-hidden="true"/, 'decorative icon is hidden from screen readers');
 });
+
+test('Report a problem: a button in the place details pop-up and on my profile, one shared accessible form', () => {
+  const srcs = (html.match(/<script\b[^>]*src="([a-z]+\.js)"/gi) || []).map(t => /src="([a-z]+\.js)"/.exec(t)[1]);
+  assert.ok(srcs.includes('report.js') && srcs.indexOf('report.js') < srcs.indexOf('app.js'));
+  const opt = /<dialog id="optDlg"[\s\S]*?<\/dialog>/.exec(html)[0];
+  assert.match(opt, /<button type="button" class="[^"]*" data-problem="place"[^>]*aria-haspopup="dialog"/);
+  const prof = html.slice(html.indexOf('<section class="view" id="profile"'), html.indexOf('<!-- FRIENDS -->'));
+  assert.match(prof, /data-problem="site"/);
+  const dlg = /<dialog id="repDlg"[\s\S]*?<\/dialog>/.exec(html)[0];
+  assert.match(dlg, /aria-labelledby="repTitle"/);
+  for (const id of ['repCat', 'repText']) assert.match(dlg, new RegExp(`<label for="${id}"`), 'label for ' + id);
+  assert.match(dlg, /id="repText"[^>]*maxlength="1000"/);
+  assert.match(dlg, /role="status"/, 'errors and thanks are announced');
+  assert.doesNotMatch(read('report.js'), HANDLER);
+  assert.doesNotMatch(read('report.js'), /\[data-report\]/, 'data-report already means "report this photo" in app.js');
+});

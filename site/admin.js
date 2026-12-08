@@ -52,6 +52,12 @@
       return d === 1 ? 'Yesterday' : `${d} days ago`;
     },
 
+    // Problem reports from travellers (report.js sends them; the problem_reports migration stores them).
+    REPORT_STATUSES: [{ id: 'new', label: 'New' }, { id: 'in_progress', label: 'In progress' }, { id: 'resolved', label: 'Resolved' }],
+    reportStatus(s) { return (K.REPORT_STATUSES.find(x => x.id === s) || K.REPORT_STATUSES[0]).label; },
+    reportCounts(o) { const c = { new: 0, in_progress: 0, resolved: 0 }; for (const k in c) c[k] = Number(o && o[k]) || 0; c.open = c.new + c.in_progress; return c; },
+    reportsTab: c => c.new ? `Reports (${c.new} new)` : 'Reports',
+
     friendly(e) {
       const code = e && e.code, msg = String((e && e.message) || '');
       if (code === '42501') return 'Only admins can do that. Try signing in again.';
@@ -97,16 +103,16 @@ function start(K) {
     try { ok = await rpc('is_admin'); } catch (e) { ok = false; }
     if (!ok) { $('#noWho').textContent = me.email; only('denied'); focus('#h-no'); return; }
     $('#whoAmI').textContent = `Signed in as ${me.email}`;
-    only('admin'); tab(); focus('#h-admin');
+    only('admin'); tab(); focus('#h-admin'); reportBadge();
   }
 
   // Tabs follow the URL hash, so the back button and links work.
-  const TABS = ['overview', 'members', 'admins', 'settings'], loaded = {};
+  const TABS = ['overview', 'members', 'reports', 'admins', 'settings'], loaded = {};
   function tab() {
     const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
     document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== t; });
     document.querySelectorAll('[data-tab]').forEach(a => { if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    if (!loaded[t]) { loaded[t] = true; ({ overview, members, admins, settings })[t](); }
+    if (!loaded[t]) { loaded[t] = true; ({ overview, members, reports, admins, settings })[t](); }
   }
   window.addEventListener('hashchange', () => { if (!$('#admin').hidden) tab(); });
 
@@ -141,6 +147,36 @@ function start(K) {
   }
   $('#memPlan').addEventListener('change', () => paintMembers());
   $('#memForm').addEventListener('submit', e => { e.preventDefault(); members(); });
+
+  // Reports: newest first, filtered by status. Each one can be moved along with an optional note.
+  const RL = (kind, cat) => (window.RP ? window.RP.label(kind, cat) : cat);
+  async function reportBadge() { try { $('#repTab').textContent = K.reportsTab(K.reportCounts(await rpc('admin_report_counts'))); } catch (e) { /* the tab still works */ } }
+  async function reports() {
+    const box = $('#repList'), f = $('#repShow').value;
+    $('#repCountMsg').textContent = 'Loading reports…';
+    try {
+      const list = await rpc('admin_reports', { f });
+      const which = { open: 'open', all: '', new: 'new', in_progress: 'in progress', resolved: 'resolved' }[f] || '';
+      $('#repCountMsg').textContent = `${list.length}${list.length >= 300 ? '+' : ''} ${which ? which + ' ' : ''}report${list.length === 1 ? '' : 's'}.`;
+      box.innerHTML = list.length ? list.map(r => `<li class="rep pop"><div class="rephd"><span class="pill${r.status === 'new' ? ' warn' : ''}">${E(K.reportStatus(r.status))}</span>
+          <b>${E(RL(r.kind, r.category))}</b><span class="meta">${r.kind === 'place' ? `Place: ${E(r.place_name || 'unknown')}${r.place_id ? ` · id ${E(r.place_id)}` : ''}` : 'Site'}</span></div>
+        <p class="repbody">${E(r.details)}</p>
+        <p class="meta">From ${r.username ? `@${E(r.username)}` : 'a deleted account'} · ${E(K.ago(r.created_at))}${r.page ? ` · on ${E(r.page)}` : ''}</p>
+        ${r.ua ? `<details class="meta"><summary>Device</summary>${E(r.ua)}</details>` : ''}
+        <form class="row repform" data-rep="${E(r.id)}"><div><label for="rs-${E(r.id)}">Status</label><select id="rs-${E(r.id)}">${K.REPORT_STATUSES.map(s => `<option value="${s.id}"${s.id === r.status ? ' selected' : ''}>${s.label}</option>`).join('')}</select></div>
+          <div><label for="rn-${E(r.id)}">Note for admins <span class="meta">(optional)</span></label><input id="rn-${E(r.id)}" type="text" maxlength="500" value="${E(r.admin_note || '')}" autocomplete="off"></div>
+          <button class="btn small" type="submit">Save</button></form></li>`).join('') : '<li class="meta">Nothing here. All clear!</li>';
+    } catch (e) { box.innerHTML = ''; $('#repCountMsg').textContent = K.friendly(e); }
+  }
+  $('#repShow').addEventListener('change', reports);
+  $('#repList').addEventListener('submit', async e => {
+    const f = e.target.closest('[data-rep]'); if (!f) return;
+    e.preventDefault();
+    const id = f.dataset.rep, s = $('#rs-' + id).value, note = $('#rn-' + id).value.trim();
+    busy(f, true);
+    try { await rpc('admin_set_report', { r: Number(id), s, note: note || null }); say($('#repMsg'), `Report marked ${K.reportStatus(s).toLowerCase()}.`, true); reportBadge(); }
+    catch (x) { say($('#repMsg'), K.friendly(x)); } finally { busy(f, false); }
+  });
 
   async function admins() {
     const ul = $('#admList');
