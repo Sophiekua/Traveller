@@ -903,13 +903,26 @@
   }
   // The chips to show: the quick picks, then any other known style that's been picked (found by search).
   const shownStyles = (popular, picked) => [...popular, ...[...(picked || [])].filter(v => !popular.includes(v) && styleGroup(v))];
-  // The style chips to show: the first `limit` popular ones plus anything picked, so a choice is never hidden.
-  // A lone extra chip is shown rather than tucked behind a "1 more" button.
-  function chipView(popular, picked, limit = 6, open = false) {
+  // The holiday style chips to show: your picks first, then popular ones, at most `limit` until opened.
+  // more: how many wait behind the "+N more" chip; hiddenPicked: how many of those are picks.
+  function styleView(popular, picked, limit = 5, open = false) {
     const all = shownStyles(popular, picked), has = v => !!(picked && picked.has(v));
-    const shown = open || all.length <= limit + 1 ? all : all.filter((v, i) => i < limit || has(v));
-    return { shown, more: all.length - shown.length, picked: all.filter(has).length };
+    const order = [...all.filter(has), ...all.filter(v => !has(v))], shown = open ? order : order.slice(0, limit);
+    return { shown, more: order.length - shown.length, hiddenPicked: order.filter(has).length - shown.filter(has).length };
   }
+  // A small picture for each holiday style and diet, shown beside or instead of its name.
+  const STYLE_ICONS = { Relaxed: '😌', Adventure: '🧗', Foodie: '🍜', Culture: '🎭', Nightlife: '🌙', Nature: '🌿', Romantic: '💕', Family: '👨‍👩‍👧',
+    Luxury: '💎', 'On a budget': '🪙', Wellness: '🧘', 'Off the beaten path': '🧭', 'City break': '🏙️', 'Slow travel': '🐢', 'Eco-friendly': '♻️', Spiritual: '🕯️',
+    Museums: '🏛️', Markets: '🧺', 'Hidden gems': '💠', Shopping: '🛍️', 'Spa & beauty': '💆', 'Photo spots': '📸', Beaches: '🏖️', 'Live music': '🎶', Hikes: '🥾',
+    History: '📜', Architecture: '🏰', Art: '🎨', 'Street food': '🍢', 'Street art': '🖌️', 'Fine dining': '🍽️', 'Coffee & cafés': '☕', 'Desserts & sweets': '🍰',
+    'Cooking classes': '👩‍🍳', 'Wine tasting': '🍷', 'Craft beer': '🍺', 'Rooftop bars': '🍸', 'Theatre & shows': '🎟️', 'Theme parks': '🎢', 'Zoos & aquariums': '🐠',
+    Wildlife: '🦒', Gardens: '🌷', Viewpoints: '🔭', 'Temples & shrines': '⛩️', 'Castles & palaces': '👑', 'Hot springs': '♨️', Yoga: '🙏', 'Water sports': '🛶',
+    'Snorkelling & diving': '🤿', Surfing: '🏄', Cycling: '🚲', Climbing: '🧗‍♀️', 'Skiing & snow': '⛷️', 'Boat trips': '⛵', Camping: '🏕️', Stargazing: '✨',
+    Sports: '🏟️', Bookshops: '📚', 'Vintage & thrift': '👗', 'Local crafts': '🏺', 'Pop culture & anime': '🎮', 'Festivals & events': '🎉',
+    Vegan: '🌱', Vegetarian: '🥦', Halal: '🥙', Kosher: '🥯', 'Gluten-free': '🌾', 'Nut allergy': '🥜', 'Dairy-free': '🥛' };
+  const styleIcon = n => (Object.prototype.hasOwnProperty.call(STYLE_ICONS, n) && STYLE_ICONS[n]) || '🏷️';
+  // The "Want to keep this itinerary?" notice waits until the trip has started.
+  const saveNoticeDue = phase => phase === 'ongoing' || phase === 'past';
   // One short reason a place suits the trip, with how many of the group it suits.
   function whyText(r, size) {
     const tag = [...((r && r.why) || []), ...((r && r.tags) || [])][0]; if (!tag) return '';
@@ -1240,6 +1253,6 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  const api = { navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, chipView, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TIERS, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
