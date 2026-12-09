@@ -34,7 +34,7 @@
     // Only decides whether to show the Admin button; the admin page and database check again.
     // Traveller Plus: this traveller's own plan (see my_plan). Payments themselves go through /api/checkout.
     async myPlan() { return ok(await sb.rpc('my_plan')); },
-    async isAdmin() { try { return !!ok(await sb.rpc('is_admin')); } catch (e) { return false; } },
+    async isAdmin() { for (let i = 0; i < 3; i++) { try { return !!ok(await sb.rpc('is_admin')); } catch (e) { await new Promise(r => setTimeout(r, 800 * (i + 1))); } } return false; },
     // Report a problem (report.js). Row level security only lets a traveller add reports and read their own.
     async report(row) { return ok(await sb.from('problem_reports').insert(row)); },
 
