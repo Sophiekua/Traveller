@@ -1640,6 +1640,8 @@ const HOMES = {'London':[51.51,-0.13],'Manchester':[53.48,-2.24],'Leeds':[53.8,-
 function homeOf(loc) { const n = String(loc).split(',')[0].trim(), c = CITIES.find(x => x.name.toLowerCase() === n.toLowerCase());
   if (c) return c; const h = HOMES[n]; return h ? {name:n, lat:h[0], lon:h[1]} : null; }
 const stars = r => `<span class="ro" aria-label="${r ? r+' out of 5 stars' : 'Not rated'}">${'★'.repeat(r)}<span>${'★'.repeat(5-r)}</span></span>`;
+// Shows the Admin button only when the database says so. Re-run once the session is ready: an installed app that wakes up can ask before it is signed in.
+function paintAdminLink() { if (window.DB && DB.isAdmin && $('#adminLink')) DB.isAdmin().then(a => { const l = $('#adminLink'); if (l) l.hidden = !a; }); }
 function renderProfile() {
   const h = viewing, mine = h === SELF, ok = TL.canViewProfile(SELF, h, FR.friends), u = mine ? {n:ME.name} : user(h);
   $('#prAv').innerHTML = avOf(h).replace('class="av"', 'class="av xl"');
@@ -1647,7 +1649,7 @@ function renderProfile() {
   $('#prLocked').hidden = ok; $('#prBody').hidden = !ok;
   $('#prApp').hidden = !mine; if (mine && window.PWA && PWA.paint) PWA.paint();
   $('#prActs').innerHTML = mine ? '<button class="btn go" type="button" id="edOpen">Edit profile</button>' + (LIVE && !window.TRAVELLER_CONFIG.local ? '<a class="btn" href="admin.html" id="adminLink" hidden>Admin dashboard</a><button class="btn" type="button" id="signOut">Sign out</button>' : '') : `<a class="btn" href="#friends">Back to friends</a>${ok?`<button class="btn go" type="button" data-fr="plan" data-h="${E(h)}">Plan a trip together</button>`:''}`;
-  if (mine && window.DB && DB.isAdmin && $('#adminLink')) DB.isAdmin().then(a => { const l = $('#adminLink'); if (l) l.hidden = !a; });
+  if (mine) paintAdminLink();
   const plan = $('#prPlan'); if (plan) { if (mine) paintPlan(); else plan.hidden = true; }
   if (!ok) { $('#prSub').textContent = '@' + h; return; }
   const loc = mine ? ME.loc : LOCS[h] || '';
@@ -2203,6 +2205,7 @@ async function startLive() {
   DB.onAuth(async ev => {
     if (ev === 'PASSWORD_RECOVERY') { $$('#auth form').forEach(f => f.hidden = true); $('#f-new').hidden = false; location.hash = 'auth'; return; }
     if (ev === 'SIGNED_IN' && !loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } coinCheck(); if (location.hash === '#auth' || !location.hash) location.hash = 'home'; show(); setupIfNew(); }
+    if (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED') paintAdminLink();
     if (ev === 'SIGNED_OUT') { loaded = false; }
   });
   if (local) await DB.start();

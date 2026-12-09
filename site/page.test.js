@@ -40,6 +40,15 @@ test('the profile links to the admin page only after the database says the trave
   assert.match(read('db.js'), /rpc\('is_admin'\)/);
 });
 
+test('installed app: the admin check retries when the app wakes up offline, and re-checks when the session arrives', () => {
+  const db = read('db.js'), app = read('app.js');
+  assert.match(db, /async isAdmin\(\) \{[^\n]*for \(let i = 0; i < 3; i\+\+\)/, 'a failed check is retried, not treated as "not an admin"');
+  assert.match(db, /rpc\('is_admin'\)/);
+  assert.match(app, /function paintAdminLink/);
+  assert.match(app, /ev === 'SIGNED_IN' \|\| ev === 'TOKEN_REFRESHED'[^\n]*paintAdminLink/);
+  assert.match(app, /href="admin\.html" id="adminLink" hidden/, 'still hidden until the database says admin');
+});
+
 test('the itinerary has one Add a stop button back to options, not one per day', () => {
   const app = read('app.js');
   assert.doesNotMatch(app, /data-addto=/, 'no per-day add menus');
