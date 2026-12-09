@@ -104,11 +104,47 @@ test('every shop item has a small picture for its card, hidden from screen reade
   assert.equal(A.itemThumb('__proto__'), '');
 });
 
-test('minimal line style: black ink, white, one accent colour and thin strokes in every picture', () => {
-  const pics = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(level => A.avatarSvg({ level, look: { outfit: 'sequin', head: 'crown', hand: 'cutlass', pet: 'fox', neck: 'scarf', face: 'sunnies', pose: 'stardust' } })), ...A.ITEMS.map(i => A.itemThumb(i.id))];
-  const allowed = new Set([A.INK, '#ffffff', A.ACCENT, '#b8c2c4']);
-  pics.forEach(s => {
+const ALL_LOOK = { outfit: 'sequin', head: 'crown', hand: 'cutlass', pet: 'fox', neck: 'scarf', face: 'sunnies', pose: 'stardust' };
+const pictures = () => [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap(level => [6, 12, 18, 22].map(hour => A.avatarSvg({ level, hour, look: ALL_LOOK }))), ...A.ITEMS.map(i => A.itemThumb(i.id))];
+
+test('site-colour ink style: every picture uses the site palette, thin strokes and nothing else', () => {
+  const allowed = new Set(A.PALETTE);
+  pictures().forEach(s => {
     [...s.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,6})"/g)].forEach(m => assert.ok(allowed.has(m[1].toLowerCase()), m[1]));
-    [...s.matchAll(/stroke-width="([\d.]+)"/g)].forEach(m => assert.ok(+m[1] <= 1.6 || /^(6\.8|5\.2)$/.test(m[1]), m[1]));
+    [...s.matchAll(/stroke-width="([\d.]+)"/g)].forEach(m => assert.ok(+m[1] <= 2.2, m[1]));
   });
+});
+
+test('every trip is a journey: a trail to the place, the traveller in or on the way of getting there, and small', () => {
+  const routes = new Set();
+  A.SCENES.forEach((sc, i) => {
+    assert.ok(['trail', 'road', 'rail', 'water', 'air'].includes(sc.route), sc.place); routes.add(sc.route);
+    const on = sc.walk ? sc.walk.s : sc.seat.s * sc.rideAt[2];
+    assert.ok(on > 0.1 && on <= 0.4, `${sc.place}: figure scale ${on}`);
+    const svg = A.avatarSvg({ level: i + 1 });
+    assert.ok(svg.includes(`data-route="${sc.route}"`), sc.place);
+    assert.equal((svg.match(/class="av[ "]/g) || []).length, 1, 'one traveller');
+    if (sc.seat && sc.seat.m === 'win') assert.match(svg, /<clipPath id="[^"]+"/, `${sc.place}: seen through the window`);
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length, 'unique ids');
+  });
+  assert.ok(routes.size >= 4, 'different kinds of route');
+  assert.ok(A.SCENES[0].walk, 'level 1 walks a trail');
+});
+
+test('the scene follows the time of day: sun, low sun at dusk, moon at night', () => {
+  const at = hour => A.avatarSvg({ level: 3, hour });
+  assert.match(at(12), /data-phase="day"[\s\S]*class="sun"/); assert.doesNotMatch(at(12), /class="moon"/);
+  assert.match(at(18), /data-phase="dusk"/); assert.match(at(18), /class="sun"/);
+  assert.match(at(23), /data-phase="night"[\s\S]*class="moon"/); assert.doesNotMatch(at(23), /class="sun"/);
+  assert.match(at(3), /data-phase="night"/);
+  assert.match(A.avatarSvg({ level: 3 }), /data-phase="day"/, 'daytime when no hour is given');
+  assert.match(at('x'), /data-phase="day"/); assert.match(at(-5), /data-phase="day"/);
+});
+
+test('tripDots shows where you are along the 10 trips: done, here, to come', () => {
+  assert.deepEqual(A.tripDots(1), ['here', ...Array(9).fill('next')]);
+  assert.deepEqual(A.tripDots(3), ['done', 'done', 'here', ...Array(7).fill('next')]);
+  assert.deepEqual(A.tripDots(10), [...Array(9).fill('done'), 'here']);
+  assert.deepEqual(A.tripDots(40), A.tripDots(10));
+  assert.deepEqual(A.tripDots(NaN), A.tripDots(1));
 });

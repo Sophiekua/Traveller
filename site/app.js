@@ -1845,14 +1845,21 @@ let COINS = null, AVLV = 1, shopCat = AV.CATS[0][0], shopArm = null, shopBtn = n
 const LOOKS = {};
 const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8.5" fill="#f7d154" stroke="#c9a12a" stroke-width="1.5"/><path d="M10 5.2l1.4 3 3.2.4-2.4 2.2.7 3.2-2.9-1.6-2.9 1.6.7-3.2-2.4-2.2 3.2-.4z" fill="#fff6d6" stroke="#c9a12a" stroke-width="1"/></svg>';
 const coinsN = n => `${n.toLocaleString()} coin${n === 1 ? '' : 's'}`;
-const tripLine = (sc, low) => `${sc.mode === 'on foot' ? (low ? 'on' : 'On') + ' foot' : (low ? 'by ' : 'By ') + sc.mode} to ${sc.place}`;
+const ICON_BAG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+const ICON_INFO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+const hourNow = () => new Date().getHours();
+let earnOpen = false;
+// The level card: a quiet picture of this level's trip, ten dots for how far along you are, and (for you) coins and the shop as icons.
 function paintAvatar(level, mine, h, name) { const box = $('#avCard'); if (!box) return; if (mine) AVLV = level;
-  const sc = AV.sceneFor(level), nx = AV.sceneFor(level + 1), look = mine ? (COINS ? COINS.look : {}) : (LOOKS[h] || {});
+  const sc = AV.sceneFor(level), look = mine ? (COINS ? COINS.look : {}) : (LOOKS[h] || {}), dots = AV.tripDots(level);
   const coins = !mine ? '' : !LIVE ? '<p class="meta">Sign in to earn coins and dress up your traveller.</p>' : !COINS ? '<p class="meta">Counting your coins…</p>' :
-    `<p class="coinrow">${COIN}<b>${coinsN(COINS.coins)}</b></p><button class="btn go" type="button" id="shopOpen" aria-haspopup="dialog">Shop for your traveller</button>
-    <details class="earn"><summary>How to earn coins</summary><ul>${Object.values(AV.COIN_RULES).map(r => `<li><span>${E(r.label)}</span><b>+${r.coins}</b></li>`).join('')}</ul><p class="hint">Each place earns once. Up to ${AV.DAILY_CAP} coins a day (${COINS.today} so far).</p></details>`;
-  box.innerHTML = `<div class="avpic">${AV.avatarSvg({level, look, name: mine ? 'You' : name})}</div><div class="avinfo"><p class="meta">Level ${level} trip</p><p class="avtrip">${E(tripLine(sc))}</p>` +
-    `<p class="meta">${nx !== sc ? `Next level: ${E(tripLine(nx, true))}` : 'The last trip on the map. Legend!'}</p>${coins}</div>`; }
+    `<div class="coinbar"><p class="coinrow" aria-label="${coinsN(COINS.coins)}">${COIN}<b>${COINS.coins.toLocaleString()}</b></p>
+      <button class="btn icon" type="button" id="earnBtn" aria-expanded="${earnOpen}" aria-controls="earnList" aria-label="How to earn coins">${ICON_INFO}</button>
+      <button class="btn go" type="button" id="shopOpen" aria-haspopup="dialog" aria-label="Shop for your traveller">${ICON_BAG}<span>Shop</span></button></div>
+    <div class="earn" id="earnList"${earnOpen ? '' : ' hidden'}><ul>${Object.values(AV.COIN_RULES).map(r => `<li><span>${E(r.label)}</span><b>+${r.coins}</b></li>`).join('')}</ul><p class="hint">Each place earns once. Up to ${AV.DAILY_CAP} coins a day (${COINS.today} so far).</p></div>`;
+  box.innerHTML = `<div class="avpic">${AV.avatarSvg({level, look, name: mine ? 'You' : name, hour: hourNow()})}<span class="avwhere">${E(sc.place)}</span></div>` +
+    `<div class="pips" role="img" aria-label="Trip ${Math.min(level, dots.length)} of ${dots.length}">${dots.map(d => `<i class="${d}"></i>`).join('')}</div>${coins}`; }
+document.addEventListener('click', e => { const b = e.target.closest('#earnBtn'); if (!b) return; earnOpen = !earnOpen; b.setAttribute('aria-expanded', earnOpen); $('#earnList').hidden = !earnOpen; });
 // Ask the database for your coins; if they went up since last time, say so.
 async function coinCheck() { if (!LIVE || !window.DB || !DB.myCoins) return; const before = COINS ? COINS.coins : null;
   try { COINS = await DB.myCoins(); } catch (e) { return; }
@@ -1871,7 +1878,7 @@ function shopButton(i) { const n = E(i.name), d = `data-sitem="${i.id}"`;
   return `<button class="btn" type="button" ${d} data-act="short" aria-disabled="true" aria-label="${n}, ${i.price} coins. You need ${i.need} more">${COIN}${i.price}</button>`; }
 function paintShop() { const c = COINS; $('#shopCoins').textContent = coinsN(c.coins);
   const arm = shopArm && AV.ITEM[shopArm];
-  $('#shopPrev').innerHTML = AV.avatarSvg({level:AVLV, look:arm ? {...c.look, [arm.slot]:arm.id} : c.look, name: arm ? `Trying on ${arm.name}` : 'You'});
+  $('#shopPrev').innerHTML = AV.avatarSvg({level:AVLV, look:arm ? {...c.look, [arm.slot]:arm.id} : c.look, name: arm ? `Trying on ${arm.name}` : 'You', hour: hourNow()});
   $('#shopCats').innerHTML = AV.CATS.map(([k, n]) => `<button type="button" class="chip" data-scat="${k}" aria-pressed="${k === shopCat}">${n}</button>`).join('');
   $('#shopList').innerHTML = AV.shopView({coins:c.coins, owned:c.owned, look:c.look, cat:shopCat}).map(i => `<li class="sitem r-${i.rarity}${i.state === 'worn' ? ' on' : ''}">${AV.itemThumb(i.id)}<b>${E(i.name)}</b><span class="rar">${AV.RARITY_NAME[i.rarity]}${i.state === 'worn' ? ' · wearing' : i.state === 'owned' ? ' · yours' : ''}</span>${shopButton(i)}${i.state === 'short' ? `<span class="meta">${i.need} more</span>` : ''}</li>`).join(''); }
 const shopSay = m => { $('#shopSay').textContent = ''; setTimeout(() => { $('#shopSay').textContent = m; }, 50); };

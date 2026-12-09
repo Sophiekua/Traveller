@@ -1,8 +1,8 @@
 // Traveller avatar, coins and shop. Each level is a little traveller on a trip somewhere new, by a new way of travelling.
-// Drawings are plain SVG shapes in the same line-and-pastel look as the city postcards, with a little more detail.
+// Drawings are plain SVG shapes in the site's own colours: thin ink lines, soft pastel washes and one orange accent, like a quiet ink-wash painting.
 // Coins are awarded and spent only by the database (see 20261209010000_coins_and_shop.sql); this file draws and explains.
 (function (root) {
-  const K = '#1e2b2f', T = '#d4efe9', Y = '#fbefc6', L = '#e9e4fb', P = '#ffe4cc', S = '#f2994a', W = '#ffffff';
+  const K = '#1e2b2f', T = '#d4efe9', Y = '#fbefc6', L = '#e9e4fb', P = '#ffe4cc', S = '#f2994a', W = '#ffffff', SKY = '#e2f2ef', TINT = '#f1f6f5', ACT = '#0b7a7c';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
   // Coins per contribution, once per place (or per trip day for check-ins), up to DAILY_CAP a day. The database decides.
@@ -19,38 +19,56 @@
   const win = (x, y) => `<rect x="${x}" y="${y}" width="6" height="8" rx="1" fill="${W}"/>`;
   const wheel = (x, y, r = 8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#56676c"/><circle cx="${x}" cy="${y}" r="${r / 2.6}" fill="${Y}"/>`;
   const SCENES = [
-    { place: 'the Lake District', mode: 'on foot', sky: '#e2f2ef', ground: '#bfe0b5',
+    { place: 'the Lake District', mode: 'on foot', 
       land: `<path d="M0 170c30-40 70-52 112-30 34-34 92-46 128-12 30-22 60-20 80-6" fill="#d6ecd0"/><path d="M196 150c12-8 30-8 42 0" stroke="#7fb3c9"/><path d="M262 165v-22l14-12 14 12v22z" fill="${W}"/><path d="M270 165v-10h12v10M276 131v-8" />`,
       ride: `<path d="M64 165V104"/><path d="M64 108h42l8 7-8 7H64z" fill="${Y}"/><path d="M64 128H28l-8 7 8 7h36z" fill="${P}"/><path d="M76 115h22M32 135h20" stroke-width="1.4"/><path d="M110 165c4-8 14-8 18 0" fill="#9ccf8f"/>` },
-    { place: 'Amsterdam', mode: 'bicycle', sky: '#dfeefa', ground: '#cfd9dc',
+    { place: 'Amsterdam', mode: 'bicycle', 
       land: `<path d="M236 165V96l12-14 12 14v69z" fill="${P}"/><path d="M260 165V88l14-16 14 16v77z" fill="#f6c9b8"/><path d="M288 165v-62l11-12 11 12v62z" fill="${Y}"/>${win(242, 104)}${win(242, 124)}${win(267, 98)}${win(277, 98)}${win(267, 120)}${win(277, 120)}${win(293, 112)}<path d="M244 165v-14h8v14M270 165v-16h8v16" fill="#8a6a52"/><path d="M226 172c14-4 28 4 42 0s28 4 42 0" stroke="#7fb3c9"/>`,
       ride: `<circle cx="48" cy="146" r="18" fill="none"/><circle cx="116" cy="146" r="18" fill="none"/><path d="M48 146l22-30h34l12 30M70 116l14 30 20-30M66 108h12M104 116l-4-14h10" stroke-width="2"/><path d="M98 102h18v10h-18z" fill="${Y}"/><path d="M102 102v-6M108 102v-8M112 102v-5" stroke="#2a9d8f"/><circle cx="102" cy="95" r="2.5" fill="#e86a7a" stroke="none"/><circle cx="108" cy="93" r="2.5" fill="${S}" stroke="none"/><circle cx="112" cy="96" r="2.5" fill="#e86a7a" stroke="none"/>` },
-    { place: 'Edinburgh', mode: 'bus', sky: '#e6e9f5', ground: '#c8dcc4',
+    { place: 'Edinburgh', mode: 'bus', 
       land: `<path d="M220 165c6-26 24-40 50-42 22 2 40 18 46 42z" fill="#b9c4bf"/><path d="M236 124v-26h10v6h6v-6h10v6h6v-6h10v26z" fill="${L}"/><path d="M276 124V88h8v-6h4v6h8v36" fill="${L}"/><path d="M246 124v-10h8v10M286 102h4" /><path d="M292 82l4-10 4 10" fill="${S}"/>`,
-      ride: `<rect x="14" y="94" width="124" height="60" rx="12" fill="#e86a7a"/><path d="M14 124h124"/>${[24, 46, 68, 90].map(x => `<rect x="${x}" y="102" width="16" height="14" rx="3" fill="${T}"/>`).join('')}<rect x="112" y="102" width="18" height="40" rx="3" fill="${T}"/><path d="M121 102v40"/>${wheel(40, 156)}${wheel(112, 156)}<path d="M22 134h18" stroke="${W}"/>` },
-    { place: 'Lisbon', mode: 'tram', sky: '#fdf1dc', ground: '#e8d9c1',
+      ride: `<rect x="14" y="94" width="124" height="60" rx="12" fill="${P}"/><path d="M14 124h124"/>${[24, 46, 68, 90].map(x => `<rect x="${x}" y="102" width="16" height="14" rx="3" fill="${T}"/>`).join('')}<rect x="112" y="102" width="18" height="40" rx="3" fill="${T}"/><path d="M121 102v40"/>${wheel(40, 156)}${wheel(112, 156)}<path d="M22 134h18" stroke="${W}"/>` },
+    { place: 'Lisbon', mode: 'tram', 
       land: `<path d="M212 165l100-40v40z" fill="#e3cfae"/><path d="M226 165v-30h22v30z" fill="${W}"/><path d="M222 135l15-10 15 10z" fill="#e07a5f"/><path d="M254 165v-38h24v38z" fill="#bde0f5"/><path d="M250 127l16-11 16 11z" fill="#e07a5f"/><path d="M284 165v-44h24v44z" fill="${Y}"/><path d="M280 121l16-12 16 12z" fill="#e07a5f"/>${win(234, 142)}${win(262, 136)}${win(292, 130)}<path d="M296 109v-8l8 2" />`,
       ride: `<path d="M78 92l-16-24M20 70h120" stroke-width="1.4"/><rect x="22" y="96" width="112" height="58" rx="10" fill="#f7d154"/><path d="M22 112h112M22 140h112" />${[30, 54, 78, 102].map(x => `<rect x="${x}" y="116" width="18" height="18" rx="3" fill="${W}"/>`).join('')}<path d="M18 154h120" stroke-width="3"/>${wheel(44, 158, 6)}${wheel(112, 158, 6)}<rect x="66" y="99" width="24" height="9" rx="2" fill="${W}"/>` },
-    { place: 'the Swiss Alps', mode: 'train', sky: '#dcecf8', ground: '#c6e2bb',
+    { place: 'the Swiss Alps', mode: 'train', 
       land: `<path d="M180 165l50-80 30 42 22-30 38 68z" fill="#c9d6e3"/><path d="M218 104l12-19 12 18-8-4-6 6z M273 106l9-9 10 14-6-3-6 4z" fill="${W}"/><path d="M290 165v-16M284 156l6-14 6 14z" fill="#7fb38c"/>`,
-      ride: `<path d="M6 160h146" stroke-width="3"/><rect x="12" y="110" width="58" height="42" rx="8" fill="#d9534f"/><rect x="76" y="104" width="70" height="48" rx="10" fill="#d9534f"/><path d="M70 136h6"/>${win(20, 120).replace('width="6" height="8"', 'width="16" height="12"')}${win(42, 120).replace('width="6" height="8"', 'width="16" height="12"')}<rect x="84" y="114" width="20" height="16" rx="3" fill="${Y}"/><rect x="112" y="114" width="26" height="16" rx="3" fill="${W}"/>${wheel(28, 154, 6)}${wheel(54, 154, 6)}${wheel(94, 154, 6)}${wheel(130, 154, 6)}<path d="M130 104V94h10v10" fill="#56676c"/>` },
-    { place: 'Santorini', mode: 'ferry', sky: '#dff1fb', ground: '#efe4cc',
+      ride: `<path d="M6 160h146" stroke-width="3"/><rect x="12" y="110" width="58" height="42" rx="8" fill="${P}"/><rect x="76" y="104" width="70" height="48" rx="10" fill="${P}"/><path d="M70 136h6"/>${win(20, 120).replace('width="6" height="8"', 'width="16" height="12"')}${win(42, 120).replace('width="6" height="8"', 'width="16" height="12"')}<rect x="84" y="114" width="20" height="16" rx="3" fill="${Y}"/><rect x="112" y="114" width="26" height="16" rx="3" fill="${W}"/>${wheel(28, 154, 6)}${wheel(54, 154, 6)}${wheel(94, 154, 6)}${wheel(130, 154, 6)}<path d="M130 104V94h10v10" fill="#56676c"/>` },
+    { place: 'Santorini', mode: 'ferry', 
       land: `<path d="M214 165v-26h26v26zM248 165v-36h30v36zM284 165v-22h26v22z" fill="${W}"/><path d="M254 129a9 9 0 0 1 18 0z" fill="#3f7fbf"/><path d="M220 139a7 7 0 0 1 14 0z" fill="#3f7fbf"/><path d="M262 120v-6M259 116h6"/>${win(222, 148)}${win(258, 142)}${win(292, 150)}`,
-      ride: `<path d="M0 165h204v35H0z" fill="#a9d6ec" stroke="none"/><path d="M8 186c10-4 20 4 30 0s20 4 30 0M120 192c10-4 20 4 30 0" stroke="${W}"/><path d="M18 150h132l-14 22H34z" fill="${W}"/><path d="M26 162h112" stroke="#3f7fbf" stroke-width="3"/><rect x="44" y="124" width="70" height="26" rx="6" fill="${T}"/>${[52, 68, 84, 100].map(x => `<circle cx="${x + 4}" cy="137" r="4" fill="${W}"/>`).join('')}<path d="M88 124v-18h12v18" fill="${S}"/><path d="M92 100c4-6 10-6 14-12" stroke="#b6c2c6"/>` },
-    { place: 'Bangkok', mode: 'tuk-tuk', sky: '#fde9d4', ground: '#e5d3c0',
+      ride: `<path d="M18 150h132l-14 22H34z" fill="${W}"/><path d="M26 162h112" stroke="#3f7fbf" stroke-width="3"/><rect x="44" y="124" width="70" height="26" rx="6" fill="${T}"/>${[52, 68, 84, 100].map(x => `<circle cx="${x + 4}" cy="137" r="4" fill="${W}"/>`).join('')}<path d="M88 124v-18h12v18" fill="${S}"/><path d="M92 100c4-6 10-6 14-12" stroke="#b6c2c6"/>` },
+    { place: 'Bangkok', mode: 'tuk-tuk', 
       land: `<path d="M262 165v-34h36v34z" fill="${W}"/><path d="M256 131l24-14 24 14z" fill="#e07a5f"/><path d="M262 117l18-12 18 12z" fill="#2a9d8f"/><path d="M270 105l10-8 10 8z" fill="#e07a5f"/><path d="M280 97V80" stroke-width="2.2"/><path d="M226 165v-24h18v24z" fill="${Y}"/><path d="M222 141l13-10 13 10z" fill="#2a9d8f"/><path d="M235 131v-10"/><path d="M274 165v-16h12v16" fill="#8a6a52"/>`,
       ride: `<path d="M24 150v-38c0-12 8-20 22-20h62l14 22v36z" fill="#2a9d8f"/><path d="M30 96h76" stroke="${Y}" stroke-width="5"/><path d="M60 100v50M100 100l12 22H60" /><rect x="34" y="120" width="22" height="20" rx="3" fill="${Y}"/><path d="M122 150h16l-6-14h-10" fill="#56676c"/>${wheel(42, 154)}${wheel(108, 154)}${wheel(136, 156, 6)}` },
-    { place: 'Iceland', mode: 'camper van', sky: '#dde7f4', ground: '#c2d6b6',
+    { place: 'Iceland', mode: 'camper van', 
       land: `<path d="M0 46c60-22 110 10 170-10s110-6 150-24" stroke="#7fd1a6" stroke-width="6" opacity=".55"/><path d="M196 165l26-56h40l24 34 20-16 14 38z" fill="#a9b4b8"/><path d="M226 109h36l-8 10h-20z" fill="${W}"/><path d="M262 143c-4 8-4 16 0 22" stroke="#9fd3ea" stroke-width="5"/><path d="M262 143v22" stroke="${W}" stroke-width="1.4"/>`,
       ride: `<path d="M14 154v-44c0-10 6-16 16-16h76c14 0 22 12 26 28l4 32z" fill="${W}"/><path d="M14 132h122" stroke="#e07a5f" stroke-width="4"/><rect x="28" y="104" width="26" height="18" rx="3" fill="${T}"/><rect x="62" y="104" width="26" height="18" rx="3" fill="${T}"/><path d="M98 104h16c6 0 10 6 12 18H98z" fill="${T}"/><path d="M30 94l6-10h52l6 10" fill="${Y}"/>${wheel(42, 156)}${wheel(114, 156)}` },
-    { place: 'Cappadocia', mode: 'hot-air balloon', sky: '#fbe6d6', ground: '#ecd4b4',
+    { place: 'Cappadocia', mode: 'hot-air balloon', 
       land: `<path d="M206 165c2-30 8-46 16-50 8 4 12 22 14 50z" fill="#e7c9a2"/><path d="M216 117c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M242 165c2-38 8-58 18-62 10 4 14 26 16 62z" fill="#e7c9a2"/><path d="M254 105c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M282 165c1-24 6-36 12-38 6 2 10 14 12 38z" fill="#e7c9a2"/>${win(256, 130)}${win(222, 140)}<circle cx="270" cy="40" r="10" fill="#9d8df1"/><path d="M265 50l3 8h4l3-8" />`,
       ride: `<path d="M80 92c-30 0-44-24-44-44a44 44 0 0 1 88 0c0 20-14 44-44 44z" fill="#fbefc6"/><path d="M80 4c-14 12-18 60 0 88M80 4c14 12 18 60 0 88" fill="${Y}"/><path d="M38 40h84" stroke="${W}" stroke-width="2"/><path d="M68 92l2 20M92 92l-2 20"/><rect x="66" y="112" width="28" height="18" rx="3" fill="#b07c50"/><path d="M66 120h28"/>` },
-    { place: 'Mount Fuji', mode: 'plane', sky: '#e5ecfb', ground: '#cfe3c6',
+    { place: 'Mount Fuji', mode: 'plane', 
       land: `<path d="M176 165l52-70h28l52 70z" fill="#a9b8d6"/><path d="M228 95h28l12 16-9-4-7 6-8-6-7 6-8-6-9 4z" fill="${W}"/><path d="M286 165v-46" /><path d="M276 127h20l-4-6h-12zM276 143h20l-4-6h-12zM278 157h16l-3-6h-10z" fill="#e07a5f"/><circle cx="210" cy="152" r="6" fill="#f4b6c2" stroke="none"/><circle cx="200" cy="156" r="5" fill="#f4b6c2" stroke="none"/>`,
-      ride: `<path d="M20 70c0-6 4-10 12-10h98c10 0 16 4 18 10-2 6-8 10-18 10H32c-8 0-12-4-12-10z" fill="${W}"/><path d="M70 64l-22-28h14l34 28M70 76l-16 24h14l28-24M28 62l-8-18h10l12 16" fill="${T}"/>${[90, 104, 118].map(x => `<circle cx="${x}" cy="68" r="3" fill="#7fb3c9"/>`).join('')}<path d="M132 64h10c4 0 6 2 6 6" /><rect x="60" y="134" width="30" height="30" rx="5" fill="#e07a5f"/><path d="M68 134v-8h14v8M60 148h30"/>${wheel(66, 166, 3)}${wheel(84, 166, 3)}` },
+      ride: `<path d="M20 70c0-6 4-10 12-10h98c10 0 16 4 18 10-2 6-8 10-18 10H32c-8 0-12-4-12-10z" fill="${W}"/><path d="M70 64l-22-28h14l34 28M70 76l-16 24h14l28-24M28 62l-8-18h10l12 16" fill="${T}"/><circle cx="112" cy="68" r="6.5" fill="${W}"/><path d="M132 64h10c4 0 6 2 6 6" />` },
   ];
   const sceneFor = lv => SCENES[Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)) - 1];
+
+  // How each trip is staged. The traveller either walks the trail (walk) or sits in the vehicle (seat): seen through a
+  // window ('win', clipped to it) or behind the vehicle's rim ('behind'). rideAt is where the vehicle goes: x, y, scale.
+  const ON_ROAD = [78, 58, 0.62];
+  const STAGE = [
+    { route: 'trail', walk: { x: 130, y: 144, s: 0.34 }, rideAt: [6, 80, 0.55], hills: 0, sky: SKY, ground: Y },
+    { route: 'road', seat: { m: 'behind', x: 84, y: 100, s: 0.5 }, rideAt: ON_ROAD, hills: 0, sky: TINT, ground: SKY },
+    { route: 'road', seat: { m: 'win', x: 54, y: 114, s: 0.3, clip: [46, 102, 16, 14] }, rideAt: ON_ROAD, hills: 1, sky: L, ground: TINT },
+    { route: 'road', seat: { m: 'win', x: 63, y: 133, s: 0.4, clip: [54, 116, 18, 18] }, rideAt: ON_ROAD, hills: 0, sky: P, ground: Y },
+    { route: 'rail', seat: { m: 'win', x: 94, y: 129, s: 0.35, clip: [84, 114, 20, 16] }, rideAt: ON_ROAD, hills: 2, sky: SKY, ground: TINT },
+    { route: 'water', seat: { m: 'behind', x: 64, y: 128, s: 0.55 }, rideAt: [58, 56, 0.6], hills: 0, sky: TINT, ground: T },
+    { route: 'road', seat: { m: 'win', x: 45, y: 138, s: 0.42, clip: [34, 120, 22, 20] }, rideAt: ON_ROAD, hills: 0, sky: P, ground: Y },
+    { route: 'road', seat: { m: 'win', x: 112, y: 121, s: 0.4, clip: [98, 104, 28, 18] }, rideAt: ON_ROAD, hills: 2, sky: L, ground: TINT },
+    { route: 'air', seat: { m: 'behind', x: 80, y: 106, s: 0.36 }, rideAt: [118, 14, 0.42], from: [151, 70], hills: 1, sky: Y, ground: P },
+    { route: 'air', seat: { m: 'win', x: 112, y: 72, s: 0.25, clip: [106, 62, 12, 12], round: true }, rideAt: [40, 8, 0.6], from: [132, 52], hills: 2, sky: SKY, ground: TINT },
+  ];
+  SCENES.forEach((sc, i) => Object.assign(sc, STAGE[i]));
+  const tripDots = lv => { const n = Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)); return SCENES.map((_, i) => i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'); };
 
   // The shop. Every item here is also a row in shop_items (same id, slot, price and rarity); a test checks they match.
   const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -111,57 +129,85 @@
 
   const coinGain = (before, after) => { const d = typeof before === 'number' && typeof after === 'number' ? after - before : 0; return d > 0 ? `+${d} coin${d === 1 ? '' : 's'}` : ''; };
 
-  // Minimal line style: every drawing is turned into thin black lines on white, with one accent colour.
-  // Strong colours become the accent, dark ones ink, pastels white; coloured lines go light grey.
-  const INK = '#1e2b2f', ACCENT = '#e8735a', MIST = '#b8c2c4';
-  const TO_ACCENT = new Set(['#f2994a', '#c8536b', '#e07a5f', '#e2733d', '#f2c48d', '#9d8df1']);
-  const TO_INK = new Set(['#1e2b2f', '#2f3e44', '#4a3a30', '#6b4a3a', '#56676c', '#2f4b7c']);
+  // Everything is drawn in the site's colours: dark parts turn to ink, soft colours to the nearest pastel wash, a few warm
+  // ones to the orange accent; coloured lines go light grey. Strokes stay thin.
+  const INK = K, ACCENT = S, MIST = '#b8c2c4';
+  const PALETTE = [K, T, Y, L, P, S, W, SKY, TINT, ACT, MIST];
+  const hsl = hex => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 2;
+    return [d ? 60 * (hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) : 0, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
+  const fillTone = c => { c = c.toLowerCase(); if (PALETTE.includes(c)) return c;
+    const [h, s, l] = hsl(c);
+    if (l < 0.4 && s < 0.55) return K; if (l > 0.92) return W; if (s < 0.28) return l < 0.8 ? MIST : TINT;
+    if (h < 45 || h >= 330) return l < 0.72 ? S : P; if (h < 75) return Y; if (h < 200) return T; return L; };
+  const lineTone = c => { c = c.toLowerCase(); return PALETTE.includes(c) ? c : hsl(c)[2] < 0.45 ? K : MIST; };
   const tone = svg => svg
-    .replace(/fill="(#[0-9a-fA-F]{6})"/g, (m, c) => `fill="${TO_INK.has(c.toLowerCase()) ? INK : TO_ACCENT.has(c.toLowerCase()) ? ACCENT : '#ffffff'}"`)
-    .replace(/stroke="(#[0-9a-fA-F]{6})"/g, (m, c) => `stroke="${TO_INK.has(c.toLowerCase()) ? INK : c.toLowerCase() === '#ffffff' ? '#ffffff' : MIST}"`)
-    .replace(/stroke-width="([\d.]+)"/g, (m, w) => /^(6\.8|5\.2)$/.test(w) ? m : `stroke-width="${Math.min(1.6, Math.round(w * 0.67 * 100) / 100)}"`)
-    .replace(/ opacity="\.\d+"/g, '');
+    .replace(/fill="(#[0-9a-fA-F]{6})"/g, (m, c) => `fill="${fillTone(c)}"`)
+    .replace(/stroke="(#[0-9a-fA-F]{6})"/g, (m, c) => `stroke="${lineTone(c)}"`)
+    .replace(/stroke-width="([\d.]+)"/g, (m, w) => `stroke-width="${Math.min(2.2, Math.max(0.8, Math.round(w * 80) / 100))}"`);
   const sparkle = (x, y) => `<path d="M${x} ${y - 5}l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="${Y}"/>`;
 
-  // The traveller: a small faceless figure in ink-brush strokes, cloaked and hatted, with a walking staff. About 100 x 140,
-  // feet at y 134. Brush strokes are filled, tapered shapes. Head items are drawn for a larger head and scaled to fit.
-  const HEADFIT = 'translate(50 41) scale(.6) translate(-50 -48)';
+  // The traveller: a small faceless wanderer in a long cloak and a wide bamboo hat, with a walking staff. About 100 x 140
+  // (hat tip y 22, shoulders y 62, hem y 134). Head items are drawn for a bigger head, so they are scaled to fit.
+  const HEADFIT = 'translate(50 44) scale(.5) translate(-50 -48)';
   function body(look) {
     const top = itemIn('outfit', look.outfit), hand = itemIn('hand', look.hand), hat = itemIn('head', look.head);
-    const robe = top ? `fill="${top.art.fill}" stroke="${K}"` : `fill="${K}" stroke="none"`;
-    return `<path d="M20 136c18-3 44-3 62 0" stroke="#b8c2c4"/>` +
-      `<path d="M25 54l-6 80" stroke-width="1.2"/><path d="M25 52c1 3 1 6 0 9" stroke="#e8735a" stroke-width="1.6"/>` +
-      `<path d="M50 50c-9 5-16 26-19 50-2 15-4 25-7 33h46c-2-14-3-40-9-70-2-8-6-12-11-13z" ${robe}/>` +
-      (top ? `<g data-item="${top.id}">${top.art.extra}</g>` : `<path d="M44 62c-4 18-6 40-9 66M56 64c3 20 4 44 5 64" stroke="#ffffff" stroke-width="1"/>`) +
-      `<path d="M66 82c6 12 12 22 20 30-9-5-15-12-21-22z" fill="${K}" stroke="none"/>` +
-      `<g class="armL"><path d="M45 58c-8 8-14 18-19 30l2 1c5-10 11-19 19-27z" fill="${K}" stroke="none"/><circle cx="26.5" cy="90" r="2.2" fill="${K}" stroke="none"/></g>` +
-      `<path d="M56 58c8 10 14 24 18 39l-2 1c-5-14-11-26-19-36z" fill="${K}" stroke="none"/>` +
-      `<path d="M41 133l-2 3M58 133l2 3" stroke-width="2"/>` +
-      `<circle cx="50" cy="44" r="7.5" fill="${K}" stroke="none"/>` +
-      (hat ? '' : `<path d="M29 44c8-12 16-18 21-20 5 2 13 8 21 20-14-3-28-3-42 0z" fill="${K}" stroke="none"/><path d="M27 45c15-4 31-4 46 0" stroke-width="1.4"/>`) +
+    const cloak = top ? top.art.fill : ACT;
+    return (hand ? '' : `<path d="M76 56l4 80"/><circle cx="76" cy="55" r="2.2" fill="${S}" stroke="none"/>`) +
+      `<path d="M50 50c-9 1-15 8-18 26-3 20-7 44-12 58 22 6 38 6 60 0-5-14-9-38-12-58-3-18-9-25-18-26z" fill="${cloak}"/>` +
+      (top ? `<g data-item="${top.id}">${top.art.extra}</g>` : `<path d="M45 72c-2 22-5 42-9 60M56 72c2 20 4 38 6 58" stroke="${W}" stroke-width="1" opacity=".5"/>`) +
+      `<path d="M41 61c5 6 13 6 18 0"/>` +
+      `<g class="armL"><path d="M34 62c-6 10-10 22-10 32l6 1c1-9 5-20 11-28z" fill="${cloak}"/></g>` +
+      `<circle cx="75" cy="97" r="2.6" fill="${W}"/>` +
+      `<circle cx="50" cy="44" r="7.5" fill="${W}"/>` +
+      (hat ? '' : `<path d="M24 46c9-3 17-12 26-24 9 12 17 21 26 24-16-4-36-4-52 0z" fill="${Y}"/><path d="M34 40c11-2 21-2 32 0" stroke-width="1"/><circle cx="50" cy="22" r="2" fill="${S}" stroke="none"/>`) +
       ['neck', 'head', 'face'].map(sl => { const i = itemIn(sl, look[sl]); return i ? `<g transform="${HEADFIT}" data-item="${i.id}">${i.art}</g>` : ''; }).join('') +
-      (hand ? `<g transform="translate(74 98)" data-item="${hand.id}">${hand.art}</g>` : '') + `<circle cx="74" cy="98" r="2.2" fill="${K}" stroke="none"/>`;
+      (hand ? `<g transform="translate(75 97)" data-item="${hand.id}">${hand.art}</g>` : '');
   }
 
+  // Scene pieces. Horizon at y 121 in a 320 x 190 picture.
+  const RIDGES = [['M-10 124L30 104 64 116 108 92 150 112 196 98 246 116 290 100 330 124Z', 'M-10 124L40 110 90 118 140 106 200 118 260 108 330 124Z'],
+    ['M-10 124L24 96 44 108 78 78 112 106 140 92 178 112 222 84 262 110 300 94 330 124Z', 'M-10 124L52 102 96 116 150 100 210 116 270 102 330 124Z'],
+    ['M-10 124L38 86 62 106 96 60 130 100 160 80 206 112 240 70 280 104 330 124Z', 'M-10 124L60 98 112 114 170 96 226 114 290 98 330 124Z']];
+  const ROAD = 'M14 184C84 154 168 132 233 121L238 121C184 133 128 154 78 184Z';
+  const routeArt = (r, from) => r === 'road' ? `<path d="${ROAD}" fill="${W}" stroke="${MIST}" stroke-width="1"/><path d="M52 176C110 154 170 138 235 121" stroke="${MIST}" stroke-dasharray="3 5"/>`
+    : r === 'rail' ? `<path d="M22 184C90 154 170 132 233 121M70 184C130 154 190 134 238 121" stroke-width="1.4"/><path d="M60 170l14-6M100 154l12-6M146 142l10-5M190 131l8-4" stroke="${MIST}"/>`
+    : r === 'water' ? `<path d="M14 184C84 154 168 132 233 121L238 121C184 133 128 154 78 184Z" fill="${W}" stroke="none" opacity=".6"/><path d="M40 176q5-3 10 0t10 0M120 150q5-3 10 0t10 0M186 134q4-2 8 0t8 0" stroke="${ACT}"/>`
+    : r === 'trail' ? `<path d="M30 184C100 156 176 134 235 121" stroke="${P}" stroke-width="7"/><path d="M30 184C100 156 176 134 235 121" stroke-dasharray="1.5 5"/>`
+    : `<path d="M${from[0]} ${from[1]}C${from[0] + 40} ${from[1] + 6} 220 96 236 118" stroke-dasharray="1.5 5"/>`;
+  let uid = 0;
+  const phaseOf = h => { const x = typeof h === 'number' && h >= 0 && h < 24 ? Math.floor(h) : 12; return x < 6 || x >= 20 ? 'night' : x >= 17 ? 'dusk' : 'day'; };
 
   // A trip scene with the traveller in it, as one picture with a text description for screen readers.
-  function avatarSvg({ level = 1, look = {}, name = '' } = {}) {
-    const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {};
+  // hour (0 to 23) picks the time of day: sun, low sun at dusk, or moon.
+  function avatarSvg({ level = 1, look = {}, name = '', hour } = {}) {
+    const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {}, ph = phaseOf(hour);
     const worn = SLOTS.map(s => itemIn(s, l[s])).filter(Boolean), pet = itemIn('pet', l.pet), pose = itemIn('pose', l.pose);
     const desc = `${name ? name + ', ' : ''}level ${lv} traveller on a trip to ${sc.place} by ${sc.mode}${worn.length ? ', with ' + worn.map(i => i.name.toLowerCase()).join(', ') : ''}`;
-    return tone(`<svg viewBox="-40 -12 400 230" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
-      `<g fill="none" stroke="${K}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` +
-      `<rect x="-40" y="-24" width="400" height="250" fill="${sc.sky}" stroke="none"/><circle cx="292" cy="30" r="7" fill="${S}" stroke="none"/>` +
-      `<path class="cloud" d="M150 40c0-8 12-10 16-4 4-8 18-6 18 2 8 0 8 10 0 10h-30c-6 0-8-8-4-8z" fill="${W}" stroke="#b8c2c4"/>` +
-      sc.land + `<rect x="-40" y="165" width="400" height="61" fill="${sc.ground}" stroke="none"/><path d="M-40 165h400"/>` + sc.ride +
-      `<g transform="translate(166 83) scale(.6)"><g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g></g>` +
-      (pet ? `<g transform="translate(222 165) scale(.7)" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
-      (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(160, 96)}${sparkle(214, 110)}${sparkle(164, 140)}${sparkle(206, 84)}</g>` : '') +
+    const sky = ph === 'night' ? L : ph === 'dusk' ? P : sc.sky, far = sky === L ? TINT : L, near = sky === T ? L : T, [ridge, ridge2] = RIDGES[sc.hills];
+    const fig = `<g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g>`;
+    const place = (x, y, s) => `<g transform="translate(${x - 50 * s} ${y - 62 * s}) scale(${s})" stroke-width="2.4">${fig}</g>`;
+    let ride = '';
+    if (sc.seat) { const st = sc.seat, cid = 'av' + ++uid, [cx, cy, cw, ch] = st.clip || [0, 0, 0, 0], who = place(st.x, st.y, st.s);
+      ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">` + (st.m === 'behind' ? who + sc.ride
+        : sc.ride + `<clipPath id="${cid}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath><g clip-path="url(#${cid})">${who}</g>` + (st.round ? '' : `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="2"/>`)) + '</g>'; }
+    else ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">${sc.ride}</g><g transform="translate(${sc.walk.x - 50 * sc.walk.s} ${sc.walk.y - 134 * sc.walk.s}) scale(${sc.walk.s})" stroke-width="2.4">${fig}</g>`;
+    const sun = ph === 'night' ? `<g class="moon"><circle cx="262" cy="34" r="7" fill="${Y}"/><circle cx="265.5" cy="31.5" r="6" fill="${sky}" stroke="none"/></g><path d="M40 30h.01M96 52h.01M180 26h.01M300 70h.01M220 58h.01" stroke-width="1.6"/>`
+      : `<circle class="sun" cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="${ph === 'dusk' ? 9 : 6.5}" fill="${S}" stroke="none"/>`;
+    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" data-phase="${ph}" data-route="${sc.route}" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
+      `<g fill="none" stroke="${K}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">` +
+      `<rect width="320" height="190" fill="${sky}" stroke="none"/>${sun}` +
+      `<path class="cloud" d="M40 52q12-7 26 0t26 0M70 60q10-5 20 0t20 0M196 44q10-6 22 0t22 0" stroke="${MIST}"/><path d="${ridge}" fill="${far}" stroke="none"/><path d="${ridge2}" fill="${near}" stroke="none"/>` +
+      `<g transform="translate(106 36.5) scale(.5)">${sc.land}</g>` +
+      `<ellipse class="mist" cx="160" cy="122" rx="150" ry="6" fill="${W}" stroke="none" opacity=".75"/>` +
+      `<path d="M-10 124C80 117 240 119 330 124V190H-10Z" fill="${sc.ground}" stroke="none"/>` + routeArt(sc.route, sc.from) + ride +
+      (pet ? `<g transform="translate(214 176) scale(.5)" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
+      (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(70, 46)}${sparkle(140, 60)}${sparkle(196, 40)}${sparkle(112, 30)}</g>` : '') +
+      `<g transform="translate(298 168)"><rect width="12" height="12" rx="2" fill="${S}" stroke="none"/><path d="M3.5 3.5h5M6 3.5v5.5M3.5 9h5" stroke="${W}" stroke-width="1.1"/></g>` +
       `</g></svg>`);
   }
 
   // A shop card's picture: the part of the traveller the item goes on, wearing it (pets on their own).
-  const CROP = { head: '26 18 48 42', face: '30 24 40 36', neck: '28 26 44 44', outfit: '16 44 72 96', pose: '8 12 84 126' };
+  const CROP = { head: '14 14 72 72', face: '14 14 72 72', neck: '14 14 72 72', outfit: '8 14 84 124', pose: '8 14 84 124' };
   const G = inner => `<g fill="none" stroke="${K}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
   function itemThumb(id) {
     const i = Object.prototype.hasOwnProperty.call(ITEM, id) && ITEM[id]; if (!i) return '';
@@ -170,11 +216,11 @@
   }
   function thumbOf(i, open) {
     if (i.slot === 'pet') return open('-30 -36 60 40') + G(`<g data-item="${i.id}">${i.art}</g>`) + '</svg>';
-    if (i.slot === 'hand') return open('-24 -50 48 64') + G(`<g data-item="${i.id}">${i.art}</g><circle cx="0" cy="0" r="3.6" fill="#f6d3b3"/>`) + '</svg>';
+    if (i.slot === 'hand') return open(i.cat === 'weapons' ? '-30 -54 60 60' : '-16 -22 44 44') + G(`<g data-item="${i.id}">${i.art}</g><circle cx="0" cy="0" r="3.6" fill="#f6d3b3"/>`) + '</svg>';
     if (i.slot === 'pose') return open(CROP.pose) + G(`<g class="av pose-${i.id}" data-item="${i.id}">${body({})}</g>${i.id === 'stardust' ? `<g class="stars">${sparkle(16, 40)}${sparkle(84, 60)}${sparkle(20, 110)}</g>` : ''}`) + '</svg>';
     return open(CROP[i.slot]) + G(body({ [i.slot]: i.id })) + '</svg>';
   }
 
-  const api = { INK, ACCENT, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
+  const api = { INK, ACCENT, PALETTE, tripDots, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AV = api;
 })(this);
