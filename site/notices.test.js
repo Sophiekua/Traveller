@@ -58,3 +58,14 @@ test('whatsNew: newest first, with updates since the last look marked new', () =
   assert.equal(UPD[0].fresh, undefined, 'leaves the list it was given alone');
   assert.deepEqual(N.whatsNew(null, null), []);
 });
+
+// An update that talks about installing the app offers Install, or the iPhone hint, but never inside the installed app.
+test('installOffer: install button, iPhone hint or nothing', () => {
+  const app = { title: 'Traveller is now an app', body: 'Install Traveller on your phone.' }, o = (u, d) => N.installOffer(u, { installed: false, canPrompt: false, ios: false, ...d });
+  assert.deepEqual(o(app, { canPrompt: true }), { button: 'Install Traveller', text: '' });
+  assert.deepEqual(o(app, { ios: true }), { button: null, text: 'On iPhone or iPad: tap Share, then Add to Home Screen.' });
+  assert.deepEqual(o(app, {}), { button: null, text: 'To install, look for Install app in your browser menu.' });
+  assert.equal(o(app, { installed: true, canPrompt: true }), null, 'already in the app');
+  assert.equal(o({ title: 'Faster maps', body: 'Maps load faster.' }, { canPrompt: true }), null, 'not about installing');
+  assert.equal(o(null, { canPrompt: true }), null);
+});
