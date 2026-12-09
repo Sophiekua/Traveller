@@ -54,18 +54,18 @@
 
   // How each trip is staged. The traveller either walks the trail (walk) or sits in the vehicle (seat): seen through a
   // window ('win', clipped to it) or behind the vehicle's rim ('behind'). rideAt is where the vehicle goes: x, y, scale.
-  const ON_ROAD = [78, 58, 0.62];
+  const ON_ROAD = [78, 58, 0.55];
   const STAGE = [
-    { route: 'trail', walk: { x: 130, y: 144, s: 0.34 }, rideAt: [65, 51, 0.55], hills: 0, ground: Y },
+    { route: 'trail', walk: { x: 130, y: 144, s: 0.34 }, rideAt: [65, 51, 0.48], hills: 0, ground: Y },
     { route: 'road', seat: { m: 'behind', x: 84, y: 100, s: 0.5 }, rideAt: ON_ROAD, hills: 0, ground: SKY },
     { route: 'road', seat: { m: 'win', x: 54, y: 114, s: 0.3, clip: [46, 102, 16, 14] }, rideAt: ON_ROAD, hills: 1, ground: TINT },
     { route: 'road', seat: { m: 'win', x: 63, y: 133, s: 0.4, clip: [54, 116, 18, 18] }, rideAt: ON_ROAD, hills: 0, ground: Y },
     { route: 'rail', seat: { m: 'win', x: 94, y: 129, s: 0.35, clip: [84, 114, 20, 16] }, rideAt: ON_ROAD, hills: 2, ground: TINT },
-    { route: 'water', seat: { m: 'behind', x: 64, y: 128, s: 0.55 }, rideAt: [58, 56, 0.6], anchor: [84, 168], hills: 0, ground: T },
+    { route: 'water', seat: { m: 'behind', x: 64, y: 128, s: 0.55 }, rideAt: [58, 56, 0.53], anchor: [84, 168], hills: 0, ground: T },
     { route: 'road', seat: { m: 'win', x: 45, y: 138, s: 0.42, clip: [34, 120, 22, 20] }, rideAt: ON_ROAD, hills: 0, ground: Y },
     { route: 'road', seat: { m: 'win', x: 112, y: 121, s: 0.4, clip: [98, 104, 28, 18] }, rideAt: ON_ROAD, hills: 2, ground: TINT },
-    { route: 'air', seat: { m: 'behind', x: 80, y: 106, s: 0.36 }, rideAt: [118, 14, 0.42], track: [[22, 78], [110, 62], [200, 84], [300, 66]], anchor: [80, 130], hills: 1, ground: P },
-    { route: 'air', seat: { m: 'win', x: 112, y: 72, s: 0.25, clip: [106, 62, 12, 12], round: true }, rideAt: [40, 8, 0.6], track: [[22, 56], [110, 40], [200, 62], [300, 46]], anchor: [84, 70], hills: 2, ground: TINT },
+    { route: 'air', seat: { m: 'behind', x: 80, y: 106, s: 0.36 }, rideAt: [118, 14, 0.37], track: [[22, 78], [110, 62], [200, 84], [300, 66]], anchor: [80, 130], hills: 1, ground: P },
+    { route: 'air', seat: { m: 'win', x: 112, y: 72, s: 0.25, clip: [106, 62, 12, 12], round: true }, rideAt: [40, 8, 0.53], track: [[22, 56], [110, 40], [200, 62], [300, 46]], anchor: [84, 70], hills: 2, ground: TINT },
   ];
   SCENES.forEach((sc, i) => Object.assign(sc, STAGE[i]));
   // Small buildings and structures of each place, standing on the horizon behind the route (scene coordinates, base y 121).
@@ -208,6 +208,8 @@
   const curve = c => `M${c[0][0]} ${c[0][1]}C${c[1][0]} ${c[1][1]} ${c[2][0]} ${c[2][1]} ${c[3][0]} ${c[3][1]}`;
   // Hand-drawn look for the vehicles: a loose colour wash laid slightly off the lines, then two wobbly ink passes.
   const flat = art => art.replace(/ stroke(?:-width|-dasharray)?="[^"]*"/g, '').replace(/fill="#ffffff"/g, `fill="${T}"`);
+  // Vehicles get a soft outline so they read a little more defined than the scenery.
+  const ln = art => `<g stroke="${K}" stroke-opacity=".38" stroke-width="1.1">${art}</g>`;
   let uid = 0;
   const phaseOf = h => { const x = typeof h === 'number' && h >= 0 && h < 24 ? Math.floor(h) : 12; return x < 6 || x >= 20 ? 'night' : x >= 17 ? 'dusk' : 'day'; };
 
@@ -223,9 +225,9 @@
     const mv = move(lv, progress);
     let ride;
     if (sc.seat) { const st = sc.seat, [cx, cy, cw, ch] = st.clip || [0, 0, 0, 0], who = place(st.x, st.y, st.s), [ax, ay] = sc.anchor || [78, 163];
-      ride = `<g class="mover" style="transform:${mv.css}"><ellipse cx="${ax}" cy="${ay}" rx="62" ry="5" fill="${K}" stroke="none" opacity=".14"/>` + (st.m === 'behind' ? who + sc.ride
-        : sc.ride + `<clipPath id="clip${n}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath><g clip-path="url(#clip${n})">${who}</g>`) + '</g>'; }
-    else ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">${sc.ride}</g><g class="mover" style="transform:${mv.css}" stroke="${K}" stroke-opacity=".45" stroke-width="2.4"><ellipse cx="50" cy="134" rx="30" ry="4" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
+      ride = `<g class="mover" style="transform:${mv.css}"><ellipse cx="${ax}" cy="${ay}" rx="62" ry="5" fill="${K}" stroke="none" opacity=".2"/>` + (st.m === 'behind' ? who + ln(sc.ride)
+        : ln(sc.ride) + `<clipPath id="clip${n}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath><g clip-path="url(#clip${n})">${who}</g>`) + '</g>'; }
+    else ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">${ln(sc.ride)}</g><g class="mover" style="transform:${mv.css}" stroke="${K}" stroke-opacity=".45" stroke-width="2.4"><ellipse cx="50" cy="134" rx="30" ry="4" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
     const sun = ph === 'night' ? `<g class="moon"><circle cx="262" cy="34" r="7" fill="${Y}"/><circle cx="265.5" cy="31.5" r="6" fill="${W}" stroke="none"/></g><g fill="${Y}"><circle cx="40" cy="30" r="1.4"/><circle cx="96" cy="52" r="1.4"/><circle cx="180" cy="26" r="1.4"/><circle cx="300" cy="70" r="1.4"/><circle cx="220" cy="58" r="1.4"/></g>`
       : `<circle cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="17" fill="${S}" stroke="none" opacity=".2" filter="url(#soft${n})"/><circle class="sun" cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="${ph === 'dusk' ? 9 : 6.5}" fill="${S}" stroke="none"/>`;
     const defs = `<defs>` +
