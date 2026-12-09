@@ -1998,8 +1998,8 @@ const NEWS_SHOWN = 3;
 function paintUpdates() { const u = LIVE ? UPDATES : DEMO_UPDATES, list = TN.whatsNew(u.updates, u.seen_at), box = $('#newsBox'); if (!box) return;
   box.hidden = !list.length;
   $('#newsList').innerHTML = list.map((x, i) => { const d = new Date(x.published_at);
-    return `<li${i >= NEWS_SHOWN ? ' hidden' : ''}><p><b>${E(x.title)}</b>${x.fresh ? '<span class="pill hot">New</span>' : ''}</p><p class="meta">${E(x.body)}</p>
-      <p class="meta"><time datetime="${E(x.published_at)}">${E(isNaN(d) ? '' : d.toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'}))}</time>${x.version ? ` · Version ${E(x.version)}` : ''}</p></li>`; }).join('');
+    return `<li${i >= NEWS_SHOWN ? ' hidden' : ''}><details${x.fresh ? ' open' : ''}><summary><b>${E(x.title)}</b>${x.fresh ? '<span class="pill hot">New</span>' : ''}</summary><p class="meta">${E(x.body)}</p>
+      <p class="meta"><time datetime="${E(x.published_at)}">${E(isNaN(d) ? '' : d.toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'}))}</time>${x.version ? ` · Version ${E(x.version)}` : ''}</p></details></li>`; }).join('');
   const more = $('#newsMore'); more.hidden = list.length <= NEWS_SHOWN; more.setAttribute('aria-expanded', 'false'); more.textContent = 'Show older updates'; }
 $('#newsMore').onclick = () => { const more = $('#newsMore'), open = more.getAttribute('aria-expanded') !== 'true';
   document.querySelectorAll('#newsList li').forEach((li, i) => { if (i >= NEWS_SHOWN) li.hidden = !open; });

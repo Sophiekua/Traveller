@@ -164,6 +164,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin:12px 0 6px}fi
           <label><input type="radio" name="updLevel" value="major"> Major: pops up once for everyone</label></fieldset>
         <div><label for="updTitle">Title</label><input id="updTitle" type="text" maxlength="80" autocomplete="off" aria-describedby="updMsg"></div>
         <div><label for="updBody">What changed</label><textarea id="updBody" rows="4" maxlength="600" aria-describedby="updBodyHint updMsg"></textarea><p class="meta" id="updBodyHint">Up to 600 characters. Line breaks are kept.</p></div>
+        <div><label for="updDays">Show on the main page for</label><select id="updDays" style="width:auto"><option value="7">1 week</option><option value="14">2 weeks</option><option value="30" selected>1 month</option><option value="90">3 months</option><option value="">Until I delete it</option></select></div>
         <div><label for="updVer">Version <span class="meta">(optional, like 1.4)</span></label><input id="updVer" type="text" maxlength="14" inputmode="decimal" autocomplete="off" style="width:auto"></div>
         <button class="btn go" type="submit">Post update</button>
       </form>
