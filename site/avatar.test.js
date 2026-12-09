@@ -160,10 +160,10 @@ test('the progress bar is the journey: the traveller moves along the trail as po
 });
 
 test('the scene draws the way travelled as a trail line and says how far along you are', () => {
-  const at = p => A.avatarSvg({ level: 3, progress: p });
+  const at = p => A.avatarSvg({ level: 5, progress: p });
   assert.match(at(0.5), /class="trail"[^>]*stroke-dasharray:49 200/);
   assert.notEqual(at(0).match(/class="mover" style="([^"]+)"/)[1], at(1).match(/class="mover" style="([^"]+)"/)[1]);
-  assert.match(at(0.5), /<title>[^<]*50% of the way to level 4/);
+  assert.match(at(0.5), /<title>[^<]*50% of the way to level 6/);
   assert.doesNotMatch(A.avatarSvg({ level: 3 }), /of the way/, 'no progress, no claim');
   assert.match(A.avatarSvg({ level: 3, progress: 1 }), /<title>[^<]*100% of the way to level 4/);
 });
@@ -186,12 +186,32 @@ test('vehicles are drawn by hand: a loose wash and wobbly double ink lines, not 
   });
 });
 
-test('it reads as a Chinese ink painting: misty brush mountains, scroll clouds, a red seal, plenty of empty paper', () => {
+test('it reads as a Chinese ink painting: misty brush mountains and scroll clouds, with no seal', () => {
   A.SCENES.forEach((sc, i) => {
     const svg = A.avatarSvg({ level: i + 1 });
     assert.match(svg, /class="peaks"/, `${sc.place}: mountains in ink wash`);
     assert.match(svg, /class="cloud"[^>]*d="[^"]*c/, `${sc.place}: scroll clouds`);
-    assert.equal((svg.match(/class="seal"/g) || []).length, 1, `${sc.place}: one red seal`);
-    assert.match(svg, /class="seal"[\s\S]*?fill="#f2994a"/);
+    assert.doesNotMatch(svg, /class="seal"/, `${sc.place}: no seal`);
   });
+});
+
+test('a narrow, slightly rounded path; on roads the whole road is the progress bar', () => {
+  const road = p => A.avatarSvg({ level: 3, progress: p });
+  const clip = p => +road(p).match(/class="roadclip"[^>]*style="width:([\d.]+)px/)[1];
+  assert.ok(clip(0) < clip(0.5) && clip(0.5) < clip(1), 'road fills as points grow');
+  assert.match(road(0.5), /class="roadfill"[^>]*clip-path="url\(#prog\d+\)"/);
+  assert.doesNotMatch(road(0.5), /class="trail"/, 'no separate bar on a road');
+  const lvl5 = A.avatarSvg({ level: 5, progress: 0.5 }); assert.match(lvl5, /class="trail"/); assert.doesNotMatch(lvl5, /class="roadclip"/);
+  const d = road(0.5).match(/<path d="(M[^"]*A[^"]*)" fill="#ffffff" stroke="#[0-9a-f]+" stroke-width="[\d.]+"/);
+  assert.ok(d, 'road has rounded ends (arcs)');
+  const ys = [...d[1].matchAll(/[ML]-?[\d.]+ (-?[\d.]+)/g)].map(m => +m[1]); assert.ok(Math.max(...ys) - Math.min(...ys) < 30, 'narrow');
+});
+
+test('each place has small buildings or structures of its own in the background', () => {
+  const seen = new Set();
+  A.SCENES.forEach((sc, i) => {
+    assert.ok(sc.extra && sc.extra.length > 60, `${sc.place}: background structures`); seen.add(sc.extra);
+    assert.match(A.avatarSvg({ level: i + 1 }), /class="extra"/);
+  });
+  assert.equal(seen.size, A.SCENES.length, 'all different');
 });

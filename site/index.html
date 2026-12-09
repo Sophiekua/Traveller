@@ -474,7 +474,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 /* Avatar motion: a gentle bob, and the poses from the shop. Off when people ask for less motion. */
 .avscene .av,.avscene .armL,.avscene .pet,.thumb .av,.thumb .armL{transform-box:fill-box}
 .avscene .armL,.thumb .armL{transform-origin:85% 10%}.pose-wave .armL{transform:rotate(140deg)}
-.avscene .mist{animation:drift 18s ease-in-out infinite alternate}.avscene .mover{transition:transform 2.4s cubic-bezier(.45,0,.2,1)}.avscene .trail{transition:stroke-dasharray 2.4s cubic-bezier(.45,0,.2,1)}
+.avscene .mist{animation:drift 18s ease-in-out infinite alternate}.avscene .mover{transition:transform 2.4s cubic-bezier(.45,0,.2,1)}.avscene .trail{transition:stroke-dasharray 2.4s cubic-bezier(.45,0,.2,1)}.avscene .roadclip{transition:width 2.4s cubic-bezier(.45,0,.2,1)}
 .avscene .cloud{animation:drift 14s ease-in-out infinite alternate}@keyframes drift{to{transform:translateX(24px)}}
 .avscene .av{animation:bob 3.2s ease-in-out infinite;transform-origin:50% 100%}@keyframes bob{50%{transform:translateY(-1.5px)}}
 .avscene .pet{animation:bob 2.4s ease-in-out infinite;transform-origin:50% 100%}
