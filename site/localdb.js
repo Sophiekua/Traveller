@@ -26,6 +26,14 @@
     // Your feedback on a place: a star rating and what you spent per person (pounds). Either can be empty.
     const feedback = placeId => { const u = me().id; s.placeRatings = s.placeRatings || []; let r = s.placeRatings.find(x => x.place_id === placeId && x.user_id === u);
       if (!r) { r = { place_id: placeId, user_id: u, rating: null, paid: null }; s.placeRatings.push(r); } return r; };
+    // Coins, as the database gives them: once per action, up to the day's cap. Prices and rules come from avatar.js.
+    const AVL = () => root.AV || require('./avatar.js');
+    const award = (why, ref) => { const u = me().id, A = AVL(); s.coins = s.coins || []; if (s.coins.some(c => c.user_id === u && c.why === why && c.ref === String(ref))) return;
+      const today = s.coins.filter(c => c.user_id === u && c.at > Date.now() - 864e5).reduce((a, c) => a + c.n, 0);
+      s.coins.push({ user_id: u, why, ref: String(ref), n: Math.max(0, Math.min(A.COIN_RULES[why].coins, A.DAILY_CAP - today)), at: Date.now() }); };
+    const coinState = () => { const u = me().id, mine = (s.coins || []).filter(c => c.user_id === u), owned = (s.owned || []).filter(o => o.user_id === u);
+      return { coins: mine.reduce((a, c) => a + c.n, 0) - owned.reduce((a, o) => a + o.paid, 0), today: mine.filter(c => c.at > Date.now() - 864e5).reduce((a, c) => a + c.n, 0),
+        owned: owned.map(o => o.item_id), look: copy(((s.looks || {})[u]) || {}) }; };
     const tidy = () => { s.placeRatings = s.placeRatings.filter(r => r.rating != null || r.paid != null); save(); };
     // Older copies kept shared places in their own list: move them across once.
     if (Array.isArray(s.shared)) { s.shared.forEach(r => { const x = placeFor(r, { source: 'list' }); if (!s.adders.some(a => a.place_id === x.id && a.user_id === r.added_by)) s.adders.push({ place_id: x.id, user_id: r.added_by, url: r.url || null }); }); delete s.shared; }
@@ -141,7 +149,7 @@
       async saveCheckin(tripId, day, c) { const t = inTrip(tripId, true); if (!Number.isInteger(day) || day < 0 || day > 60) fail('That check-in is not valid');
         const [y, m, d] = t.start_date.split('-').map(Number); if (new Date(y, m - 1, d + day) > new Date(Date.now() + 864e5)) fail('That day hasn’t happened yet');
         const row = { trip_id: tripId, user_id: me().id, day, went: [...((c && c.went) || [])].slice(0, 30), extra: [...((c && c.extra) || [])].slice(0, 8) };
-        s.checkins = (s.checkins || []).filter(x => !(x.trip_id === tripId && x.user_id === row.user_id && x.day === day)).concat([row]); save(); return copy(row); },
+        s.checkins = (s.checkins || []).filter(x => !(x.trip_id === tripId && x.user_id === row.user_id && x.day === day)).concat([row]); award('checkin', tripId + ':' + day); save(); return copy(row); },
       async tripPhotos(tripIds) { const u = me().id, ids = new Set(tripIds || []);
         return copy((s.tripPhotos || []).filter(r => ids.has(r.trip_id) && (r.user_id === u || (r.path.split('/')[1] !== 'private' && s.trips.some(t => t.id === r.trip_id && (t.owner === u || s.members.some(m => m.trip_id === t.id && m.user_id === u))))))); },
       async addTripPhoto(tripId, itemId, path) { const t = inTrip(tripId, true), u = me().id;
@@ -160,7 +168,7 @@
       async clearNotices() { const at = new Date().toISOString(); (s.notices || []).forEach(n => { if (n.user_id === me().id && !n.read_at) n.read_at = at; }); save(); },
       async readNotices(ids) { (s.notices || []).forEach(n => { if (ids.includes(n.id) && n.user_id === me().id) n.read_at = new Date().toISOString(); }); save(); },
       async join(tripId) { const m = s.members.find(x => x.trip_id === tripId && x.user_id === me().id); if (m) { m.status = 'joined'; save(); } },
-      async sharePlaces(rows) { const u = me().id; rows.forEach(r => { const x = placeFor(r, { source: 'list', added_by: u });
+      async sharePlaces(rows) { const u = me().id; rows.forEach(r => { const had = s.places.some(q => q.city_id === r.city_id && q.name_key === r.name_key), x = placeFor(r, { source: 'list', added_by: u }); if (!had) award('list', x.id);
         if (!s.adders.some(a => a.place_id === x.id && a.user_id === u)) s.adders.push({ place_id: x.id, user_id: u, url: r.url || null }); }); save(); },
       async mySharedPlaces(cityId) { const u = me().id; return copy(s.adders.filter(a => a.user_id === u).map(a => ({ a, p: s.places.find(x => x.id === a.place_id) }))
         .filter(({ p }) => p && p.city_id === cityId).map(({ a, p }) => ({ id: p.id, name: p.name, kind: p.kind, url: a.url }))); },
@@ -190,7 +198,7 @@
         const F = ['url', 'cost', 'note', 'area'];
         if (x) { F.forEach(k => { if (!x[k] && p[k]) x[k] = p[k]; }); if (!(x.vibes || []).length && p.vibes) x.vibes = p.vibes; x.listed = true; save(); return { id: x.id, added: false }; }
         x = { id: nextId('place'), city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: me().id, listed: true, vibes: p.vibes || [], checked: p.checked === 'claude' ? 'claude' : 'traveller', source: p.checked === 'claude' ? 'claude' : 'traveller' };
-        F.forEach(k => { if (p[k]) x[k] = p[k]; }); s.places.push(x); save(); return { id: x.id, added: true }; },
+        F.forEach(k => { if (p[k]) x[k] = p[k]; }); s.places.push(x); award('place', x.id); save(); return { id: x.id, added: true }; },
       async ensurePlace(p) { s.places = s.places || []; let x = s.places.find(q => q.city_id === p.city_id && q.name_key === p.name_key);
         if (!x) { x = { id: nextId('place'), city_id: p.city_id, name: p.name, name_key: p.name_key, kind: p.kind, lat: p.lat, lon: p.lon, added_by: me().id }; s.places.push(x); save(); } return x.id; },
       // Places from itineraries people saved: added once, listed for suggestions; existing details are never overwritten.
@@ -199,9 +207,9 @@
       async savePlaces(rows) { me(); let n = 0; const F = ['url', 'cost', 'note', 'area'];
         (rows || []).slice(0, 60).forEach(r => { const x = placeFor(r, { source: 'api', added_by: me().id }); if (x.listed) return; F.forEach(k => { if (!x[k] && r[k]) x[k] = r[k]; }); x.listed = true; n++; });
         save(); return n; },
-      async ratePlace(placeId, rating) { feedback(placeId).rating = rating; tidy(); },
+      async ratePlace(placeId, rating) { feedback(placeId).rating = rating; if (rating != null) award('rating', placeId); tidy(); },
       async spentAt(placeId, gbp) { feedback(placeId).paid = gbp == null ? null : Math.round(gbp); tidy(); },
-      async addPlacePhoto(placeId, path, src) { s.placePhotos = s.placePhotos || []; s.placePhotos.push({ id: nextId('pp'), place_id: placeId, user_id: me().id, path, src, hidden: false, reports: [] }); save(); },
+      async addPlacePhoto(placeId, path, src) { s.placePhotos = s.placePhotos || []; s.placePhotos.push({ id: nextId('pp'), place_id: placeId, user_id: me().id, path, src, hidden: false, reports: [] }); award('photo', placeId); save(); },
       async unsharePhoto(id) { const u = me().id; s.placePhotos = (s.placePhotos || []).filter(p => !(p.id === id && p.user_id === u)); save(); },
       async removePlacePhoto(path) { s.placePhotos = (s.placePhotos || []).filter(p => !(p.path === path && p.user_id === me().id)); save(); },
       async placeInfo(cityId) { return (s.places || []).filter(p => p.city_id === cityId).map(p => { const all = (s.placeRatings || []).filter(x => x.place_id === p.id), r = all.filter(x => x.rating != null);
@@ -209,6 +217,14 @@
         return { name_key: p.name_key, rating: r.length ? Math.round(r.reduce((a, x) => a + x.rating, 0) / r.length * 10) / 10 : null, ratings: r.length, paid: mid, paid_n: paid.length,
           photos: (s.placePhotos || []).filter(x => x.place_id === p.id && !x.hidden).reverse().slice(0, 10).map(x => ({ id: x.id, src: x.src, mine: x.user_id === me().id })) }; }); },
       async reportPhoto(photoId) { const p = (s.placePhotos || []).find(x => x.id === photoId); if (!p) return; p.reports = p.reports || []; if (!p.reports.includes(me().id)) p.reports.push(me().id); if (p.reports.length >= 3) p.hidden = true; save(); },
+      async myCoins() { return coinState(); },
+      async buyItem(id) { const u = me().id, i = AVL().ITEM[id]; if (!i || typeof id !== 'string') fail('That item isn’t in the shop');
+        s.owned = s.owned || []; if (s.owned.some(o => o.user_id === u && o.item_id === id)) fail('You already have that');
+        const have = coinState().coins; if (have < i.price) fail(`You need ${i.price - have} more coins for that`);
+        s.owned.push({ user_id: u, item_id: id, paid: i.price }); save(); return coinState(); },
+      async setLook(look) { const u = me().id, clean = AVL().cleanLook(look, coinState().owned); s.looks = s.looks || {}; s.looks[u] = clean; save(); return copy(clean); },
+      // Only you use this browser's data, so friends wear the starting look.
+      async looks() { return []; },
       photoPath(folder, ext) { return `${me().id}/${folder}/${nextId('ph')}.${ext}`; },
       async upload(path, file) { files[path] = objectURL(file); },
       async move(from, to) { if (files[from]) { files[to] = files[from]; delete files[from]; } },

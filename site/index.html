@@ -449,6 +449,40 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 @media(max-width:900px){.grid,.globe-wrap{grid-template-columns:minmax(0,1fr)}.hero .wrap{grid-template-columns:minmax(0,1fr);min-height:300px;align-items:start}.fig{max-height:440px}}
 @media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.now{grid-template-columns:auto minmax(0,1fr)}.now .btn{grid-column:1/-1}.me>span:first-child{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Avatar, coins and shop */
+.avcard{display:grid;gap:12px;margin-bottom:16px}.avinfo .btn{width:100%}
+.avpic svg,.shopprev svg{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
+.avinfo>*{margin:0 0 6px}.avtrip{font:700 18px/1.3 'Plus Jakarta Sans',sans-serif}
+.coinrow{display:flex;align-items:center;gap:6px;font-size:17px}.coin{width:22px;height:22px;flex:none}
+.btn .coin{width:18px;height:18px;margin-right:4px}
+.earn summary{cursor:pointer;font-weight:700;color:var(--act);min-height:44px;display:flex;align-items:center}
+.earn ul{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px}.earn li{display:flex;justify-content:space-between;gap:10px;font-size:14px}.earn li b{color:#8a5a00}
+.shopdlg{max-width:min(720px,94vw);width:100%}
+.shophead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.shophead h2{margin:0;flex:1}.shophead .coinrow{margin:0}
+.shopprev{max-width:420px;margin:12px auto 6px}
+.shopcats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.shopgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sitem{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:10px;border-radius:14px;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--rc,var(--line));transition:transform .15s}
+.sitem:hover{transform:translateY(-2px)}.sitem.on{background:var(--sky)}
+.sitem .thumb{width:84px;height:84px}.sitem b{font-size:14px;line-height:1.25}.sitem .btn{margin-top:auto;min-width:96px}
+.sitem .btn[aria-disabled=true]{opacity:.6;cursor:not-allowed}
+.rar{font-size:12px;font-weight:800;color:var(--rt,var(--soft))}
+.r-common{--rc:#c9d3d1;--rt:#56676c}.r-uncommon{--rc:#7cc4a6;--rt:#1d6b4e}.r-rare{--rc:#7fb3e0;--rt:#245c92}.r-epic{--rc:#b39cf0;--rt:#5b3fb5}.r-legendary{--rc:#f2b84a;--rt:#8a5a00}
+.r-legendary{background:linear-gradient(160deg,#fff8e3,var(--card) 60%)}
+.coinpop{position:fixed;right:18px;bottom:84px;z-index:60;display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:#fff8e3;border:2px solid #f2b84a;font-weight:800;color:#6b4500;box-shadow:0 8px 24px #1e2b2f22;opacity:0;transform:translateY(12px) scale(.9);pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.3,1.3)}
+.coinpop.on{opacity:1;transform:none}
+/* Avatar motion: a gentle bob, and the poses from the shop. Off when people ask for less motion. */
+.avscene .av,.avscene .armL,.avscene .pet,.thumb .av,.thumb .armL{transform-box:fill-box}
+.avscene .armL,.thumb .armL{transform-origin:85% 10%}.pose-wave .armL{transform:rotate(140deg)}
+.avscene .cloud{animation:drift 14s ease-in-out infinite alternate}@keyframes drift{to{transform:translateX(24px)}}
+.avscene .av{animation:bob 3.2s ease-in-out infinite;transform-origin:50% 100%}@keyframes bob{50%{transform:translateY(-1.5px)}}
+.avscene .pet{animation:bob 2.4s ease-in-out infinite;transform-origin:50% 100%}
+.pose-wave .armL{animation:wave 1.4s ease-in-out infinite}@keyframes wave{50%{transform:rotate(165deg)}}
+.avscene .pose-hop,.thumb .pose-hop{animation:hop 1.1s cubic-bezier(.3,.7,.4,1) infinite}@keyframes hop{30%{transform:translateY(-10px)}55%{transform:none}}
+.avscene .pose-twirl,.thumb .pose-twirl{transform-origin:50% 50%;animation:twirl 2.4s ease-in-out infinite}@keyframes twirl{40%,60%{transform:scaleX(-1)}}
+.avscene .pose-stardust{animation:bob 3.2s ease-in-out infinite}.avscene .stars path{animation:twinkle 1.6s ease-in-out infinite}.avscene .stars path:nth-child(2n){animation-delay:.8s}@keyframes twinkle{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.avscene *,.thumb *,.coinpop,.sitem{animation:none!important;transition:none!important}}
+
 .btn.danger{background:#b54708;color:#fff;border-color:#b54708}.btn.danger:hover{background:#93370d}.staycard.sv{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:center}@media(max-width:640px){.staycard.sv{grid-template-columns:1fr}}.pmap{width:100%;height:auto;display:block;background:var(--tint);border-radius:12px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:0!important}.sv h3{margin:2px 0;font-size:22px}.hchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.hchips:empty{display:none}.hchip{display:inline-flex;gap:8px;align-items:center;min-height:36px;padding:4px 14px 4px 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:700;font-size:14px;cursor:pointer;max-width:260px;color:var(--ink)}.hchip:hover,.hchip:focus-visible{border-color:var(--act)}.hchip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hchip .hn{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1e2b2f;color:#fff;font-size:12px}.svact{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px}.hchips+.svact{margin-top:0}.staycard.sb{display:flex;align-items:center;gap:12px}.staycard.sb>div{flex:1;min-width:0}.sbi{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#0b7a7c;color:#fff}
 /* MAIN NAV laptop: pills top right. Phone: a bottom tab bar with icons and short labels, clear of the home indicator. */
 .ni{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -832,6 +866,15 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div><label for="tsKm">Most I’ll travel between places: <output id="tsKmOut"></output></label><input id="tsKm" type="range" min="1" max="30"></div></fieldset>
   <div class="chips"><button class="btn go" type="submit" id="tsSave">Save settings</button><button class="btn" type="button" id="tsCancel">Cancel</button></div></form></dialog>
 <dialog id="optDlg" class="optdlg" aria-labelledby="odTitle"><button type="button" class="odx" id="odClose" data-close-dialog aria-label="Close details">×</button><div id="odBody"></div><p class="odrep"><button type="button" class="link" data-problem="place" aria-haspopup="dialog">Report wrong info</button></p></dialog>
+<dialog id="shopDlg" class="shopdlg" aria-labelledby="shopTitle">
+  <div class="shophead"><h2 id="shopTitle">Traveller shop</h2><p class="coinrow"><svg class="coin" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8.5" fill="#f7d154" stroke="#c9a12a" stroke-width="1.5"/></svg><b id="shopCoins"></b></p>
+    <button class="btn" type="button" id="shopClose">Close</button></div>
+  <div class="shopprev" id="shopPrev"></div>
+  <p class="hint">Spend coins on things for your traveller. Choose an item to try it on, then press again to buy. Rarer items cost more.</p>
+  <div class="chips shopcats" role="group" aria-label="Kind of item" id="shopCats"></div>
+  <ul class="shopgrid" id="shopList" aria-label="Items"></ul>
+  <p class="sr" id="shopSay" role="status" aria-live="polite"></p>
+</dialog>
 <dialog id="stkDlg" aria-labelledby="sTitle"><div id="sBody"></div><button class="btn go" type="button" id="sClose" style="margin-top:16px">Close</button></dialog>
 <dialog id="phDlg" aria-labelledby="phTitle" style="text-align:center"><h2 id="phTitle">Who can see this?</h2><p class="meta" id="phText"></p><div class="prv" id="phPrev"></div>
   <div class="lvls" role="group" aria-label="Who can see it">
@@ -865,6 +908,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div id="repOut" hidden><p class="meta">Sign in to send a report, so we can look into it properly.</p><div class="chips"><a class="btn go" href="#auth" data-close-dialog>Sign in</a><button class="btn" type="button" id="repOutClose" data-close-dialog>Close</button></div></div></dialog>
 <div class="updbar" id="updBar" role="status" aria-live="polite" hidden><p>A new version of Traveller is ready.</p><button class="btn sm go" type="button" id="updGo">Refresh</button><a class="link" href="#home" id="updNews" hidden>What’s new</a><button class="btn sm" type="button" id="updX" aria-label="Not now, keep using this version">✕</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="coinpop" id="coinPop" role="status" aria-live="polite"></div>
 
 <script src="land.js"></script>
 <script src="places.js"></script>
@@ -874,6 +918,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
 <script src="styleicons.js"></script>
 <script src="notices.js"></script>
 <script src="report.js"></script>
+<script src="avatar.js"></script>
 <script src="pwa.js"></script>
 <script src="app.js"></script>
 </body>

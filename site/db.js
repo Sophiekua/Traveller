@@ -107,6 +107,11 @@
     // Places database: average ratings and public photos for everyone signed in (see place_info).
     async findPlace(cityId, key) { return ok(await sb.from('places').select('id,name,kind,listed').eq('city_id', cityId).eq('name_key', key).maybeSingle()); },
     async listedPlaces(cityId) { return ok(await sb.from('places').select('id,name,name_key,kind,lat,lon,url,cost,note,area,vibes,checked').eq('city_id', cityId).eq('listed', true).limit(200)) || []; },
+    // Coins and the avatar shop: the database awards and spends coins (see coins_and_shop.sql); the page only asks.
+    async myCoins() { return ok(await sb.rpc('my_coins')); },
+    async buyItem(id) { return ok(await sb.rpc('buy_item', { i: id })); },
+    async setLook(look) { return ok(await sb.rpc('set_look', { l: look })); },
+    async looks(ids) { return ids.length ? ok(await sb.from('avatar_looks').select('user_id,look').in('user_id', ids)) || [] : []; },
     async contributePlace(p) { return ok(await sb.rpc('contribute_place', { p })); },
     // Hear when someone else changes a trip (votes, places, members, the itinerary). The database sends a bare
     // 'changed' ping, with who made the change, on a private channel only that trip's members can join.

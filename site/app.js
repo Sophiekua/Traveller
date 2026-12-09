@@ -827,7 +827,7 @@ function addEntries(entries, listCity) { const msg = $('#upMsg'), shared = [];
       ...(e.cost ? {cost: e.costFrom === 'estimate' ? `${e.cost} (est.)`.slice(0, 30) : e.cost} : {}), ...(e.where ? {where:e.where} : {}), ...(e.vibes ? {vibes:e.vibes} : {})};
     trip.options.push(o); added++; exact += near ? 1 : 0; links += e.url ? 1 : 0;
     shared.push({city_id:listCity.id, name:o.name, name_key:(k || 'u' + h).slice(0, 80), kind:o.kind, lat:o.lat, lon:o.lon, url:e.url || null}); });
-  if (LIVE && shared.length && $('#shareList').checked) DB.sharePlaces(shared).then(() => { toast('Shared with other travellers'); renderMine(); }, () => toast('Your places are in this trip, but sharing them didn’t work. Try again later.'));
+  if (LIVE && shared.length && $('#shareList').checked) DB.sharePlaces(shared).then(() => { toast('Shared with other travellers'); renderMine(); coinCheck(); }, () => toast('Your places are in this trip, but sharing them didn’t work. Try again later.'));
   const kinds = new Set(trip.options.filter(o => o.src === 'list' || o.src === 'added').map(o => o.kind)); let more = 0;
   trip.options.forEach(o => { if (o.extra && kinds.has(o.kind)) { o.extra = false; o.blurb += ' · suggested from your list'; more++; } });
   const extra = [exact && `${exact} with ${exact===1?'an exact location':'exact locations'}`, links && `${links} with ${links===1?'a link':'links'}`].filter(Boolean).join(' and ');
@@ -889,7 +889,7 @@ async function addActivity() { const name = $('#aaName').value.trim().slice(0, 8
   const o = {id:`${c.id}-${Date.now()}`, name, kind, lat: near ? at.lat : c.lat+((h%100)-50)/2500, lon: near ? at.lon : c.lon+(((h>>8)%100)-50)/2000,
     blurb: link ? (link.official ? `Link checked: ${link.host}` : `Link: ${link.host}`) + (link.checked ? '' : ' (not checked online)') : 'Added by you', src:'added', ...(near ? {exact:true} : {}), ...(link ? {source:[label, link.url]} : {}), ...(link && typeof link.book === 'string' && /^https:\/\//.test(link.book) ? {book:link.book} : {})};
   trip.options.push(o); aaForce = '';
-  if (LIVE && $('#aaShare').checked) DB.sharePlaces([{city_id:c.id, name, name_key:(TL.placeKey(name) || 'u' + h).slice(0, 80), kind, lat:o.lat, lon:o.lon, url: link ? link.url : null}]).then(() => renderMine(), () => toast('Added to this trip, but sharing didn’t work. Try again later.'));
+  if (LIVE && $('#aaShare').checked) DB.sharePlaces([{city_id:c.id, name, name_key:(TL.placeKey(name) || 'u' + h).slice(0, 80), kind, lat:o.lat, lon:o.lon, url: link ? link.url : null}]).then(() => { renderMine(); coinCheck(); }, () => toast('Added to this trip, but sharing didn’t work. Try again later.'));
   $('#actAdd').hidden = true; $('#actQ').value = ''; actQuery = ''; $('#actRes').innerHTML = ''; kindFilter = 'all';
   toast(`Added ${name}`); if (LIVE) queueSave(trip); renderOptions(); const card = $(`[data-vote="${CSS.escape(o.id)}"]`); card && card.focus(); }
 $('#aaAdd').onclick = addActivity;
@@ -1427,7 +1427,7 @@ async function lookUp(c, name, url) {
   return null; }
 // A photo added with a new place goes straight onto the place's card for everyone (in your "everyone" folder).
 async function growPhoto(placeId, file) { try { const path = DB.photoPath(TL.photoFolder('all'), TL.extOf(file)); await DB.upload(path, file);
-  await DB.addPlacePhoto(placeId, path, LOCAL_DB() ? await shrink(URL.createObjectURL(file)) : undefined); return true; } catch (x) { return false; } }
+  await DB.addPlacePhoto(placeId, path, LOCAL_DB() ? await shrink(URL.createObjectURL(file)) : undefined); coinCheck(); return true; } catch (x) { return false; } }
 $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const msg = $('#grMsg'), btn = $('#grSave'), c = C($('#grCity').value), name = $('#grName').value.trim(), key = TL.placeKey(name);
   if (name.length < 2 || !key) { msg.textContent = 'Add the place’s name.'; $('#grName').focus(); return; }
   const link = $('#grLink').value.trim(), where = $('#grWhere').value.trim();
@@ -1444,7 +1444,7 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
     if (where) { const g = await geocode(c.id, where); if (g) point = {lat:g.lat, lon:g.lon}; }
     if (!point && !found) { const g = await geocode(c.id, `${name}, ${c.name}`); if (g) point = {lat:g.lat, lon:g.lon}; }
     const p = TL.cleanPlace({...(found || {}), name:(found && found.name) || name, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)), ...(point || {})}, c);
-    const r = await DB.contributePlace({...p, vibes:TL.dbVibes(p.vibes), city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'});
+    const r = await DB.contributePlace({...p, vibes:TL.dbVibes(p.vibes), city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'}); coinCheck();
     const added = photo && r.id != null && await growPhoto(r.id, photo); delete DBP[c.id]; delete PINFO[c.id];
     msg.textContent = (r.added ? `Added ${p.name} to ${c.name}.` : `${p.name} was already there, so we filled in what was missing.`) + (photo ? added ? ' Your photo is on its card.' : ' Your photo didn’t upload, so try again later.' : '') + ' Thanks for helping other travellers!';
     toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost', '#grPhoto'].forEach(i => { $(i).value = ''; }); $('#grName').focus();
@@ -1544,12 +1544,12 @@ $('#ciAdd').onclick = () => { const name = $('#ciName').value.trim(); if (!name)
 $('#ciName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#ciAdd').click(); } });
 $('#ciExtra').addEventListener('click', e => { const b = e.target.closest('[data-cirm]'); if (!b) return; ciNow.extra.splice(+b.dataset.cirm, 1); paintExtra(); $('#ciName').focus(); });
 $('#ciLater').onclick = () => { if (ciNow && $('#ciStep2').hidden) { try { const k = 'traveller-ci-later', v = JSON.parse(sessionStorage.getItem(k) || '[]'); v.push(ciNow.t.dbId + ':' + ciNow.di); sessionStorage.setItem(k, JSON.stringify(v)); } catch (x) {} } $('#ciDlg').close(); };
-async function rateItem(t, x, n) { x.rating = n; if (t.isOwner) queueSave(t); try { const id = await placeIdOf(x); await DB.ratePlace(id, n); delete PINFO[cityOfItem(x).id]; } catch (e) { /* the public average updates next time */ } }
+async function rateItem(t, x, n) { x.rating = n; if (t.isOwner) queueSave(t); try { const id = await placeIdOf(x); await DB.ratePlace(id, n); delete PINFO[cityOfItem(x).id]; coinCheck(); } catch (e) { /* the public average updates next time */ } }
 $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {t, di} = ciNow;
   if (!$('#ciStep2').hidden) { $('#ciDlg').close(); { trip = t; go('itinerary'); setTimeout(() => { const d = $(`[data-day="${di}"]`); if (d) { d.scrollIntoView({block:'start'}); d.querySelector('h3').setAttribute('tabindex', '-1'); d.querySelector('h3').focus(); } }, 300); } return; }
   const day = t.days[di] || [], c = TL.cleanCheckin({went:$$('#ciList input:checked').map(i => i.value), extra:ciNow.extra}, day.map(x => x.id));
   $('#ciSave').disabled = true; const ptsBefore = myPts();
-  try { const row = await DB.saveCheckin(t.dbId, di, c); const list = ((CI[t.dbId] = CI[t.dbId] || {})[SELF] = (CI[t.dbId][SELF] || []).filter(x => x.day !== di)); list.push({...row, went:c.went, extra:c.extra}); }
+  try { const row = await DB.saveCheckin(t.dbId, di, c); coinCheck(); const list = ((CI[t.dbId] = CI[t.dbId] || {})[SELF] = (CI[t.dbId][SELF] || []).filter(x => x.day !== di)); list.push({...row, went:c.went, extra:c.extra}); }
   catch (x) { $('#ciSave').disabled = false; $('#ciMsg').textContent = /happened/.test(x.message || '') ? 'You can check in once the day has come.' : 'That didn’t save. Try again.'; return; }
   $('#ciSave').disabled = false; rebuildDerived(); paintDueCheckins(); if (location.hash === '#itinerary' && trip === t) renderDays();
   const went = day.filter(x => c.went.includes(x.id)), n = went.length + c.extra.length;
@@ -1658,7 +1658,7 @@ function renderProfile() {
   const pts = TL.points(st), lv = TL.levelInfo(pts), tier = TL.tierFor(lv.level), fmt = n => n.toLocaleString(), rw = TL.rewards(st);
   $('#h-rw').textContent = mine ? 'Your travels' : `${u.n}’s travels`;
   const got = rw.filter(x => x.earned).length, nx = rw.filter(x => !x.earned).sort((a,b) => b.progress - a.progress)[0];
-  $('#prLevel').innerHTML = `<div class="lvl"><b>Level ${lv.level}</b><span class="pill hot">${tier.name}</span></div>
+  $('#prLevel').innerHTML = `<div class="avcard" id="avCard"></div><div class="lvl"><b>Level ${lv.level}</b><span class="pill hot">${tier.name}</span></div>
     <div class="lbar" role="progressbar" aria-label="Progress to level ${lv.level+1}" aria-valuemin="${lv.from}" aria-valuemax="${lv.to}" aria-valuenow="${pts}"><i style="width:${lv.progress*100}%"></i></div>
     <p class="meta"><b>${fmt(pts)} pts</b> · ${fmt(lv.to-pts)} to level ${lv.level+1}</p>
     <div class="stats" style="margin-top:16px"><div><b>${st.trips}</b><span class="meta">trips</span></div><div><b>${st.countries}</b><span class="meta">countries</span></div><div><b>${st.nights}</b><span class="meta">nights away</span></div></div>
@@ -1666,7 +1666,7 @@ function renderProfile() {
     <p class="meta" style="margin-top:10px">Usually by <b>${E((MODE_N[st.topMode]||'—').toLowerCase())}</b> · trips last about <b>${st.avgNights} nights</b></p>
     <div class="stk" role="group" aria-label="Stickers">${rw.map(r => `<button type="button" class="sticker ${r.earned?'on':''}" data-stk="${r.id}" aria-label="${r.name} sticker, ${r.earned?'earned':'locked'}. Open details"><svg width="22" height="22" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[r.id]}</svg></button>`).join('')}</div>
     <p class="hint" style="margin-top:8px">${got} of ${rw.length} stickers.${nx ? ` Next: ${nx.name}.` : ' All collected!'} Tap a sticker to see it.</p>`;
-  stkData = {rw, mine, name:u.n};
+  stkData = {rw, mine, name:u.n}; paintAvatar(lv.level, mine, h, u.n); if (mine && LIVE && !COINS) coinCheck(); if (!mine) friendLook(h);
   $('#prSaved').hidden = !mine; if (mine) renderSavedList();
   $('#prStyle').innerHTML = styTags(mine ? [...ME.vibes, ...ME.prefs, ...ME.diet, [`${MODE_N[ME.mode]}, up to ${ME.maxKm} km`, TL.modeIcon(ME.mode)]] : STY[h] || [], 'Travel style');
   const src = mine ? itemsAll() : (HIST[h] || []).flatMap(t => t.items.map(x => ({x, city:C(t.c).name, c:t.c})));
@@ -1786,7 +1786,7 @@ function rateBits(x) { const u = uidOf(x); x.photos = x.photos || []; x.rating =
 // Every photo you added (private ones too), so you can change who sees each one or remove it.
 const rerender = () => { const on = $('.view.on').id; ({past:renderPast, itinerary:renderDays, profile:renderProfile})[on]?.(); if ($('#pcDlg').open) paintPc(); };
 document.addEventListener('change', e => { const t = e.target;
-  if (t.dataset.rateU) { const x = findItem(t.dataset.rateU); if (!x) return; x.rating = +t.value; rerender(); if (LIVE) { queueSave(tripOfItem(x)); placeIdOf(x).then(id => DB.ratePlace(id, x.rating)).then(() => { delete PINFO[cityOfItem(x).id]; }).catch(() => {}); } const n = document.getElementById(t.id); n && n.focus(); toast(`Rated ${x.name} ${t.value} out of 5`); }
+  if (t.dataset.rateU) { const x = findItem(t.dataset.rateU); if (!x) return; x.rating = +t.value; rerender(); if (LIVE) { queueSave(tripOfItem(x)); placeIdOf(x).then(id => DB.ratePlace(id, x.rating)).then(() => { delete PINFO[cityOfItem(x).id]; coinCheck(); }).catch(() => {}); } const n = document.getElementById(t.id); n && n.focus(); toast(`Rated ${x.name} ${t.value} out of 5`); }
   if (t.dataset.phu) { const x = findItem(t.dataset.phu); if (!x) return; const files = [...t.files], ok = files.filter(TL.validImage).slice(0, 6 - x.photos.length), bad = files.length - ok.length; t.value = '';
     if (bad) toast(`${bad} file${bad>1?'s':''} skipped. Use JPG, PNG, GIF or WebP under 5 MB, up to 6 per place.`);
     if (!ok.length) return; phPending = {x, files: ok, srcs: ok.map(f => URL.createObjectURL(f))};
@@ -1810,7 +1810,7 @@ async function placeIdOf(x) { const c = cityOfItem(x), key = TL.placeKey(x.name)
 const shrink = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 480 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
   cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.7)); }; im.onerror = no; im.src = src; });
 const LOCAL_DB = () => !!(window.TRAVELLER_CONFIG && window.TRAVELLER_CONFIG.local);
-async function sharePhoto(x, p) { const id = await placeIdOf(x); await DB.addPlacePhoto(id, p.path, LOCAL_DB() ? await shrink(p.src) : undefined); delete PINFO[cityOfItem(x).id]; }
+async function sharePhoto(x, p) { const id = await placeIdOf(x); await DB.addPlacePhoto(id, p.path, LOCAL_DB() ? await shrink(p.src) : undefined); delete PINFO[cityOfItem(x).id]; coinCheck(); }
 async function phDone(level) { if (!phPending) return; const pub = level !== 'priv';
   if (LIVE) { const P = phPending; phPending = null; $('#phDlg').close(); let shared = true;
     try { for (let i = 0; i < P.files.length; i++) { const path = DB.photoPath(TL.photoFolder(level), TL.extOf(P.files[i])); await DB.upload(path, P.files[i]); const ph = {path, pub, src:P.srcs[i], ...(level === 'all' ? {all:true} : {})}; const tt = tripOfItem(P.x);
@@ -1839,6 +1839,56 @@ $('#prLevel').addEventListener('click', e => { const b = e.target.closest('[data
     (r.earned ? '' : `<div class="lbar" role="progressbar" aria-label="${r.name} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.progress*100)}"><i style="width:${r.progress*100}%"></i></div><p class="meta">${Math.round(r.progress*100)}% there. ${stkData.mine ? 'Goal' : E(stkData.name)+'’s goal'}: ${r.goal.toLowerCase()}.</p>`);
   stkBtn = b; $('#stkDlg').showModal(); $('#sClose').focus(); });
 let stkBtn = null;
+
+// Avatar, coins and shop. The database awards and spends coins; the page shows them and asks it to buy or wear items.
+let COINS = null, AVLV = 1, shopCat = AV.CATS[0][0], shopArm = null, shopBtn = null;
+const LOOKS = {};
+const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8.5" fill="#f7d154" stroke="#c9a12a" stroke-width="1.5"/><path d="M10 5.2l1.4 3 3.2.4-2.4 2.2.7 3.2-2.9-1.6-2.9 1.6.7-3.2-2.4-2.2 3.2-.4z" fill="#fff6d6" stroke="#c9a12a" stroke-width="1"/></svg>';
+const coinsN = n => `${n.toLocaleString()} coin${n === 1 ? '' : 's'}`;
+const tripLine = (sc, low) => `${sc.mode === 'on foot' ? (low ? 'on' : 'On') + ' foot' : (low ? 'by ' : 'By ') + sc.mode} to ${sc.place}`;
+function paintAvatar(level, mine, h, name) { const box = $('#avCard'); if (!box) return; if (mine) AVLV = level;
+  const sc = AV.sceneFor(level), nx = AV.sceneFor(level + 1), look = mine ? (COINS ? COINS.look : {}) : (LOOKS[h] || {});
+  const coins = !mine ? '' : !LIVE ? '<p class="meta">Sign in to earn coins and dress up your traveller.</p>' : !COINS ? '<p class="meta">Counting your coins…</p>' :
+    `<p class="coinrow">${COIN}<b>${coinsN(COINS.coins)}</b></p><button class="btn go" type="button" id="shopOpen" aria-haspopup="dialog">Shop for your traveller</button>
+    <details class="earn"><summary>How to earn coins</summary><ul>${Object.values(AV.COIN_RULES).map(r => `<li><span>${E(r.label)}</span><b>+${r.coins}</b></li>`).join('')}</ul><p class="hint">Each place earns once. Up to ${AV.DAILY_CAP} coins a day (${COINS.today} so far).</p></details>`;
+  box.innerHTML = `<div class="avpic">${AV.avatarSvg({level, look, name: mine ? 'You' : name})}</div><div class="avinfo"><p class="meta">Level ${level} trip</p><p class="avtrip">${E(tripLine(sc))}</p>` +
+    `<p class="meta">${nx !== sc ? `Next level: ${E(tripLine(nx, true))}` : 'The last trip on the map. Legend!'}</p>${coins}</div>`; }
+// Ask the database for your coins; if they went up since last time, say so.
+async function coinCheck() { if (!LIVE || !window.DB || !DB.myCoins) return; const before = COINS ? COINS.coins : null;
+  try { COINS = await DB.myCoins(); } catch (e) { return; }
+  const g = AV.coinGain(before, COINS.coins), pop = $('#coinPop');
+  if (g && pop) { pop.innerHTML = `${COIN}<span>${g}</span>`; pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on'); clearTimeout(pop.t); pop.t = setTimeout(() => pop.classList.remove('on'), 3200); }
+  if (location.hash === '#profile' && viewing === SELF && $('#avCard')) paintAvatar(AVLV, true); }
+async function friendLook(h) { if (!LIVE || !DB.looks || h in LOOKS) return; const id = idOf(h); if (!id) return;
+  try { const r = await DB.looks([id]); LOOKS[h] = (r[0] && r[0].look) || {}; } catch (e) { return; }
+  if (viewing === h && $('#avCard')) { const st = TL.travelStats((HIST[h] || []).map(t => ({...t, city:t.c, country:C(t.c).country}))); paintAvatar(TL.levelInfo(TL.points(st)).level, false, h, user(h).n); } }
+
+function shopButton(i) { const n = E(i.name), d = `data-sitem="${i.id}"`;
+  if (i.state === 'worn') return `<button class="btn" type="button" ${d} data-act="off" aria-label="Take off ${n}">Take off</button>`;
+  if (i.state === 'owned') return `<button class="btn go" type="button" ${d} data-act="wear" aria-label="Wear ${n}">Wear</button>`;
+  if (i.state === 'buy') return shopArm === i.id ? `<button class="btn go" type="button" ${d} data-act="buy" aria-label="Confirm: spend ${i.price} coins on ${n}">Spend ${i.price}?</button>`
+    : `<button class="btn" type="button" ${d} data-act="arm" aria-label="Buy ${n} for ${i.price} coins">${COIN}${i.price}</button>`;
+  return `<button class="btn" type="button" ${d} data-act="short" aria-disabled="true" aria-label="${n}, ${i.price} coins. You need ${i.need} more">${COIN}${i.price}</button>`; }
+function paintShop() { const c = COINS; $('#shopCoins').textContent = coinsN(c.coins);
+  const arm = shopArm && AV.ITEM[shopArm];
+  $('#shopPrev').innerHTML = AV.avatarSvg({level:AVLV, look:arm ? {...c.look, [arm.slot]:arm.id} : c.look, name: arm ? `Trying on ${arm.name}` : 'You'});
+  $('#shopCats').innerHTML = AV.CATS.map(([k, n]) => `<button type="button" class="chip" data-scat="${k}" aria-pressed="${k === shopCat}">${n}</button>`).join('');
+  $('#shopList').innerHTML = AV.shopView({coins:c.coins, owned:c.owned, look:c.look, cat:shopCat}).map(i => `<li class="sitem r-${i.rarity}${i.state === 'worn' ? ' on' : ''}">${AV.itemThumb(i.id)}<b>${E(i.name)}</b><span class="rar">${AV.RARITY_NAME[i.rarity]}${i.state === 'worn' ? ' · wearing' : i.state === 'owned' ? ' · yours' : ''}</span>${shopButton(i)}${i.state === 'short' ? `<span class="meta">${i.need} more</span>` : ''}</li>`).join(''); }
+const shopSay = m => { $('#shopSay').textContent = ''; setTimeout(() => { $('#shopSay').textContent = m; }, 50); };
+const shopFocus = id => { const b = $(`#shopList [data-sitem="${id}"]`); if (b) b.focus(); };
+document.addEventListener('click', e => { const b = e.target.closest('#shopOpen'); if (!b || !COINS) return; shopBtn = b; shopArm = null; paintShop(); $('#shopDlg').showModal(); $('#shopCats [aria-pressed=true]').focus(); });
+$('#shopCats').addEventListener('click', e => { const b = e.target.closest('[data-scat]'); if (!b) return; shopCat = b.dataset.scat; shopArm = null; paintShop(); $(`#shopCats [data-scat="${shopCat}"]`).focus(); });
+$('#shopList').addEventListener('click', async e => { const b = e.target.closest('[data-sitem]'); if (!b || b.dataset.busy) return; const i = AV.ITEM[b.dataset.sitem], act = b.dataset.act; if (!i) return;
+  if (act === 'short') { shopSay(`You need ${i.price - COINS.coins} more coins for the ${i.name}. Add places, photos and ratings to earn them.`); toast(`${i.price - COINS.coins} more coins needed`); return; }
+  if (act === 'arm') { shopArm = i.id; paintShop(); shopFocus(i.id); shopSay(`Trying on the ${i.name}. Press again to spend ${i.price} coins.`); return; }
+  b.dataset.busy = '1';
+  try { if (act === 'buy') { COINS = await DB.buyItem(i.id); shopArm = null; COINS.look = await DB.setLook({...COINS.look, [i.slot]:i.id}); shopSay(`The ${i.name} is yours, and you’re wearing it.`); toast(`${i.name} bought`); }
+    else { COINS.look = await DB.setLook(AV.wear(COINS.look, i.id)); shopSay(act === 'off' ? `Took off the ${i.name}.` : `Wearing the ${i.name}.`); }
+  } catch (x) { shopSay(x && /more coins|already have|isn’t in the shop/.test(x.message) ? x.message : 'That didn’t work. Try again.'); try { COINS = await DB.myCoins(); } catch (y) { /* keep what we had */ } shopArm = null; }
+  paintShop(); shopFocus(i.id); paintAvatar(AVLV, true); });
+$('#shopClose').onclick = () => $('#shopDlg').close();
+$('#shopDlg').addEventListener('close', () => { shopArm = null; if (shopBtn && document.contains(shopBtn)) shopBtn.focus(); else if ($('#shopOpen')) $('#shopOpen').focus(); });
+$('#shopDlg').addEventListener('click', e => { if (e.target === $('#shopDlg')) $('#shopDlg').close(); });
 $('#sClose').onclick = () => $('#stkDlg').close();
 $('#stkDlg').addEventListener('close', () => stkBtn && stkBtn.focus());
 $('#stkDlg').addEventListener('click', e => { if (e.target === $('#stkDlg')) $('#stkDlg').close(); });
@@ -2135,11 +2185,11 @@ async function startLive() {
   let loaded = false;
   DB.onAuth(async ev => {
     if (ev === 'PASSWORD_RECOVERY') { $$('#auth form').forEach(f => f.hidden = true); $('#f-new').hidden = false; location.hash = 'auth'; return; }
-    if (ev === 'SIGNED_IN' && !loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } if (location.hash === '#auth' || !location.hash) location.hash = 'home'; show(); setupIfNew(); }
+    if (ev === 'SIGNED_IN' && !loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } coinCheck(); if (location.hash === '#auth' || !location.hash) location.hash = 'home'; show(); setupIfNew(); }
     if (ev === 'SIGNED_OUT') { loaded = false; }
   });
   if (local) await DB.start();
-  else if (await DB.session()) { if (!loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } } }
+  else if (await DB.session()) { if (!loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } coinCheck(); } }
   show(); setupIfNew();
 }
 
