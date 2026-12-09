@@ -15,6 +15,10 @@
     return top ? { update: list.find(u => u.id === top.id), more: unseen.length - 1 } : null; }
   // Every update for "What's new", newest first, marking the ones since the last look.
   function whatsNew(list, seenAt) { return [...(list || [])].sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).map(u => ({ ...u, fresh: after(u, seenAt) })); }
-  const api = { collapseNotices, agoText, updatePopup, whatsNew };
+  // An update about installing the app offers the install button (or the iPhone hint) in its pop-up, but never inside the installed app.
+  function installOffer(u, { installed, canPrompt, ios }) {
+    if (!u || installed || !/\binstall/i.test(`${u.title} ${u.body}`)) return null;
+    return canPrompt ? { button: 'Install Traveller', text: '' } : { button: null, text: ios ? 'On iPhone or iPad: tap Share, then Add to Home Screen.' : 'To install, look for Install app in your browser menu.' }; }
+  const api = { collapseNotices, agoText, updatePopup, whatsNew, installOffer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TN = api;
 })(this);

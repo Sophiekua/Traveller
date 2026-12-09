@@ -67,12 +67,15 @@
 
   document.addEventListener('click', e => {
     if (e.target.closest('#pushBtn')) toggleAlerts();
-    else if (e.target.closest('#appInstall') && prompt) { const p = prompt; prompt = null; p.prompt(); p.userChoice.finally(paint); }
+    else if (e.target.closest('#appInstall')) P.install();
   });
   root.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; paint(); });
   root.addEventListener('appinstalled', () => { prompt = null; paint(); });
   root.addEventListener('hashchange', () => { if (/^#profile/.test(location.hash)) paint(); });
   P.paint = paint;
+  // For the "Traveller is now an app" pop-up: what this device can do, and the install prompt itself.
+  P.installState = () => ({ ios, installed: installed(), canPrompt: !!prompt });
+  P.install = () => { if (!prompt) return Promise.resolve(); const p = prompt; prompt = null; p.prompt(); return p.userChoice.finally(paint); };
 
   if (!canSW) { root.addEventListener('load', paint); return; }
   root.addEventListener('load', () => {

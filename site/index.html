@@ -837,7 +837,8 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div class="chips"><button class="btn go" type="submit">Save</button><button class="btn" type="button" id="tmAuto">Reset</button><button class="btn" type="button" id="tmClose">Cancel</button></div></form></dialog>
 <dialog id="updDlg" aria-labelledby="upTitle" aria-describedby="upText"><div class="upbadge" aria-hidden="true">✨</div>
   <p class="pill hot">New on Traveller<span id="upVer"></span></p><h2 id="upTitle"></h2><p id="upText" class="upbody"></p><p class="meta" id="upMore"></p>
-  <button class="btn go" type="button" data-close-dialog>Got it</button></dialog>
+  <p class="meta" id="upInstTxt" hidden></p><div class="chips" style="justify-content:center"><button class="btn go" type="button" id="upInst" hidden>Install Traveller</button>
+  <button class="btn" type="button" data-close-dialog>Got it</button></div></dialog>
 <dialog id="lvDlg" aria-labelledby="luTitle" aria-describedby="luText"><div id="lvFx" aria-hidden="true"></div>
   <div class="lvbadge" aria-hidden="true"><span class="lvstar">★</span><b id="lvBadge">1</b></div>
   <h2 id="luTitle">Level up!</h2><p class="pill hot" id="lvTier"></p><p id="luText"></p>

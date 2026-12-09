@@ -2016,7 +2016,11 @@ function showUpdate(p, tries) { if (document.querySelector('dialog[open]') || lo
   $('#upTitle').textContent = p.update.title; $('#upText').textContent = p.update.body;
   $('#upVer').textContent = p.update.version ? ` · version ${p.update.version}` : '';
   $('#upMore').textContent = p.more ? `Plus ${p.more} more update${p.more === 1 ? '' : 's'} under What’s new on your home page.` : '';
-  const d = $('#updDlg'); d.addEventListener('close', seenUpdates, { once: true }); d.showModal(); d.querySelector('button').focus(); }
+  const io = window.PWA && PWA.installState ? TN.installOffer(p.update, PWA.installState()) : null, ib = $('#upInst'), it = $('#upInstTxt'), close = $('#updDlg [data-close-dialog]');
+  ib.hidden = !(io && io.button); it.hidden = !(io && io.text); it.textContent = io ? io.text : '';
+  close.classList.toggle('go', ib.hidden);
+  ib.onclick = () => { PWA.install().finally(() => { ib.hidden = true; close.classList.add('go'); close.focus(); }); };
+  const d = $('#updDlg'); d.addEventListener('close', seenUpdates, { once: true }); d.showModal(); (ib.hidden ? close : ib).focus(); }
 /* ---------- notices: a member finished choosing, or the itinerary is ready ---------- */
 let NOTICES = [], noticesAt = 0;
 // Repeats of the same alert (same person, trip and change) show as one line; dismissing it clears them all.
