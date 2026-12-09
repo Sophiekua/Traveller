@@ -20,7 +20,7 @@
   const wheel = (x, y, r = 8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#56676c"/><circle cx="${x}" cy="${y}" r="${r / 2.6}" fill="${Y}"/>`;
   const SCENES = [
     { place: 'the Lake District', mode: 'on foot', sky: '#e2f2ef', ground: '#bfe0b5',
-      land: `<path d="M0 170c30-40 70-52 112-30 34-34 92-46 128-12 30-22 60-20 80-6v48H0z" fill="#d6ecd0"/><path d="M196 150c12-8 30-8 42 0" stroke="#7fb3c9"/><path d="M262 165v-22l14-12 14 12v22z" fill="${W}"/><path d="M270 165v-10h12v10M276 131v-8" />`,
+      land: `<path d="M0 170c30-40 70-52 112-30 34-34 92-46 128-12 30-22 60-20 80-6" fill="#d6ecd0"/><path d="M196 150c12-8 30-8 42 0" stroke="#7fb3c9"/><path d="M262 165v-22l14-12 14 12v22z" fill="${W}"/><path d="M270 165v-10h12v10M276 131v-8" />`,
       ride: `<path d="M64 165V104"/><path d="M64 108h42l8 7-8 7H64z" fill="${Y}"/><path d="M64 128H28l-8 7 8 7h36z" fill="${P}"/><path d="M76 115h22M32 135h20" stroke-width="1.4"/><path d="M110 165c4-8 14-8 18 0" fill="#9ccf8f"/>` },
     { place: 'Amsterdam', mode: 'bicycle', sky: '#dfeefa', ground: '#cfd9dc',
       land: `<path d="M236 165V96l12-14 12 14v69z" fill="${P}"/><path d="M260 165V88l14-16 14 16v77z" fill="#f6c9b8"/><path d="M288 165v-62l11-12 11 12v62z" fill="${Y}"/>${win(242, 104)}${win(242, 124)}${win(267, 98)}${win(277, 98)}${win(267, 120)}${win(277, 120)}${win(293, 112)}<path d="M244 165v-14h8v14M270 165v-16h8v16" fill="#8a6a52"/><path d="M226 172c14-4 28 4 42 0s28 4 42 0" stroke="#7fb3c9"/>`,
@@ -60,7 +60,7 @@
   // Hand items are drawn with the hand at 0,0. Pets stand at 0,0. Outfits give the top a colour and details.
   const I = (id, name, cat, slot, price, rarity, art) => ({ id, name, cat, slot, price, rarity, art });
   const ITEMS = [
-    I('sunnies', 'Round sunglasses', 'accessories', 'face', 10, 'common', `<circle cx="43" cy="50" r="5.5" fill="#2f3e44"/><circle cx="57" cy="50" r="5.5" fill="#2f3e44"/><path d="M48.5 50h3M37.5 49l-4-2M62.5 49l4-2"/><path d="M41 48l2-1.5" stroke="${W}" stroke-width="1.2"/>`),
+    I('sunnies', 'Round sunglasses', 'accessories', 'face', 10, 'common', `<circle cx="43" cy="50" r="5.5" fill="${W}"/><circle cx="57" cy="50" r="5.5" fill="${W}"/><path d="M48.5 50h3M37.5 49l-4-2M62.5 49l4-2"/>`),
     I('bucket', 'Canvas bucket hat', 'accessories', 'head', 20, 'common', `<path d="M33 38c2-12 32-12 34 0z" fill="${Y}"/><path d="M26 41c10-5 38-5 48 0l-3 4c-10-3-32-3-42 0z" fill="${Y}"/><path d="M34 36h32" stroke="#c9a96a"/>`),
     I('beret', 'Wool beret', 'accessories', 'head', 45, 'uncommon', `<path d="M28 38c-2-10 10-16 22-16s26 4 24 14c-6 4-40 6-46 2z" fill="#c8536b"/><path d="M50 22v-4"/><path d="M34 34c8 2 24 2 34-1" stroke="#a03f56"/>`),
     I('scarf', 'Silk neck scarf', 'accessories', 'neck', 75, 'rare', `<path d="M37 66c8 6 18 6 26 0l1 6c-8 6-20 6-28 0z" fill="#9d8df1"/><path d="M56 71l6 14-7-2-3 4-2-14z" fill="#9d8df1"/><circle cx="44" cy="69" r="1" fill="${W}" stroke="none"/><circle cx="54" cy="70" r="1" fill="${W}" stroke="none"/>`),
@@ -123,41 +123,45 @@
     .replace(/ opacity="\.\d+"/g, '');
   const sparkle = (x, y) => `<path d="M${x} ${y - 5}l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="${Y}"/>`;
 
-  // The traveller: about 100 x 140 with feet at y 134. Top, then head, then what is worn on the head and face.
+  // The traveller: a small faceless figure in ink-brush strokes, cloaked and hatted, with a walking staff. About 100 x 140,
+  // feet at y 134. Brush strokes are filled, tapered shapes. Head items are drawn for a larger head and scaled to fit.
+  const HEADFIT = 'translate(50 41) scale(.6) translate(-50 -48)';
   function body(look) {
-    const top = itemIn('outfit', look.outfit), hand = itemIn('hand', look.hand);
-    const fill = top ? top.art.fill : T;
-    return `<rect x="27" y="68" width="16" height="30" rx="6" fill="#f2c48d"/><path d="M30 72h12" stroke="#c98d4f"/>` +
-      `<rect x="38" y="100" width="10" height="31" rx="4" fill="#5d7a86"/><rect x="52" y="100" width="10" height="31" rx="4" fill="#5d7a86"/>` +
-      `<path d="M34 134c0-4 3-6 7-6h7v6zM52 134v-6h7c4 0 7 2 7 6z" fill="#8a6a52"/>` +
-      `<g class="armL"><path d="M36 74c-6 6-9 14-10 22" stroke="${K}" stroke-width="6.8"/><path d="M36 74c-6 6-9 14-10 22" stroke="${W}" stroke-width="5.2"/><circle cx="26" cy="98" r="3.6" fill="#f6d3b3"/></g>` +
-      `<path d="M34 70c10-6 22-6 32 0l4 34H30z" fill="${fill}"/>${top ? `<g data-item="${top.id}">${top.art.extra}</g>` : '<path d="M44 70c2 4 10 4 12 0"/>'}` +
-      `<path d="M64 74c6 6 9 14 10 22" stroke="${K}" stroke-width="6.8"/><path d="M64 74c6 6 9 14 10 22" stroke="${W}" stroke-width="5.2"/>` +
-      `<rect x="46" y="60" width="8" height="10" fill="#f6d3b3"/><circle cx="50" cy="48" r="17" fill="#f6d3b3"/>` +
-      `<path d="M33 46c-2-12 8-20 18-20s19 6 17 20c-4-6-10-8-14-10-4 4-12 8-21 10z" fill="#6b4a3a"/>` +
-      `<circle cx="44" cy="51" r="1.6" fill="${K}" stroke="none"/><circle cx="56" cy="51" r="1.6" fill="${K}" stroke="none"/><path d="M46 57c2 2 6 2 8 0"/>` +
-      ['neck', 'head', 'face'].map(s => { const i = itemIn(s, look[s]); return i ? `<g data-item="${i.id}">${i.art}</g>` : ''; }).join('') +
-      (hand ? `<g transform="translate(74 98)" data-item="${hand.id}">${hand.art}</g>` : '') + `<circle cx="74" cy="98" r="3.6" fill="#f6d3b3"/>`;
+    const top = itemIn('outfit', look.outfit), hand = itemIn('hand', look.hand), hat = itemIn('head', look.head);
+    const robe = top ? `fill="${top.art.fill}" stroke="${K}"` : `fill="${K}" stroke="none"`;
+    return `<path d="M20 136c18-3 44-3 62 0" stroke="#b8c2c4"/>` +
+      `<path d="M25 54l-6 80" stroke-width="1.2"/><path d="M25 52c1 3 1 6 0 9" stroke="#e8735a" stroke-width="1.6"/>` +
+      `<path d="M50 50c-9 5-16 26-19 50-2 15-4 25-7 33h46c-2-14-3-40-9-70-2-8-6-12-11-13z" ${robe}/>` +
+      (top ? `<g data-item="${top.id}">${top.art.extra}</g>` : `<path d="M44 62c-4 18-6 40-9 66M56 64c3 20 4 44 5 64" stroke="#ffffff" stroke-width="1"/>`) +
+      `<path d="M66 82c6 12 12 22 20 30-9-5-15-12-21-22z" fill="${K}" stroke="none"/>` +
+      `<g class="armL"><path d="M45 58c-8 8-14 18-19 30l2 1c5-10 11-19 19-27z" fill="${K}" stroke="none"/><circle cx="26.5" cy="90" r="2.2" fill="${K}" stroke="none"/></g>` +
+      `<path d="M56 58c8 10 14 24 18 39l-2 1c-5-14-11-26-19-36z" fill="${K}" stroke="none"/>` +
+      `<path d="M41 133l-2 3M58 133l2 3" stroke-width="2"/>` +
+      `<circle cx="50" cy="44" r="7.5" fill="${K}" stroke="none"/>` +
+      (hat ? '' : `<path d="M29 44c8-12 16-18 21-20 5 2 13 8 21 20-14-3-28-3-42 0z" fill="${K}" stroke="none"/><path d="M27 45c15-4 31-4 46 0" stroke-width="1.4"/>`) +
+      ['neck', 'head', 'face'].map(sl => { const i = itemIn(sl, look[sl]); return i ? `<g transform="${HEADFIT}" data-item="${i.id}">${i.art}</g>` : ''; }).join('') +
+      (hand ? `<g transform="translate(74 98)" data-item="${hand.id}">${hand.art}</g>` : '') + `<circle cx="74" cy="98" r="2.2" fill="${K}" stroke="none"/>`;
   }
+
 
   // A trip scene with the traveller in it, as one picture with a text description for screen readers.
   function avatarSvg({ level = 1, look = {}, name = '' } = {}) {
     const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {};
     const worn = SLOTS.map(s => itemIn(s, l[s])).filter(Boolean), pet = itemIn('pet', l.pet), pose = itemIn('pose', l.pose);
     const desc = `${name ? name + ', ' : ''}level ${lv} traveller on a trip to ${sc.place} by ${sc.mode}${worn.length ? ', with ' + worn.map(i => i.name.toLowerCase()).join(', ') : ''}`;
-    return tone(`<svg viewBox="0 0 320 200" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
+    return tone(`<svg viewBox="-40 -12 400 230" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
       `<g fill="none" stroke="${K}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` +
-      `<rect width="320" height="200" fill="${sc.sky}" stroke="none"/><circle cx="292" cy="30" r="7" fill="${S}" stroke="none"/>` +
+      `<rect x="-40" y="-24" width="400" height="250" fill="${sc.sky}" stroke="none"/><circle cx="292" cy="30" r="7" fill="${S}" stroke="none"/>` +
       `<path class="cloud" d="M150 40c0-8 12-10 16-4 4-8 18-6 18 2 8 0 8 10 0 10h-30c-6 0-8-8-4-8z" fill="${W}" stroke="#b8c2c4"/>` +
-      sc.land + `<rect y="165" width="320" height="35" fill="${sc.ground}" stroke="none"/><path d="M0 165h320"/>` + sc.ride +
-      `<g transform="translate(150 46) scale(.85)"><g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g></g>` +
-      (pet ? `<g transform="translate(250 165)" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
-      (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(146, 60)}${sparkle(232, 84)}${sparkle(158, 126)}${sparkle(226, 40)}</g>` : '') +
+      sc.land + `<rect x="-40" y="165" width="400" height="61" fill="${sc.ground}" stroke="none"/><path d="M-40 165h400"/>` + sc.ride +
+      `<g transform="translate(166 83) scale(.6)"><g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g></g>` +
+      (pet ? `<g transform="translate(222 165) scale(.7)" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
+      (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(160, 96)}${sparkle(214, 110)}${sparkle(164, 140)}${sparkle(206, 84)}</g>` : '') +
       `</g></svg>`);
   }
 
   // A shop card's picture: the part of the traveller the item goes on, wearing it (pets on their own).
-  const CROP = { head: '22 14 56 62', face: '26 30 48 40', neck: '24 40 52 52', outfit: '14 56 72 54', pose: '8 12 84 126' };
+  const CROP = { head: '26 18 48 42', face: '30 24 40 36', neck: '28 26 44 44', outfit: '16 44 72 96', pose: '8 12 84 126' };
   const G = inner => `<g fill="none" stroke="${K}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
   function itemThumb(id) {
     const i = Object.prototype.hasOwnProperty.call(ITEM, id) && ITEM[id]; if (!i) return '';
