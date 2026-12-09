@@ -165,9 +165,9 @@
   }
 
   // Scene pieces. Horizon at y 121 in a 320 x 190 picture.
-  const RIDGES = [['M-10 124L30 104 64 116 108 92 150 112 196 98 246 116 290 100 330 124Z', 'M-10 124L40 110 90 118 140 106 200 118 260 108 330 124Z'],
-    ['M-10 124L24 96 44 108 78 78 112 106 140 92 178 112 222 84 262 110 300 94 330 124Z', 'M-10 124L52 102 96 116 150 100 210 116 270 102 330 124Z'],
-    ['M-10 124L38 86 62 106 96 60 130 100 160 80 206 112 240 70 280 104 330 124Z', 'M-10 124L60 98 112 114 170 96 226 114 290 98 330 124Z']];
+  const RIDGES = [['M-10 124C14 104 34 74 58 70C78 68 92 98 118 92C142 70 160 62 184 84C204 100 224 104 262 96C288 90 304 98 330 124Z', 'M-10 124C40 106 80 116 130 108C190 100 240 114 330 124Z'],
+    ['M-10 124C10 96 30 84 46 56C60 40 74 78 96 98C118 86 132 62 152 54C170 72 180 96 204 104C236 108 262 100 330 124Z', 'M-10 124C50 104 100 118 160 104C220 96 270 112 330 124Z'],
+    ['M-10 124C16 90 34 62 58 40C74 62 84 96 110 92C130 60 150 50 168 30C184 56 196 92 220 108C260 112 290 104 330 124Z', 'M-10 124C60 98 120 116 180 100C240 92 290 108 330 124Z']];
   // Dry brush strokes down the hillsides, in the manner of ink landscape painting.
   const TEX = 'M70 112l6 8M78 110l5 9M86 113l4 7M120 112l5 8M170 104l6 9M179 103l5 8M240 108l6 8M248 109l5 8M290 106l5 8';
   const GROUND_TRACK = [[22, 158], [100, 150], [190, 161], [300, 152]];
@@ -195,8 +195,8 @@
   const curve = c => `M${c[0][0]} ${c[0][1]}C${c[1][0]} ${c[1][1]} ${c[2][0]} ${c[2][1]} ${c[3][0]} ${c[3][1]}`;
   // Hand-drawn look for the vehicles: a loose colour wash laid slightly off the lines, then two wobbly ink passes.
   const hand = (art, n) => `<g class="wash" stroke="none" transform="translate(1.4 1)" filter="url(#hand${n})">${art.replace(/ stroke(?:-width|-dasharray)?="[^"]*"/g, '')}</g>` +
-    `<g class="ink" fill="none" filter="url(#hand${n})">${art.replace(/ fill="[^"]*"/g, ' fill="none"')}</g>` +
-    `<g class="ink" fill="none" opacity=".45" stroke-width=".9" transform="translate(-.7 -.5)" filter="url(#handb${n})">${art.replace(/ fill="[^"]*"/g, ' fill="none"')}</g>`;
+    `<g class="ink" fill="none" stroke-width="1.7" filter="url(#hand${n})">${art.replace(/ fill="[^"]*"/g, ' fill="none"')}</g>` +
+    `<g class="ink dry" fill="none" opacity=".6" stroke-width="1" stroke-dasharray="16 3 7 2 22 4" transform="translate(-.7 -.5)" filter="url(#handb${n})">${art.replace(/ fill="[^"]*"/g, ' fill="none"')}</g>`;
   let uid = 0;
   const phaseOf = h => { const x = typeof h === 'number' && h >= 0 && h < 24 ? Math.floor(h) : 12; return x < 6 || x >= 20 ? 'night' : x >= 17 ? 'dusk' : 'day'; };
 
@@ -225,8 +225,8 @@
     return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" data-phase="${ph}" data-route="${sc.route}" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>${defs}` +
       `<g fill="none" stroke="${K}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">` +
       `<rect width="320" height="190" fill="${W}" stroke="none"/>${sun}` +
-      `<path class="cloud" d="M40 52q12-7 26 0t26 0M70 60q10-5 20 0t20 0M196 44q10-6 22 0t22 0" stroke="${MIST}"/>` +
-      `<g filter="url(#soft${n})" opacity=".75"><path d="${ridge}" fill="${far}" stroke="none"/></g>` +
+      `<path class="cloud" d="M36 56c6-9 18-8 20 0c5-5 14-3 14 4c6-1 10 3 8 7M196 46c6-8 16-7 18 0c5-4 13-2 13 4c5-1 8 3 6 6" stroke="${MIST}"/>` +
+      `<g class="peaks" filter="url(#soft${n})" opacity=".8"><path d="${ridge}" fill="${far}" stroke="none"/></g>` +
       `<ellipse class="mist" cx="90" cy="106" rx="90" ry="5" fill="${W}" stroke="none" opacity=".7" filter="url(#soft${n})"/>` +
       `<g filter="url(#rough${n})"><path d="${ridge2}" fill="${mid}" stroke="none"/><path d="${ridge2.replace(/Z$/, '')}" stroke="${K}" stroke-width="1" stroke-dasharray="30 4 12 6 40 5" opacity=".5"/><path d="${TEX}" stroke="${K}" opacity=".28"/>` +
       `<g transform="translate(106 36.5) scale(.5)">${sc.land}</g>` +
@@ -238,6 +238,7 @@
       `<g stroke="none" fill="${K}" opacity=".85"><path d="M-8 15C20 19 50 11 92 26L91 28.5C50 18 20 22-8 20.5Z"/></g><path d="M34 17C38 26 44 31 50 34M60 21C62 28 68 32 74 34" stroke="${K}" opacity=".8"/><path d="${needles}" stroke="${K}" stroke-width="1" opacity=".7"/>` +
       `<path d="M-10 190C-8 176 2 168 14 160M2 190C4 178 14 170 22 166M14 190C14 180 22 174 28 172" stroke="${K}" opacity=".4"/>` +
       `<rect width="320" height="190" fill="${W}" fill-opacity=".01" stroke="none" filter="url(#paper${n})"/>` +
+      `<g class="seal" transform="translate(299 10)"><rect width="11" height="11" rx="1.2" fill="${S}" stroke="none"/><path d="M3 8.5V4M5.5 8.5V2.5M8 8.5V4M2.5 9h6" stroke="${W}" stroke-width="1"/></g>` +
       `<g transform="translate(298 168)"><rect width="12" height="12" rx="2" fill="${S}" stroke="none"/><path d="M3.5 3.5h5M6 3.5v5.5M3.5 9h5" stroke="${W}" stroke-width="1.1"/></g>` +
       `</g></svg>`);
   }

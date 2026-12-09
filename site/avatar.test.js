@@ -181,7 +181,17 @@ test('the path runs horizontally across the picture and the sky has no colour', 
 test('vehicles are drawn by hand: a loose wash and wobbly double ink lines, not flat vector shapes', () => {
   A.SCENES.forEach((sc, i) => {
     const svg = A.avatarSvg({ level: i + 1 });
-    assert.match(svg, /class="wash"/, `${sc.place}: wash`); assert.equal((svg.match(/class="ink"/g) || []).length, 2, `${sc.place}: two ink passes`);
+    assert.match(svg, /class="wash"/, `${sc.place}: wash`); assert.equal((svg.match(/class="ink"/g) || []).length, 1, `${sc.place}: a firm ink pass`); assert.equal((svg.match(/class="ink dry"/g) || []).length, 1, `${sc.place}: and a broken dry-brush pass`);
     assert.match(svg, /<filter id="hand\d+"/);
+  });
+});
+
+test('it reads as a Chinese ink painting: misty brush mountains, scroll clouds, a red seal, plenty of empty paper', () => {
+  A.SCENES.forEach((sc, i) => {
+    const svg = A.avatarSvg({ level: i + 1 });
+    assert.match(svg, /class="peaks"/, `${sc.place}: mountains in ink wash`);
+    assert.match(svg, /class="cloud"[^>]*d="[^"]*c/, `${sc.place}: scroll clouds`);
+    assert.equal((svg.match(/class="seal"/g) || []).length, 1, `${sc.place}: one red seal`);
+    assert.match(svg, /class="seal"[\s\S]*?fill="#f2994a"/);
   });
 });
