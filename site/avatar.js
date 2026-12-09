@@ -19,69 +19,53 @@
   const win = (x, y) => `<rect x="${x}" y="${y}" width="6" height="8" rx="1" fill="${Y}"/>`;
   const wheel = (x, y, r = 8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#56676c"/><circle cx="${x}" cy="${y}" r="${r / 2.6}" fill="${Y}"/>`;
   const SCENES = [
-    { place: 'the Lake District', mode: 'on foot', 
+    { place: 'the Lake District', 
       land: `<path d="M0 170c30-40 70-52 112-30 34-34 92-46 128-12 30-22 60-20 80-6" fill="#d6ecd0"/><path d="M196 150c12-8 30-8 42 0" stroke="#7fb3c9"/><path d="M262 165v-22l14-12 14 12v22z" fill="${W}"/><path d="M270 165v-10h12v10M276 131v-8" />`,
-      ride: `<rect x="62" y="104" width="4" height="62" rx="2" fill="${MIST}"/><path d="M66 106h40l9 8-9 8H66z" fill="${Y}"/><path d="M64 128H30l-9 7 9 7h34z" fill="${P}"/><path d="M108 166c4-9 14-9 18 0z" fill="${T}"/>` },
-    { place: 'Amsterdam', mode: 'bicycle', 
+    },
+    { place: 'Amsterdam', 
       land: `<path d="M236 165V96l12-14 12 14v69z" fill="${P}"/><path d="M260 165V88l14-16 14 16v77z" fill="#f6c9b8"/><path d="M288 165v-62l11-12 11 12v62z" fill="${Y}"/>${win(242, 104)}${win(242, 124)}${win(267, 98)}${win(277, 98)}${win(267, 120)}${win(277, 120)}${win(293, 112)}<path d="M244 165v-14h8v14M270 165v-16h8v16" fill="#8a6a52"/><path d="M226 172c14-4 28 4 42 0s28 4 42 0" stroke="#7fb3c9"/>`,
-      ride: `<circle cx="48" cy="146" r="18" fill="${P}"/><circle cx="48" cy="146" r="12" fill="${W}"/><circle cx="116" cy="146" r="18" fill="${P}"/><circle cx="116" cy="146" r="12" fill="${W}"/><path d="M45 148L68 114h8L53 148zM68 114h38v6H70zM76 118l16 30h-6l-16-26zM104 114h5l9 34h-5z" fill="${ACT}"/><rect x="62" y="108" width="16" height="6" rx="3" fill="${ACT}"/><rect x="100" y="104" width="4" height="22" rx="2" fill="${ACT}"/><rect x="98" y="92" width="22" height="13" rx="4" fill="${Y}"/><circle cx="104" cy="90" r="3.2" fill="${S}"/><circle cx="112" cy="88" r="3.2" fill="${P}"/><circle cx="118" cy="91" r="3" fill="${S}"/>` },
-    { place: 'Edinburgh', mode: 'bus', 
+    },
+    { place: 'Edinburgh', 
       land: `<path d="M220 165c6-26 24-40 50-42 22 2 40 18 46 42z" fill="#b9c4bf"/><path d="M236 124v-26h10v6h6v-6h10v6h6v-6h10v26z" fill="${L}"/><path d="M276 124V88h8v-6h4v6h8v36" fill="${L}"/><path d="M246 124v-10h8v10M286 102h4" /><path d="M292 82l4-10 4 10" fill="${S}"/>`,
-      ride: `<rect x="14" y="94" width="126" height="60" rx="14" fill="${Y}"/><path d="M14 134h126v10c0 6-4 10-10 10H24c-6 0-10-4-10-10z" fill="${S}"/><rect x="38" y="83" width="22" height="12" rx="4" fill="${P}"/><rect x="64" y="86" width="16" height="9" rx="3" fill="${L}"/>${[24, 46, 68, 90].map(x => `<rect x="${x}" y="102" width="16" height="14" rx="4" fill="${T}"/>`).join('')}<path d="M114 102h8c8 2 14 8 16 16h-24z" fill="${T}"/>${wheel(40, 156)}${wheel(112, 156)}` },
-    { place: 'Lisbon', mode: 'tram', 
+    },
+    { place: 'Lisbon', 
       land: `<path d="M212 165l100-40v40z" fill="#e3cfae"/><path d="M226 165v-30h22v30z" fill="${W}"/><path d="M222 135l15-10 15 10z" fill="#e07a5f"/><path d="M254 165v-38h24v38z" fill="#bde0f5"/><path d="M250 127l16-11 16 11z" fill="#e07a5f"/><path d="M284 165v-44h24v44z" fill="${Y}"/><path d="M280 121l16-12 16 12z" fill="#e07a5f"/>${win(234, 142)}${win(262, 136)}${win(292, 130)}<path d="M296 109v-8l8 2" />`,
-      ride: `<rect x="22" y="96" width="112" height="58" rx="12" fill="${Y}"/><rect x="22" y="138" width="112" height="14" fill="${P}"/><path d="M76 98l-14-30h4l14 30z" fill="${MIST}"/><rect x="24" y="66" width="118" height="3" rx="1.5" fill="${MIST}"/>${[30, 54, 78, 102].map(x => `<rect x="${x}" y="116" width="18" height="18" rx="4" fill="${T}"/>`).join('')}<rect x="66" y="99" width="24" height="9" rx="4" fill="${S}"/>${wheel(44, 158, 6)}${wheel(112, 158, 6)}` },
-    { place: 'the Swiss Alps', mode: 'train', 
+    },
+    { place: 'the Swiss Alps', 
       land: `<path d="M180 165l50-80 30 42 22-30 38 68z" fill="#c9d6e3"/><path d="M218 104l12-19 12 18-8-4-6 6z M273 106l9-9 10 14-6-3-6 4z" fill="${W}"/><path d="M290 165v-16M284 156l6-14 6 14z" fill="#7fb38c"/>`,
-      ride: `<rect x="12" y="110" width="58" height="42" rx="10" fill="${P}"/><rect x="76" y="104" width="70" height="48" rx="12" fill="${P}"/><rect x="66" y="134" width="14" height="5" fill="${MIST}"/><path d="M12 142h134v6H12z" fill="${S}"/><rect x="20" y="120" width="16" height="12" rx="3" fill="${T}"/><rect x="42" y="120" width="16" height="12" rx="3" fill="${T}"/><rect x="84" y="114" width="20" height="16" rx="4" fill="${T}"/><rect x="112" y="114" width="26" height="16" rx="4" fill="${Y}"/><rect x="130" y="92" width="10" height="14" rx="2" fill="${K}" opacity=".6"/>${wheel(28, 154, 6)}${wheel(54, 154, 6)}${wheel(94, 154, 6)}${wheel(130, 154, 6)}` },
-    { place: 'Santorini', mode: 'ferry', 
+    },
+    { place: 'Santorini', 
       land: `<path d="M214 165v-26h26v26zM248 165v-36h30v36zM284 165v-22h26v22z" fill="${W}"/><path d="M254 129a9 9 0 0 1 18 0z" fill="#3f7fbf"/><path d="M220 139a7 7 0 0 1 14 0z" fill="#3f7fbf"/><path d="M262 120v-6M259 116h6"/>${win(222, 148)}${win(258, 142)}${win(292, 150)}`,
-      ride: `<path d="M10 148h140c-6 14-16 24-34 24H40c-14 0-26-10-30-24z" fill="${Y}"/><path d="M16 160h128c-6 8-14 12-28 12H44c-14 0-22-4-28-12z" fill="${L}"/><rect x="42" y="122" width="42" height="28" rx="8" fill="${T}"/>${[50, 62, 74].map(x => `<circle cx="${x}" cy="136" r="3.6" fill="${W}"/>`).join('')}<rect x="106" y="82" width="3" height="68" rx="1.5" fill="${MIST}"/><path d="M111 88l28 56h-28z" fill="${P}"/><path d="M104 96l-12 48h12z" fill="${L}"/><path d="M107 82l11 3-11 4z" fill="${S}"/>` },
-    { place: 'Bangkok', mode: 'tuk-tuk', 
+    },
+    { place: 'Bangkok', 
       land: `<path d="M262 165v-34h36v34z" fill="${W}"/><path d="M256 131l24-14 24 14z" fill="#e07a5f"/><path d="M262 117l18-12 18 12z" fill="#2a9d8f"/><path d="M270 105l10-8 10 8z" fill="#e07a5f"/><path d="M280 97V80" stroke-width="2.2"/><path d="M226 165v-24h18v24z" fill="${Y}"/><path d="M222 141l13-10 13 10z" fill="#2a9d8f"/><path d="M235 131v-10"/><path d="M274 165v-16h12v16" fill="#8a6a52"/>`,
-      ride: `<path d="M24 150v-38c0-12 8-20 22-20h62l14 22v36z" fill="${T}"/><path d="M26 96h82c4 0 6 4 6 8H26z" fill="${Y}"/><rect x="62" y="116" width="40" height="22" rx="6" fill="${P}"/><rect x="34" y="120" width="22" height="20" rx="4" fill="${Y}"/><path d="M122 150h16l-6-14h-10z" fill="${MIST}"/>${wheel(42, 154)}${wheel(108, 154)}${wheel(136, 156, 6)}` },
-    { place: 'Iceland', mode: 'camper van', 
+    },
+    { place: 'Iceland', 
       land: `<path d="M0 46c60-22 110 10 170-10s110-6 150-24" stroke="#7fd1a6" stroke-width="6" opacity=".55"/><path d="M196 165l26-56h40l24 34 20-16 14 38z" fill="#a9b4b8"/><path d="M226 109h36l-8 10h-20z" fill="${W}"/><path d="M262 143c-4 8-4 16 0 22" stroke="#9fd3ea" stroke-width="5"/><path d="M262 143v22" stroke="${W}" stroke-width="1.4"/>`,
-      ride: `<path d="M14 154v-40c0-12 8-20 20-20h76c14 0 22 12 26 28l4 32z" fill="${L}"/><path d="M14 134h126l4 20H14z" fill="${S}"/><ellipse cx="66" cy="87" rx="32" ry="4" fill="${Y}"/><rect x="26" y="104" width="26" height="18" rx="5" fill="${T}"/><rect x="60" y="104" width="26" height="18" rx="5" fill="${T}"/><path d="M98 104h16c6 0 10 6 12 18H98z" fill="${T}"/><circle cx="138" cy="130" r="4" fill="${W}"/>${wheel(42, 156)}${wheel(114, 156)}` },
-    { place: 'Cappadocia', mode: 'hot-air balloon', 
+    },
+    { place: 'Cappadocia', 
       land: `<path d="M206 165c2-30 8-46 16-50 8 4 12 22 14 50z" fill="#e7c9a2"/><path d="M216 117c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M242 165c2-38 8-58 18-62 10 4 14 26 16 62z" fill="#e7c9a2"/><path d="M254 105c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M282 165c1-24 6-36 12-38 6 2 10 14 12 38z" fill="#e7c9a2"/>${win(256, 130)}${win(222, 140)}<circle cx="270" cy="40" r="10" fill="#9d8df1"/><path d="M265 50l3 8h4l3-8" />`,
-      ride: `<path d="M80 92c-30 0-44-24-44-44a44 44 0 0 1 88 0c0 20-14 44-44 44z" fill="${Y}"/><path d="M80 4c-16 14-20 60 0 88c20-28 16-74 0-88z" fill="${P}"/><path d="M80 4c-6 14-8 60 0 88c8-28 6-74 0-88z" fill="${S}" opacity=".6"/><path d="M68 92l2 20h2l-2-20zM92 92l-2 20h-2l2-20z" fill="${MIST}"/><rect x="66" y="112" width="28" height="18" rx="5" fill="${S}"/>` },
-    { place: 'Mount Fuji', mode: 'plane', 
+    },
+    { place: 'Mount Fuji', 
       land: `<path d="M176 165l52-70h28l52 70z" fill="#a9b8d6"/><path d="M228 95h28l12 16-9-4-7 6-8-6-7 6-8-6-9 4z" fill="${W}"/><path d="M286 165v-46" /><path d="M276 127h20l-4-6h-12zM276 143h20l-4-6h-12zM278 157h16l-3-6h-10z" fill="#e07a5f"/><circle cx="210" cy="152" r="6" fill="#f4b6c2" stroke="none"/><circle cx="200" cy="156" r="5" fill="#f4b6c2" stroke="none"/>`,
-      ride: `<path d="M20 70c0-8 6-12 14-12h96c10 0 18 6 18 12s-8 12-18 12H34c-8 0-14-4-14-12z" fill="${P}"/><path d="M70 62l-22-28h14l34 28zM70 78l-16 24h14l28-24zM28 60l-8-18h10l12 18z" fill="${L}"/><path d="M24 74h120c-4 4-10 6-16 6H34c-6 0-10-2-10-6z" fill="${S}" opacity=".7"/><circle cx="112" cy="68" r="6.5" fill="${T}"/>` },
+    },
   ];
   const sceneFor = lv => SCENES[Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)) - 1];
 
-  // How each trip is staged. The traveller either walks the trail (walk) or sits in the vehicle (seat): seen through a
-  // window ('win', clipped to it) or behind the vehicle's rim ('behind'). rideAt is where the vehicle goes: x, y, scale.
-  const ON_ROAD = [78, 58, 0.55];
+  // How each trip is staged: the traveller always walks, standing on the circles of the progress bar.
   const STAGE = [
-    { route: 'trail', walk: { x: 130, y: 144, s: 0.34 }, rideAt: [65, 51, 0.48], hills: 0, ground: Y },
-    { route: 'road', seat: { m: 'behind', x: 84, y: 100, s: 0.5 }, rideAt: ON_ROAD, hills: 0, ground: SKY },
-    { route: 'road', seat: { m: 'win', x: 54, y: 114, s: 0.3, clip: [46, 102, 16, 14] }, rideAt: ON_ROAD, hills: 1, ground: TINT },
-    { route: 'road', seat: { m: 'win', x: 63, y: 133, s: 0.4, clip: [54, 116, 18, 18] }, rideAt: ON_ROAD, hills: 0, ground: Y },
-    { route: 'rail', seat: { m: 'win', x: 94, y: 129, s: 0.35, clip: [84, 114, 20, 16] }, rideAt: ON_ROAD, hills: 2, ground: TINT },
-    { route: 'water', seat: { m: 'behind', x: 64, y: 128, s: 0.55 }, rideAt: [58, 56, 0.53], anchor: [84, 168], hills: 0, ground: T },
-    { route: 'road', seat: { m: 'win', x: 45, y: 138, s: 0.42, clip: [34, 120, 22, 20] }, rideAt: ON_ROAD, hills: 0, ground: Y },
-    { route: 'road', seat: { m: 'win', x: 112, y: 121, s: 0.4, clip: [98, 104, 28, 18] }, rideAt: ON_ROAD, hills: 2, ground: TINT },
-    { route: 'air', seat: { m: 'behind', x: 80, y: 106, s: 0.36 }, rideAt: [118, 14, 0.37], track: [[22, 78], [110, 62], [200, 84], [300, 66]], anchor: [80, 130], hills: 1, ground: P },
-    { route: 'air', seat: { m: 'win', x: 112, y: 72, s: 0.25, clip: [106, 62, 12, 12], round: true }, rideAt: [40, 8, 0.53], track: [[22, 56], [110, 40], [200, 62], [300, 46]], anchor: [84, 70], hills: 2, ground: TINT },
+    { walk: { s: 0.36 }, hills: 0, ground: Y },
+    { walk: { s: 0.36 }, hills: 0, ground: SKY },
+    { walk: { s: 0.36 }, hills: 1, ground: TINT },
+    { walk: { s: 0.36 }, hills: 0, ground: Y },
+    { walk: { s: 0.36 }, hills: 2, ground: TINT },
+    { walk: { s: 0.36 }, hills: 0, ground: T },
+    { walk: { s: 0.36 }, hills: 0, ground: Y },
+    { walk: { s: 0.36 }, hills: 2, ground: TINT },
+    { walk: { s: 0.36 }, hills: 1, ground: P },
+    { walk: { s: 0.36 }, hills: 2, ground: TINT },
   ];
   SCENES.forEach((sc, i) => Object.assign(sc, STAGE[i]));
-  // Small buildings and structures of each place, standing on the horizon behind the route (scene coordinates, base y 121).
-  const EXTRA = [
-    `<rect x="146" y="112" width="14" height="9" rx="1" fill="${P}"/><path d="M143 112l10-7 10 7z" fill="${L}"/><rect x="30" y="117" width="52" height="4" rx="2" fill="${MIST}"/><ellipse cx="98" cy="119" rx="4" ry="2.6" fill="${W}"/><rect x="177" y="112" width="2" height="9" fill="${MIST}"/><circle cx="178" cy="108" r="6" fill="${T}"/>`,
-    `<path d="M116 121l3-16h6l3 16z" fill="${P}"/><rect x="121" y="95" width="2" height="20" rx="1" fill="${MIST}" transform="rotate(40 122 105)"/><rect x="121" y="95" width="2" height="20" rx="1" fill="${MIST}" transform="rotate(-50 122 105)"/><path d="M150 121v-12l5-4 5 4v12z" fill="${P}"/><path d="M162 121v-14l5-5 5 5v14z" fill="${Y}"/><path d="M174 121v-11l5-4 5 4v11z" fill="${L}"/>`,
-    `<path d="M118 121v-14l3-9 3 9v14z" fill="${L}"/><rect x="140" y="109" width="10" height="12" fill="${T}"/><rect x="152" y="107" width="10" height="14" fill="${P}"/><rect x="164" y="110" width="10" height="11" fill="${Y}"/>`,
-    `<rect x="118" y="95" width="6" height="26" fill="${Y}"/><rect x="124" y="99" width="14" height="3" fill="${S}"/><rect x="150" y="111" width="14" height="10" fill="${P}"/><path d="M150 111l3-5 3 5zM158 111l3-5 3 5z" fill="${L}"/><rect x="174" y="113" width="12" height="8" fill="${T}"/><path d="M172 113l8-5 8 5z" fill="${S}"/>`,
-    `<rect x="126" y="113" width="14" height="8" fill="${P}"/><path d="M122 113l11-8 11 8z" fill="${L}"/><path d="M146 121l4-10 4 10zM156 121l4-12 4 12z" fill="${ACT}" opacity=".35"/><path d="M54 121h12l-6-18z" fill="${MIST}"/><rect x="94" y="97" width="6" height="5" rx="1" fill="${S}"/>`,
-    `<rect x="116" y="112" width="12" height="9" fill="${W}"/><path d="M116 112a6 6 0 0 1 12 0z" fill="${L}"/><path d="M150 121l2-10h6l2 10z" fill="${W}"/><rect x="154" y="97" width="2.4" height="20" rx="1.2" fill="${MIST}" transform="rotate(45 155 108)"/><rect x="154" y="97" width="2.4" height="20" rx="1.2" fill="${MIST}" transform="rotate(-45 155 108)"/><path d="M176 121h20v-3h-16v-3h-12z" fill="${W}"/><rect x="30" y="114" width="10" height="7" fill="${W}"/><rect x="44" y="112" width="10" height="9" fill="${W}"/>`,
-    `<path d="M114 121h12l-2-6h-8z" fill="${Y}"/><path d="M118 115l2-14 2 14z" fill="${Y}"/><path d="M146 115h20l-4-7h-12z" fill="${S}"/><rect x="149" y="115" width="2.4" height="6" fill="${MIST}"/><rect x="161" y="115" width="2.4" height="6" fill="${MIST}"/><rect x="184" y="113" width="10" height="8" fill="${P}"/><path d="M182 113l7-6 7 6z" fill="${S}"/>`,
-    `<path d="M126 121v-6q8-6 16 0v6z" fill="${T}"/><rect x="150" y="113" width="8" height="8" fill="${P}"/><path d="M148 113l6-6 6 6z" fill="${S}"/><rect x="183" y="108" width="5" height="13" rx="2" fill="${L}"/>`,
-    `<path d="M120 121c1-10 3-14 6-15 3 1 4 6 5 15z" fill="${P}"/><path d="M146 121c1-8 3-12 5-12 3 0 4 5 5 12z" fill="${P}"/><path d="M176 121c1-12 3-17 7-18 3 1 5 8 6 18z" fill="${P}"/><path d="M60 70a5 6 0 1 1 10 0c0 4-3 7-5 8-2-1-5-4-5-8z" fill="${L}"/><path d="M110 56a4 5 0 1 1 8 0c0 3-2 6-4 7-2-1-4-4-4-7z" fill="${Y}"/>`,
-    `<rect x="116" y="108" width="3" height="13" fill="${S}"/><rect x="129" y="108" width="3" height="13" fill="${S}"/><rect x="112" y="105" width="24" height="3.4" rx="1.6" fill="${S}"/><rect x="152" y="109" width="8" height="12" fill="${L}"/><path d="M148 109h16l-8-6z" fill="${L}"/><circle cx="178" cy="109" r="5" fill="#f4b6c2"/><circle cx="186" cy="112" r="4" fill="#f4b6c2"/>`,
-  ];
-  SCENES.forEach((sc, i) => { sc.extra = EXTRA[i]; });
   const tripDots = lv => { const n = Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)); return SCENES.map((_, i) => i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'); };
 
   // The shop. Every item here is also a row in shop_items (same id, slot, price and rarity); a test checks they match.
@@ -184,32 +168,26 @@
     ['M-10 124C16 90 34 62 58 40C74 62 84 96 110 92C130 60 150 50 168 30C184 56 196 92 220 108C260 112 290 104 330 124Z', 'M-10 124C60 98 120 116 180 100C240 92 290 108 330 124Z']];
   // Dry brush strokes down the hillsides, in the manner of ink landscape painting.
   const TEX = 'M70 112l6 8M78 110l5 9M86 113l4 7M120 112l5 8M170 104l6 9M179 103l5 8M240 108l6 8M248 109l5 8M290 106l5 8';
-  const GROUND_TRACK = [[22, 158], [100, 150], [190, 161], [300, 152]];
+  const GROUND_TRACK = [[0, 152], [80, 152], [160, 152], [240, 152]];
   const bez = (c, t) => { const u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1].map(j => c.reduce((a, q, i) => a + w[i] * q[j], 0)); };
   const clamp01 = p => (typeof p === 'number' && p > 0 ? Math.min(1, p) : 0);
   const r2 = n => Math.round(n * 100) / 100;
-  // Where the traveller is along the path for points progress p (0 to 1): the path runs level across the picture, left to right.
+  // Where the traveller stands for points progress p (0 to 1): left to right along the circles, feet on top of them.
   function trackPoint(sc, p) {
-    const t = 0.1 + 0.78 * clamp01(p), [x, y] = bez(sc.track || GROUND_TRACK, t);
+    const t = 0.1 + 0.78 * clamp01(p), [x, y] = bez(GROUND_TRACK, t);
     return { x: r2(x), y: r2(y), k: 1, t: r2(t) };
   }
-  // The CSS that places the traveller's vehicle for progress p, and how much of the trail is drawn as travelled.
+  // The CSS that places the traveller for progress p.
   function move(level, p) {
-    const sc = sceneFor(level), q = trackPoint(sc, p), s = (sc.walk ? sc.walk.s : sc.rideAt[2]) * q.k, [ax, ay] = sc.walk ? [50, 134] : sc.anchor || [78, 163];
+    const sc = sceneFor(level), q = trackPoint(sc, p), s = sc.walk.s, ax = 50, ay = 134;
     return { x: r2(q.x - ax * s), y: r2(q.y - ay * s), s: r2(s), css: `translate(${r2(q.x - ax * s)}px,${r2(q.y - ay * s)}px) scale(${r2(s)})`, dash: r2(q.t * 100) };
   }
-  // A band of half-width h along a curve, and marks spaced along it, so every route runs flat across the picture.
-  const band = (c, h) => `M${c[0][0]} ${c[0][1] - h}C${c[1][0]} ${c[1][1] - h} ${c[2][0]} ${c[2][1] - h} ${c[3][0]} ${c[3][1] - h}A${h} ${h} 0 0 1 ${c[3][0]} ${c[3][1] + h}C${c[2][0]} ${c[2][1] + h} ${c[1][0]} ${c[1][1] + h} ${c[0][0]} ${c[0][1] + h}A${h} ${h} 0 0 1 ${c[0][0]} ${c[0][1] - h}Z`;
-  const along = (c, n, f) => Array.from({ length: n }, (_, i) => { const [x, y] = bez(c, (i + 0.5) / n); return f(r2(x), r2(y)); }).join('');
-  // The whole path is the progress bar: a soft rounded band that fills in orange up to where the traveller is.
-  const routeArt = (r, c, n, reach) => { const h = { road: 5.5, rail: 3.5, water: 5, trail: 2.8, air: 2.2 }[r] || 4, base = { road: L, rail: MIST, water: T, trail: P, air: L }[r] || L, d = band(c, h);
-    return `<path class="road" d="${d}" fill="${base}"/>` + (r === 'water' ? along(c, 9, (x, y) => `<ellipse cx="${x}" cy="${y + 8}" rx="7" ry="1.2" fill="${T}"/>`) : '') +
-      `<clipPath id="prog${n}"><rect class="roadclip" x="0" y="0" height="190" style="width:${reach}px"/></clipPath><path class="roadfill" d="${d}" fill="${S}" opacity=".55" clip-path="url(#prog${n})"/>`; };
-  const curve = c => `M${c[0][0]} ${c[0][1]}C${c[1][0]} ${c[1][1]} ${c[2][0]} ${c[2][1]} ${c[3][0]} ${c[3][1]}`;
+  // The progress bar: ten small circles in a row. The traveller stands on top and the circles up to them fill in orange.
+  const DOTS = Array.from({ length: 10 }, (_, i) => r2(bez(GROUND_TRACK, 0.1 + 0.78 * i / 9)[0]));
+  const dotsArt = (n, reach) => `<g>${DOTS.map(x => `<circle class="dot" cx="${x}" cy="156.5" r="4.5" fill="${L}"/>`).join('')}</g>` +
+    `<clipPath id="prog${n}"><rect class="roadclip" x="0" y="0" height="190" style="width:${reach}px"/></clipPath><g clip-path="url(#prog${n})">${DOTS.map(x => `<circle class="dotfill" cx="${x}" cy="156.5" r="4.5" fill="${S}" opacity=".7"/>`).join('')}</g>`;
   // Hand-drawn look for the vehicles: a loose colour wash laid slightly off the lines, then two wobbly ink passes.
-  const flat = art => art.replace(/ stroke(?:-width|-dasharray)?="[^"]*"/g, '').replace(/fill="#ffffff"/g, `fill="${T}"`);
-  // Vehicles get a soft outline so they read a little more defined than the scenery.
-  const ln = art => `<g stroke="${K}" stroke-opacity=".38" stroke-width="1.1">${art}</g>`;
+  const flat = art => art.replace(/ stroke(?:-width|-dasharray)?="[^"]*"/g, '').replace(/fill="#ffffff"/g, `fill="${L}"`);
   let uid = 0;
   const phaseOf = h => { const x = typeof h === 'number' && h >= 0 && h < 24 ? Math.floor(h) : 12; return x < 6 || x >= 20 ? 'night' : x >= 17 ? 'dusk' : 'day'; };
 
@@ -218,31 +196,26 @@
   function avatarSvg({ level = 1, look = {}, name = '', hour, progress } = {}) {
     const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {}, ph = phaseOf(hour), n = ++uid;
     const worn = SLOTS.map(s => itemIn(s, l[s])).filter(Boolean), pet = itemIn('pet', l.pet), pose = itemIn('pose', l.pose), has = typeof progress === 'number';
-    const desc = `${name ? name + ', ' : ''}level ${lv} traveller on a trip to ${sc.place} by ${sc.mode}${worn.length ? ', with ' + worn.map(i => i.name.toLowerCase()).join(', ') : ''}${has ? `, ${Math.round(clamp01(progress) * 100)}% of the way to level ${lv + 1}` : ''}`;
+    const desc = `${name ? name + ', ' : ''}level ${lv} traveller on a trip to ${sc.place}${worn.length ? ', with ' + worn.map(i => i.name.toLowerCase()).join(', ') : ''}${has ? `, ${Math.round(clamp01(progress) * 100)}% of the way to level ${lv + 1}` : ''}`;
     const far = L, mid = T, [ridge, ridge2] = RIDGES[sc.hills];
     const fig = `<g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g>`;
-    const place = (x, y, s) => `<g transform="translate(${x - 50 * s} ${y - 62 * s}) scale(${s})" stroke="${K}" stroke-opacity=".45" stroke-width="2.4">${fig}</g>`;
     const mv = move(lv, progress);
-    let ride;
-    if (sc.seat) { const st = sc.seat, [cx, cy, cw, ch] = st.clip || [0, 0, 0, 0], who = place(st.x, st.y, st.s), [ax, ay] = sc.anchor || [78, 163];
-      ride = `<g class="mover" style="transform:${mv.css}"><ellipse cx="${ax}" cy="${ay}" rx="62" ry="5" fill="${K}" stroke="none" opacity=".2"/>` + (st.m === 'behind' ? who + ln(sc.ride)
-        : ln(sc.ride) + `<clipPath id="clip${n}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath><g clip-path="url(#clip${n})">${who}</g>`) + '</g>'; }
-    else ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">${ln(sc.ride)}</g><g class="mover" style="transform:${mv.css}" stroke="${K}" stroke-opacity=".45" stroke-width="2.4"><ellipse cx="50" cy="134" rx="30" ry="4" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
+    const ride = `<g class="mover" style="transform:${mv.css}" stroke="${K}" stroke-opacity=".45" stroke-width="2.4"><ellipse cx="50" cy="134" rx="22" ry="3" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
     const sun = ph === 'night' ? `<g class="moon"><circle cx="262" cy="34" r="7" fill="${Y}"/><circle cx="265.5" cy="31.5" r="6" fill="${W}" stroke="none"/></g><g fill="${Y}"><circle cx="40" cy="30" r="1.4"/><circle cx="96" cy="52" r="1.4"/><circle cx="180" cy="26" r="1.4"/><circle cx="300" cy="70" r="1.4"/><circle cx="220" cy="58" r="1.4"/></g>`
       : `<circle cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="17" fill="${S}" stroke="none" opacity=".2" filter="url(#soft${n})"/><circle class="sun" cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="${ph === 'dusk' ? 9 : 6.5}" fill="${S}" stroke="none"/>`;
     const defs = `<defs>` +
       `<filter id="soft${n}" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>` +
       `<linearGradient id="gr${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sc.ground}"/><stop offset="1" stop-color="${TINT}"/></linearGradient></defs>`;
-    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" data-phase="${ph}" data-route="${sc.route}" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>${defs}` +
+    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" data-phase="${ph}" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>${defs}` +
       `<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">` +
       `<rect width="320" height="190" fill="${W}" stroke="none"/>${sun}` +
       `<g class="cloud" fill="${L}" opacity=".7"><ellipse cx="52" cy="60" rx="22" ry="6"/><ellipse cx="64" cy="53" rx="12" ry="6"/><ellipse cx="206" cy="50" rx="20" ry="5.5"/><ellipse cx="216" cy="44" rx="11" ry="5.5"/></g>` +
       `<g class="peaks" filter="url(#soft${n})" opacity=".8"><path d="${ridge}" fill="${far}" stroke="none"/></g>` +
       `<ellipse class="mist" cx="90" cy="106" rx="90" ry="5" fill="${W}" stroke="none" opacity=".7" filter="url(#soft${n})"/>` +
       `<g><path d="${ridge2}" fill="${mid}" stroke="none"/>` +
-      `<g transform="translate(106 36.5) scale(.5)">${flat(sc.land)}</g><g class="extra">${sc.extra}</g>` +
-      `<ellipse cx="236" cy="121" rx="26" ry="3" fill="${K}" stroke="none" opacity=".12"/>` +
-      `<path d="M-10 124C80 117 240 119 330 124V190H-10Z" fill="url(#gr${n})" stroke="none"/>` + routeArt(sc.route, sc.track || GROUND_TRACK, n, trackPoint(sc, progress).x) + `</g>` +
+      `</g>` +
+      `<path d="M-10 124C80 117 240 119 330 124V190H-10Z" fill="url(#gr${n})" stroke="none"/>` +
+      `<ellipse cx="276" cy="153" rx="42" ry="4" fill="${K}" stroke="none" opacity=".1"/><g class="end" transform="translate(86.4 33.2) scale(.72)">${flat(sc.land)}</g>` + dotsArt(n, trackPoint(sc, progress).x) +
       `<ellipse class="mist" cx="170" cy="123" rx="170" ry="6" fill="${W}" stroke="none" opacity=".8" filter="url(#soft${n})"/>` + ride +
       (pet ? `<g transform="translate(214 176) scale(.5)" stroke="${K}" stroke-opacity=".45" stroke-width="2" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
       (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(70, 46)}${sparkle(140, 60)}${sparkle(196, 40)}${sparkle(112, 30)}</g>` : '') +
