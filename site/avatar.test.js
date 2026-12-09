@@ -193,19 +193,25 @@ test('the progress bar is ten small circles; the traveller stands on top and the
   A.SCENES.forEach((sc, i) => assert.match(A.avatarSvg({ level: i + 1, progress: 0.5 }), /class="roadclip"/));
 });
 
-test('the level-up card shows the traveller doing something at the landmark', () => {
+test('the level-up card is a little cut scene of a touristy activity at the landmark', () => {
   assert.equal(A.ACTS.length, A.SCENES.length);
-  const kinds = new Set(['wave', 'swing', 'climb', 'walk', 'bow', 'sit', 'dance', 'arms', 'jump', 'spin', 'lean', 'torch']);
+  const kinds = new Set(['sip', 'eat', 'snap', 'swing', 'climb', 'walk', 'surf', 'dance', 'bow', 'wave', 'lean']);
   A.SCENES.forEach((sc, i) => {
-    assert.ok(kinds.has(A.ACTS[i].kind), `${sc.place}: ${A.ACTS[i].kind}`);
+    const a = A.ACTS[i];
+    assert.ok(kinds.has(a.kind), `${sc.place}: ${a.kind}`); assert.ok(a.say && a.say.length > 8, 'says what they do');
     const svg = A.levelUpScene({ level: i + 1, title: 'Nomad', name: 'Sam' });
-    assert.match(svg, /class="lvscene"/); assert.match(svg, new RegExp(`class="actor act-${A.ACTS[i].kind}"`)); assert.match(svg, /class="end"/);
-    assert.match(svg, new RegExp(`<title>[^<]*Sam[^<]*Nomad[^<]*${sc.landmark.replace(/[()]/g, '')}`));
+    assert.match(svg, /class="lvscene"/); assert.match(svg, new RegExp(`class="actor act-${a.kind}`)); assert.match(svg, /class="end"/);
+    assert.match(svg, /class="enter"/, 'walks into the shot first');
+    assert.match(svg, new RegExp(`<title>[^<]*Sam[^<]*Nomad[^<]*${a.say.replace(/[()]/g, '')}`), 'described in words');
     assert.equal((svg.match(/class="av[ "]/g) || []).length, 1, 'one traveller');
     const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length);
+    if (a.prop) assert.match(svg, new RegExp(`class="prop prop-${a.prop}"`), `${sc.place}: holds ${a.prop}`);
+    if (a.fx) assert.match(svg, new RegExp(`class="fx fx-${a.fx}"`), `${sc.place}: ${a.fx}`);
   });
+  assert.match(A.ACTS[1].say, /croissant/i); assert.equal(A.ACTS[1].kind, 'eat'); assert.equal(A.ACTS[1].prop, 'croissant');
   assert.equal(A.ACTS[2].kind, 'swing', 'swings a stick at the Colosseum'); assert.match(A.levelUpScene({ level: 3 }), /class="staff"/);
-  assert.equal(A.ACTS[1].kind, 'climb', 'climbs the Eiffel Tower'); assert.match(A.levelUpScene({ level: 2 }), /class="skyline"/, 'with the city behind');
+  assert.equal(A.ACTS[11].kind, 'climb', 'climbs the Burj Khalifa'); assert.match(A.levelUpScene({ level: 2 }), /class="skyline"/, 'with the city behind');
+  assert.ok(new Set(A.ACTS.map(a => a.say)).size === 20, 'a different activity each level');
   assert.match(A.levelUpScene({ level: 99 }), /class="lvscene"/, 'past the last level keeps the last scene');
   assert.match(A.levelUpScene({ level: NaN, name: '<b>x</b>' }), /&lt;b&gt;x/);
 });

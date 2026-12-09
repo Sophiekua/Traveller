@@ -224,13 +224,29 @@
       `</g></svg>`);
   }
 
-  // What the traveller does at each landmark on the level-up card: kind, where the feet start, and how far they travel (scene units).
+  // The level-up card is a little cut scene: the traveller walks into the shot and does something touristy at the landmark.
+  // kind = the movement, prop = what they hold or ride, fx = the small extras (steam, crumbs, a camera flash...). x,y = where the feet start; dx,dy = how far they travel (scene units).
   const ACTS = [
-    { kind: 'wave', x: 96, y: 170 }, { kind: 'climb', x: 156, y: 170, dx: 18, dy: -100 }, { kind: 'swing', x: 104, y: 170 }, { kind: 'bow', x: 104, y: 170 },
-    { kind: 'walk', x: 96, y: 170, dx: 150 }, { kind: 'sit', x: 100, y: 170 }, { kind: 'walk', x: 112, y: 146, dx: 90 }, { kind: 'dance', x: 100, y: 170 },
-    { kind: 'arms', x: 100, y: 170 }, { kind: 'torch', x: 106, y: 170 }, { kind: 'lean', x: 100, y: 170 }, { kind: 'climb', x: 170, y: 170, dx: 0, dy: -100 },
-    { kind: 'walk', x: 100, y: 144, dx: 140 }, { kind: 'climb', x: 124, y: 170, dx: 46, dy: -88 }, { kind: 'bow', x: 100, y: 170 }, { kind: 'walk', x: 96, y: 170, dx: 64 },
-    { kind: 'wave', x: 100, y: 170 }, { kind: 'lean', x: 104, y: 170 }, { kind: 'spin', x: 104, y: 170 }, { kind: 'jump', x: 100, y: 170 },
+    { say: 'sipping tea by Big Ben', kind: 'sip', prop: 'cup', fx: 'steam', x: 96, y: 170 },
+    { say: 'eating a croissant at the Eiffel Tower', kind: 'eat', prop: 'croissant', fx: 'crumbs', x: 104, y: 170 },
+    { say: 'swinging a stick like a gladiator at the Colosseum', kind: 'swing', x: 104, y: 170 },
+    { say: 'dancing a Greek dance at the Parthenon', kind: 'dance', fx: 'sparkle', x: 96, y: 170 },
+    { say: 'eating a falafel wrap at the Great Pyramids', kind: 'eat', prop: 'wrap', fx: 'crumbs', x: 96, y: 170 },
+    { say: 'taking a photo of the Taj Mahal', kind: 'snap', prop: 'camera', fx: 'flash', x: 100, y: 170 },
+    { say: 'walking the Great Wall with a lantern', kind: 'walk', prop: 'lantern', x: 112, y: 146, dx: 80 },
+    { say: 'surfing in front of the Opera House', kind: 'surf', prop: 'board', x: 100, y: 164 },
+    { say: 'dancing samba under Christ the Redeemer', kind: 'dance', fx: 'confetti', x: 100, y: 170 },
+    { say: 'eating a hot dog by the Statue of Liberty', kind: 'eat', prop: 'hotdog', fx: 'crumbs', x: 100, y: 170 },
+    { say: 'dipping a churro at the Sagrada Família', kind: 'eat', prop: 'churro', fx: 'crumbs', x: 100, y: 170 },
+    { say: 'riding up the Burj Khalifa to the top', kind: 'climb', fx: 'sparkle', x: 170, y: 170, dx: 0, dy: -100 },
+    { say: 'strolling the Golden Gate Bridge with a coffee', kind: 'walk', prop: 'cup', fx: 'steam', x: 100, y: 144, dx: 120 },
+    { say: 'planting a flag on top of Mount Fuji', kind: 'climb', prop: 'flag', x: 124, y: 170, dx: 46, dy: -88 },
+    { say: 'bowing with a lotus flower at Angkor Wat', kind: 'bow', prop: 'lotus', x: 100, y: 170 },
+    { say: 'sipping tea at the Treasury at Petra', kind: 'sip', prop: 'cup', fx: 'steam', x: 100, y: 170 },
+    { say: 'waving a flag at Machu Picchu', kind: 'wave', prop: 'flag', x: 100, y: 170 },
+    { say: 'holding up the Leaning Tower of Pisa', kind: 'lean', fx: 'sparkle', x: 104, y: 170 },
+    { say: 'dancing around the stones at Stonehenge', kind: 'dance', fx: 'sparkle', x: 100, y: 170 },
+    { say: 'sipping hot chocolate in the snow at St Basil’s', kind: 'sip', prop: 'cup', fx: 'snow', x: 100, y: 170 },
   ];
   // The view behind the landmark, as thin outlines: city buildings, dunes or mountains.
   const SKY_KIND = ['city', 'city', 'city', 'city', 'dunes', 'dunes', 'peaks', 'city', 'peaks', 'city', 'city', 'city', 'city', 'peaks', 'dunes', 'peaks', 'peaks', 'city', 'dunes', 'city'];
@@ -239,15 +255,47 @@
     else if (kind === 'dunes') d = 'M0 170Q40 130 90 160T190 150T320 160V170';
     else d = 'M0 170L40 120 70 150 110 96 150 150 190 112 230 150 270 104 320 170';
     return `<path class="skyline" d="${d}" fill="none" stroke="${MIST}" stroke-width="1.2"/>`; };
-  // The level-up card's picture: the traveller at the level's landmark, doing something (CSS animates it; none if you prefer less motion).
+  // What the traveller holds, drawn around the hand (0,0), in the traveller's own units.
+  const PROPS = {
+    cup: `<path d="M-5 -5h10l-1.5 10h-7z" fill="${W}"/><path d="M5 -3c4.5 0 4.5 6 0 6"/><path d="M-4 -1.5h8" stroke="${ACT}"/>`,
+    croissant: `<path d="M-11 4C-13-4-6-9 0-9s13 5 11 13C8 0 5-3 0-3s-8 3-11 7z" fill="${Y}"/><path d="M-5-7l-1 4M0-9v6M5-7l1 4"/>`,
+    hotdog: `<rect x="-10" y="-3.5" width="20" height="7" rx="3.5" fill="${Y}"/><rect x="-11" y="-1.5" width="22" height="3" rx="1.5" fill="${ACT}"/>`,
+    churro: `<rect x="-3" y="-11" width="6" height="22" rx="3" fill="${Y}" transform="rotate(35)"/><path d="M-1 -9l3 3M-1 -4l3 3" transform="rotate(35)"/><ellipse cx="9" cy="8" rx="6" ry="2.5" fill="${P}"/>`,
+    camera: `<rect x="-8" y="-5.5" width="16" height="11" rx="2" fill="${L}"/><circle r="3.5" fill="${W}"/><rect x="-4" y="-8" width="5" height="2.5" fill="${S}" stroke="none"/>`,
+    lantern: `<path d="M0 0v6"/><path d="M-4 6h8" /><ellipse cy="12" rx="5.5" ry="7" fill="${ACT}"/><path d="M0 19v4" />`,
+    flag: `<path d="M0 6V-38"/><path d="M0 -38l17 5.5-17 6z" fill="${ACT}"/>`,
+    lotus: `<path d="M0 8v-5"/><path d="M0 3c-8 0-9-8-6-11 3 2 5 5 6 11zM0 3c8 0 9-8 6-11-3 2-5 5-6 11zM0 3c-3-3-3-9 0-13 3 4 3 10 0 13z" fill="${P}"/>`,
+    board: `<ellipse cx="0" cy="0" rx="36" ry="4.5" fill="${ACT}"/><path d="M-30 0h60" stroke="${W}"/>`,
+    wrap: `<path d="M-8 5l4-12h8l4 12z" fill="${Y}" transform="rotate(40)"/><path d="M-6 -4h12" stroke="${ACT}" transform="rotate(40)"/><circle cx="-6" cy="-8" r="2.5" fill="${T}"/>`,
+  };
+  // Little extras that play around the traveller (steam, crumbs, a flash) or across the scene (confetti, snow, sparkles).
+  const FX = {
+    steam: `<g class="fx fx-steam" fill="none" stroke="${MIST}" stroke-width="1.3"><path class="s1" d="M-2 -8c-3-3 3-5 0-9"/><path class="s2" d="M3 -8c-3-3 3-5 0-9"/></g>`,
+    crumbs: `<g class="fx fx-crumbs" stroke="none"><circle class="c1" cx="-4" cy="6" r="1.6" fill="${Y}"/><circle class="c2" cx="2" cy="6" r="1.3" fill="${Y}"/><circle class="c3" cx="6" cy="7" r="1.6" fill="${P}"/></g>`,
+    flash: `<g class="fx fx-flash"><circle r="14" fill="${Y}" opacity=".8" stroke="none"/><path d="M-20 0h8M12 0h8M0 -20v8M0 12v8" stroke="${ACT}"/></g>`,
+  };
+  const SCENE_FX = {
+    confetti: () => `<g class="fx fx-confetti" stroke="none">${Array.from({ length: 16 }, (_, i) => `<rect class="k${i % 4}" x="${12 + i * 19}" y="${-8 - (i * 7) % 20}" width="4" height="6" fill="${[ACT, Y, S, L, P][i % 5]}"/>`).join('')}</g>`,
+    snow: () => `<g class="fx fx-snow" stroke="none">${Array.from({ length: 18 }, (_, i) => `<circle class="k${i % 4}" cx="${8 + i * 17}" cy="${-6 - (i * 11) % 24}" r="1.8" fill="${W}" stroke="${MIST}" stroke-width=".6"/>`).join('')}</g>`,
+    sparkle: () => `<g class="fx fx-sparkle">${[[70, 52], [250, 44], [214, 86], [120, 34]].map(([x, y], i) => `<g class="k${i}">${sparkle(x, y)}</g>`).join('')}</g>`,
+  };
+  // The level-up card's picture: the traveller walks in, then does their touristy thing at the level's landmark (CSS animates it; still if you prefer less motion).
   function levelUpScene({ level = 1, look = {}, name = '', title = '' } = {}) {
     const lv = Math.max(1, Math.floor(level) || 1), idx = Math.min(SCENES.length, lv) - 1, sc = SCENES[idx], a = ACTS[idx], l = look && typeof look === 'object' ? look : {}, sc2 = 0.5;
-    const desc = `${name ? name + ', ' : ''}${title ? title + ', ' : ''}at ${sc.landmark}, ${sc.place}`;
+    const desc = `${name ? name + ', ' : ''}${title ? title + ', ' : ''}${a.say}, ${sc.place}`;
+    const held = ['sip', 'eat', 'snap'].includes(a.kind), top = itemIn('outfit', l.outfit), cloak = top ? top.art.fill : ACT;
     const fig = `<g class="av">${body(l)}</g>`;
+    // The prop sits in the raised hand for eat/sip/snap, hangs from the staff hand for walking, and goes under the feet for a board.
+    const at = held ? 'translate(68 54) scale(1.7)' : a.prop === 'board' ? 'translate(50 139) scale(1.5)' : a.prop === 'flag' ? 'translate(80 98) scale(1.6)' : a.prop === 'lotus' ? 'translate(66 90) scale(1.7)' : 'translate(75 97) scale(1.6)';
+    const prop = a.prop ? `<g transform="${at}"><g class="prop prop-${a.prop}">${PROPS[a.prop]}</g>${a.fx && FX[a.fx] ? `<g transform="translate(0 ${a.kind === 'snap' ? 0 : -2})">${FX[a.fx]}</g>` : ''}</g>` : '';
+    const arm = held ? `<path d="M60 62c9 1 14-2 15-9l5 2c0 11-9 17-21 14z" fill="${cloak}"/>` : '';
+    const under = a.prop === 'board';
+    const wave = a.prop === 'board' ? `<path class="swell" d="M-20 172q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0V190h-320z" fill="${T}" opacity=".9"/>` : '';
     return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="lvscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
       `<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">${skyline(SKY_KIND[idx], lv)}<rect x="0" y="170" width="320" height="20" fill="${T}" opacity=".6"/>` +
-      `<g class="end" transform="translate(170 170) scale(1.15)" stroke="${K}" stroke-width="1.2">${sc.land}</g>` +
-      `<g transform="translate(${a.x - 50 * sc2} ${a.y - 134 * sc2}) scale(${sc2})"><g class="actor act-${a.kind}" style="--dx:${r2((a.dx || 0) / sc2)}px;--dy:${r2((a.dy || 0) / sc2)}px" stroke="${K}" stroke-opacity=".7" stroke-width="2.4"><ellipse cx="50" cy="134" rx="22" ry="3" fill="${K}" stroke="none" opacity=".16"/>${fig}</g></g></g></svg>`);
+      `<g class="end" transform="translate(170 170) scale(1.15)" stroke="${K}" stroke-width="1.2">${sc.land}</g>${wave}` +
+      `<g class="enter"><g transform="translate(${a.x - 50 * sc2} ${a.y - 134 * sc2}) scale(${sc2})"><g class="actor act-${a.kind}${held ? ' holding' : ''}" style="--dx:${r2((a.dx || 0) / sc2)}px;--dy:${r2((a.dy || 0) / sc2)}px" stroke="${K}" stroke-opacity=".7" stroke-width="2.4"><ellipse cx="50" cy="134" rx="22" ry="3" fill="${K}" stroke="none" opacity=".16"/>${under ? prop : ''}${fig}${arm}${under ? '' : prop}</g></g></g>` +
+      `${SCENE_FX[a.fx] ? SCENE_FX[a.fx]() : ''}</g></svg>`);
   }
 
   // A shop card's picture: the part of the traveller the item goes on, wearing it (pets on their own).

@@ -482,20 +482,31 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .avscene .pose-hop,.thumb .pose-hop{animation:hop 1.1s cubic-bezier(.3,.7,.4,1) infinite}@keyframes hop{30%{transform:translateY(-10px)}55%{transform:none}}
 .avscene .pose-twirl,.thumb .pose-twirl{transform-origin:50% 50%;animation:twirl 2.4s ease-in-out infinite}@keyframes twirl{40%,60%{transform:scaleX(-1)}}
 .avscene .pose-stardust{animation:bob 3.2s ease-in-out infinite}.avscene .stars path{animation:twinkle 1.6s ease-in-out infinite}.avscene .stars path:nth-child(2n){animation-delay:.8s}@keyframes twinkle{50%{opacity:.2}}
-.lvscene{display:block;width:100%;height:auto;margin:-6px 0 4px}.lvscene .actor{transform-box:view-box}
-.lvscene .armL{transform-box:fill-box;transform-origin:85% 10%}
-.lvscene .act-climb{transform:translate(var(--dx),var(--dy));animation:lvclimb 3.6s ease-in-out .5s both}@keyframes lvclimb{from{transform:none}}
-.lvscene .act-walk{animation:lvwalk 4.5s ease-in-out infinite alternate}@keyframes lvwalk{to{transform:translate(var(--dx),0)}}
-.lvscene .act-bow{transform-origin:50px 134px;animation:lvbow 2.2s ease-in-out infinite}@keyframes lvbow{50%{transform:rotate(16deg)}}
-.lvscene .act-sit{animation:lvsit 3s ease-in-out infinite}@keyframes lvsit{50%{transform:translateY(-3px)}}
-.lvscene .act-dance{transform-origin:50px 134px;animation:lvdance 1.2s ease-in-out infinite}@keyframes lvdance{25%{transform:translateY(-8px) rotate(-6deg)}75%{transform:translateY(-8px) rotate(6deg)}}
-.lvscene .act-jump{animation:lvjump 1.1s cubic-bezier(.3,.7,.4,1) infinite}@keyframes lvjump{30%{transform:translateY(-26px)}55%{transform:none}}
-.lvscene .act-spin{transform-origin:50px 134px;animation:lvspin 2.2s ease-in-out infinite}@keyframes lvspin{40%,60%{transform:scaleX(-1) translateX(-100px)}}
-.lvscene .act-lean{transform-origin:50px 134px;animation:lvlean 2.6s ease-in-out infinite}@keyframes lvlean{50%{transform:rotate(-14deg)}}
-.lvscene .act-wave .armL{animation:lvwave 1s ease-in-out infinite alternate}@keyframes lvwave{from{transform:rotate(110deg)}to{transform:rotate(160deg)}}
-.lvscene .act-arms .armL,.lvscene .act-torch .armL{transform:rotate(150deg)}.lvscene .act-torch .armL{animation:lvwave 1.6s ease-in-out infinite alternate}
-.lvscene .act-swing .staff{transform-origin:77px 97px;animation:lvswing .9s ease-in-out infinite alternate}@keyframes lvswing{from{transform:rotate(-70deg)}to{transform:rotate(80deg)}}
-@media(prefers-reduced-motion:reduce){.lvscene *{animation:none!important;transition:none!important}}
+.lvscene{--t:1.8s;display:block;width:100%;height:auto;margin:-6px 0 4px}.lvscene .actor,.lvscene .enter{transform-box:view-box}.lvscene .prop,.lvscene .fx *,.lvscene .fx{transform-box:fill-box;transform-origin:center}
+.lvscene .armL{transform-box:fill-box;transform-origin:85% 10%}.lvscene .holding .staff{display:none}
+.lvscene .end{animation:lvrise .9s ease-out both}@keyframes lvrise{from{opacity:0;transform:translate(170px,180px) scale(1.15)}}
+.lvscene .enter{animation:lventer 1.6s cubic-bezier(.3,.6,.4,1) both}@keyframes lventer{from{transform:translateX(-150px)}}
+.lvscene .actor{animation:lvstep .4s ease-in-out 4 both}@keyframes lvstep{50%{transform:translateY(-6px)}}
+.lvscene .act-climb{transform:translate(var(--dx),var(--dy));animation:lvclimb 3.4s ease-in-out var(--t) both}@keyframes lvclimb{from{transform:none}}
+.lvscene .act-walk{animation:lvstep .4s ease-in-out 4 both,lvwalk 4s ease-in-out var(--t) both}@keyframes lvwalk{to{transform:translate(var(--dx),0)}}
+.lvscene .act-bow{transform-origin:50px 134px;animation:lvstep .4s ease-in-out 4 both,lvbow 2.2s ease-in-out var(--t) infinite}@keyframes lvbow{50%{transform:rotate(16deg)}}
+.lvscene .act-dance{transform-origin:50px 134px;animation:lvstep .4s ease-in-out 4 both,lvdance 1.2s ease-in-out var(--t) infinite}@keyframes lvdance{25%{transform:translateY(-8px) rotate(-6deg)}75%{transform:translateY(-8px) rotate(6deg)}}
+.lvscene .act-lean{transform-origin:50px 134px;animation:lvstep .4s ease-in-out 4 both,lvlean 2.6s ease-in-out var(--t) infinite}@keyframes lvlean{50%{transform:rotate(-14deg)}}
+.lvscene .act-surf{transform-origin:50px 134px;animation:lvstep .4s ease-in-out 4 both,lvsurf 2.2s ease-in-out var(--t) infinite}@keyframes lvsurf{25%{transform:translateY(-6px) rotate(-5deg)}75%{transform:translateY(2px) rotate(5deg)}}
+.lvscene .swell{animation:lvswell 2.4s linear var(--t) infinite}@keyframes lvswell{to{transform:translateX(-80px)}}
+.lvscene .act-wave .armL{animation:lvwave 1s ease-in-out var(--t) infinite alternate}@keyframes lvwave{from{transform:rotate(110deg)}to{transform:rotate(160deg)}}
+.lvscene .act-wave .prop-flag{transform-origin:0 6px;animation:lvflag 1.1s ease-in-out var(--t) infinite alternate}@keyframes lvflag{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+.lvscene .act-swing .staff{transform-origin:77px 97px;animation:lvswing .9s ease-in-out var(--t) infinite alternate}@keyframes lvswing{from{transform:rotate(-70deg)}to{transform:rotate(80deg)}}
+.lvscene .act-eat .prop{animation:lveat 1.4s ease-in-out var(--t) infinite}@keyframes lveat{50%{transform:translate(-5px,-2px) rotate(-14deg) scale(.9)}}
+.lvscene .act-sip .prop{animation:lvsip 2.6s ease-in-out var(--t) infinite}@keyframes lvsip{40%,60%{transform:translate(-5px,-3px) rotate(-22deg)}}
+.lvscene .act-walk .prop-lantern,.lvscene .act-walk .prop-cup{transform-origin:0 0;animation:lvflag 1s ease-in-out var(--t) infinite alternate}
+.lvscene .act-climb .prop-flag{opacity:0;animation:lvfade .5s ease-out calc(var(--t) + 3s) both}@keyframes lvfade{to{opacity:1}}
+.lvscene .fx-steam path{animation:lvsteam 2s ease-out var(--t) infinite}.lvscene .fx-steam .s2{animation-delay:calc(var(--t) + .8s)}@keyframes lvsteam{from{opacity:0;transform:translateY(4px)}30%{opacity:1}to{opacity:0;transform:translateY(-8px)}}
+.lvscene .fx-crumbs circle{animation:lvcrumb 1.4s ease-in var(--t) infinite}.lvscene .fx-crumbs .c2{animation-delay:calc(var(--t) + .3s)}.lvscene .fx-crumbs .c3{animation-delay:calc(var(--t) + .7s)}@keyframes lvcrumb{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(22px)}}
+.lvscene .fx-flash{opacity:0;animation:lvflash 2.4s ease-out var(--t) infinite}@keyframes lvflash{0%,60%{opacity:0;transform:scale(.2)}68%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.5)}}
+.lvscene .fx-confetti rect,.lvscene .fx-snow circle{animation:lvfall 3s linear var(--t) infinite}.lvscene .fx-confetti .k1,.lvscene .fx-snow .k1{animation-delay:calc(var(--t) + .7s)}.lvscene .fx-confetti .k2,.lvscene .fx-snow .k2{animation-delay:calc(var(--t) + 1.4s)}.lvscene .fx-confetti .k3,.lvscene .fx-snow .k3{animation-delay:calc(var(--t) + 2.1s)}@keyframes lvfall{from{transform:translateY(0) rotate(0)}to{transform:translateY(190px) rotate(200deg)}}
+.lvscene .fx-sparkle>g{animation:lvtwinkle 1.6s ease-in-out var(--t) infinite;transform-box:fill-box;transform-origin:center}.lvscene .fx-sparkle .k1{animation-delay:calc(var(--t) + .4s)}.lvscene .fx-sparkle .k2{animation-delay:calc(var(--t) + .8s)}.lvscene .fx-sparkle .k3{animation-delay:calc(var(--t) + 1.2s)}@keyframes lvtwinkle{50%{transform:scale(1.8) rotate(20deg);opacity:.5}}
+@media(prefers-reduced-motion:reduce){.lvscene *{animation:none!important;transition:none!important}.lvscene .act-climb .prop-flag{opacity:1}}
 @media(prefers-reduced-motion:reduce){.avscene *,.thumb *,.coinpop,.sitem{animation:none!important;transition:none!important}}
 
 .btn.danger{background:#b54708;color:#fff;border-color:#b54708}.btn.danger:hover{background:#93370d}.staycard.sv{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:center}@media(max-width:640px){.staycard.sv{grid-template-columns:1fr}}.pmap{width:100%;height:auto;display:block;background:var(--tint);border-radius:12px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:0!important}.sv h3{margin:2px 0;font-size:22px}.hchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.hchips:empty{display:none}.hchip{display:inline-flex;gap:8px;align-items:center;min-height:36px;padding:4px 14px 4px 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:700;font-size:14px;cursor:pointer;max-width:260px;color:var(--ink)}.hchip:hover,.hchip:focus-visible{border-color:var(--act)}.hchip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hchip .hn{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1e2b2f;color:#fff;font-size:12px}.svact{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px}.hchips+.svact{margin-top:0}.staycard.sb{display:flex;align-items:center;gap:12px}.staycard.sb>div{flex:1;min-width:0}.sbi{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#0b7a7c;color:#fff}
