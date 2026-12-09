@@ -103,3 +103,12 @@ test('every shop item has a small picture for its card, hidden from screen reade
   assert.equal(A.itemThumb('nope'), '');
   assert.equal(A.itemThumb('__proto__'), '');
 });
+
+test('minimal line style: black ink, white, one accent colour and thin strokes in every picture', () => {
+  const pics = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(level => A.avatarSvg({ level, look: { outfit: 'sequin', head: 'crown', hand: 'cutlass', pet: 'fox', neck: 'scarf', face: 'sunnies', pose: 'stardust' } })), ...A.ITEMS.map(i => A.itemThumb(i.id))];
+  const allowed = new Set([A.INK, '#ffffff', A.ACCENT, '#b8c2c4']);
+  pics.forEach(s => {
+    [...s.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,6})"/g)].forEach(m => assert.ok(allowed.has(m[1].toLowerCase()), m[1]));
+    [...s.matchAll(/stroke-width="([\d.]+)"/g)].forEach(m => assert.ok(+m[1] <= 1.6 || /^(6\.8|5\.2)$/.test(m[1]), m[1]));
+  });
+});
