@@ -123,3 +123,13 @@ test('Report a problem: a button in the place details pop-up and on my profile, 
   assert.doesNotMatch(read('report.js'), HANDLER);
   assert.doesNotMatch(read('report.js'), /\[data-report\]/, 'data-report already means "report this photo" in app.js');
 });
+
+test('installed app: the CSP allows only our own service worker and manifest, and the daily reminder cron is set', () => {
+  for (const f of ['vercel.json', '../vercel.json']) {
+    const j = JSON.parse(read(f)), csp = j.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
+    assert.match(csp, /worker-src 'self';/, f); assert.match(csp, /manifest-src 'self';/, f);
+    const sw = j.headers.find(h => h.source === '/sw.js').headers;
+    assert.ok(sw.some(h => h.key === 'Cache-Control' && h.value === 'no-cache'), f + ': browsers always check for a new worker');
+  }
+  assert.deepEqual(JSON.parse(read('../vercel.json')).crons, [{ path: '/api/push?do=remind', schedule: '0 8 * * *' }]);
+});

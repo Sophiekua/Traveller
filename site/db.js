@@ -8,6 +8,8 @@
   let tripChannel = null;
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const BUCKET = 'photos';
+  // Ask the server to push any new alerts. Who gets what is decided by the database, not by this call.
+  const kick = () => { sb.auth.getSession().then(({ data }) => data.session && fetch('/api/push', { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token } })).catch(() => {}); };
 
   const DB = {
     sb, user: null,
@@ -18,7 +20,15 @@
       return ok(await sb.auth.signUp({ email, password, options: { data: { username, display_name: display }, emailRedirectTo: location.origin } }));
     },
     async signIn(email, password) { return ok(await sb.auth.signInWithPassword({ email, password })); },
-    async signOut() { await sb.auth.signOut(); this.user = null; },
+    // This device stops getting alerts for the account that signs out.
+    async signOut() { await this.pushOff().catch(() => {}); await sb.auth.signOut(); this.user = null; },
+    // Push alerts (pwa.js). The public key comes from the server; a device row is only ever the traveller's own.
+    async pushKey() { const r = await fetch('/api/push'); const j = await r.json().catch(() => ({})); if (!r.ok || typeof j.key !== 'string') throw new Error('push_off'); return j.key; },
+    async pushSave(s) { const k = (s && s.keys) || {};
+      return ok(await sb.from('push_subscriptions').upsert({ user_id: this.user.id, endpoint: s.endpoint, p256dh: k.p256dh, auth: k.auth }, { onConflict: 'user_id,endpoint', ignoreDuplicates: true })); },
+    async pushRemove(endpoint) { return ok(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint)); },
+    async pushOff() { const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+      if (sub && this.user) { await this.pushRemove(sub.endpoint); await sub.unsubscribe(); } },
     async resetPassword(email) { return ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin })); },
     async setPassword(password) { return ok(await sb.auth.updateUser({ password })); },
     // Only decides whether to show the Admin button; the admin page and database check again.
@@ -34,7 +44,7 @@
 
     async connections() { return ok(await sb.rpc('my_connections')); },
     async searchUsers(q) { return ok(await sb.rpc('search_users', { q })); },
-    async request(addressee) { return ok(await sb.from('friendships').insert({ requester: this.user.id, addressee })); },
+    async request(addressee) { const r = ok(await sb.from('friendships').insert({ requester: this.user.id, addressee })); kick(); return r; },
     async accept(id) { return ok(await sb.from('friendships').update({ status: 'accepted' }).eq('id', id)); },
     async unfriend(id) { return ok(await sb.from('friendships').delete().eq('id', id)); },
 
@@ -43,12 +53,12 @@
     async insertTrip(row) { return ok(await sb.from('trips').insert(row).select().single()); },
     async updateTrip(id, patch) { return ok(await sb.from('trips').update(patch).eq('id', id).select().single()); },
     async deleteTrips(ids) { return ids.length ? ok(await sb.from('trips').delete().in('id', ids)) : null; },
-    async invite(tripId, userIds) { return userIds.length ? ok(await sb.from('trip_members').upsert(userIds.map(user_id => ({ trip_id: tripId, user_id })), { ignoreDuplicates: true })) : null; },
+    async invite(tripId, userIds) { if (!userIds.length) return null; const r = ok(await sb.from('trip_members').upsert(userIds.map(user_id => ({ trip_id: tripId, user_id })), { ignoreDuplicates: true })); kick(); return r; },
     async uninvite(tripId, userId) { return ok(await sb.from('trip_members').delete().eq('trip_id', tripId).eq('user_id', userId)); },
     async markPicked(tripId, on) { return ok(await sb.from('trip_members').update({ picked_at: on ? new Date().toISOString() : null }).eq('trip_id', tripId).eq('user_id', this.user.id)); },
     async memberOptions(tripId) { return ok(await sb.from('member_options').select('id,added_by,name,kind,lat,lon,blurb,url,cost,area').eq('trip_id', tripId).order('created_at')); },
     async addMemberOptions(tripId, rows) { return rows.length ? ok(await sb.from('member_options').upsert(rows.map(r => ({ ...r, trip_id: tripId, added_by: this.user.id })), { onConflict: 'trip_id,id', ignoreDuplicates: true })) : null; },
-    async notify(tripId, userIds, kind) { const to = userIds.filter(u => u && u !== this.user.id); return to.length ? ok(await sb.from('notices').insert(to.map(user_id => ({ user_id, trip_id: tripId, kind, actor: this.user.id })))) : null; },
+    async notify(tripId, userIds, kind) { const to = userIds.filter(u => u && u !== this.user.id); if (!to.length) return null; const r = ok(await sb.from('notices').insert(to.map(user_id => ({ user_id, trip_id: tripId, kind, actor: this.user.id })))); kick(); return r; },
     async removals(tripId) { return ok(await sb.from('removal_requests').select('item_id,requested_by').eq('trip_id', tripId)); },
     async askRemove(tripId, itemId) { return ok(await sb.from('removal_requests').upsert({ trip_id: tripId, item_id: itemId, requested_by: this.user.id }, { onConflict: 'trip_id,item_id,requested_by', ignoreDuplicates: true })); },
     async clearRemoval(tripId, itemId) { return ok(await sb.from('removal_requests').delete().eq('trip_id', tripId).eq('item_id', itemId)); },

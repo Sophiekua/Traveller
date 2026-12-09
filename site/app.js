@@ -1644,6 +1644,7 @@ function renderProfile() {
   $('#prAv').innerHTML = avOf(h).replace('class="av"', 'class="av xl"');
   $('#h-pr').textContent = mine ? 'My profile' : u.n;
   $('#prLocked').hidden = ok; $('#prBody').hidden = !ok;
+  $('#prApp').hidden = !mine; if (mine && window.PWA && PWA.paint) PWA.paint();
   $('#prActs').innerHTML = mine ? '<button class="btn go" type="button" id="edOpen">Edit profile</button>' + (LIVE && !window.TRAVELLER_CONFIG.local ? '<a class="btn" href="admin.html" id="adminLink" hidden>Admin dashboard</a><button class="btn" type="button" id="signOut">Sign out</button>' : '') : `<a class="btn" href="#friends">Back to friends</a>${ok?`<button class="btn go" type="button" data-fr="plan" data-h="${E(h)}">Plan a trip together</button>`:''}`;
   if (mine && window.DB && DB.isAdmin && $('#adminLink')) DB.isAdmin().then(a => { const l = $('#adminLink'); if (l) l.hidden = !a; });
   const plan = $('#prPlan'); if (plan) { if (mine) paintPlan(); else plan.hidden = true; }
