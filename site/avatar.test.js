@@ -148,3 +148,22 @@ test('tripDots shows where you are along the 10 trips: done, here, to come', () 
   assert.deepEqual(A.tripDots(40), A.tripDots(10));
   assert.deepEqual(A.tripDots(NaN), A.tripDots(1));
 });
+
+test('the progress bar is the journey: the traveller moves along the trail as points grow', () => {
+  A.SCENES.forEach((sc, i) => {
+    const pts = [0, 0.25, 0.5, 0.75, 1].map(p => A.trackPoint(sc, p));
+    for (let k = 1; k < pts.length; k++) { assert.ok(pts[k].x > pts[k - 1].x, `${sc.place} moves on`); assert.ok(pts[k].k < pts[k - 1].k, `${sc.place} gets further away`); }
+    const end = pts[4]; assert.ok(end.x > 195 && end.y > 75 && end.y < 135, `${sc.place} ends near the place: ${end.x},${end.y}`);
+    const a = A.move(i + 1, 0), b = A.move(i + 1, 1); assert.notEqual(a.css, b.css); assert.ok(b.dash > a.dash);
+  });
+  assert.deepEqual(A.move(3, 7), A.move(3, 1)); assert.deepEqual(A.move(3, -2), A.move(3, 0)); assert.deepEqual(A.move(3, NaN), A.move(3, 0));
+});
+
+test('the scene draws the way travelled as a trail line and says how far along you are', () => {
+  const at = p => A.avatarSvg({ level: 3, progress: p });
+  assert.match(at(0.5), /class="trail"[^>]*stroke-dasharray:49 200/);
+  assert.notEqual(at(0).match(/class="mover" style="([^"]+)"/)[1], at(1).match(/class="mover" style="([^"]+)"/)[1]);
+  assert.match(at(0.5), /<title>[^<]*50% of the way to level 4/);
+  assert.doesNotMatch(A.avatarSvg({ level: 3 }), /of the way/, 'no progress, no claim');
+  assert.match(A.avatarSvg({ level: 3, progress: 1 }), /<title>[^<]*100% of the way to level 4/);
+});

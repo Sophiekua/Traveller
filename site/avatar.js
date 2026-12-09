@@ -56,16 +56,16 @@
   // window ('win', clipped to it) or behind the vehicle's rim ('behind'). rideAt is where the vehicle goes: x, y, scale.
   const ON_ROAD = [78, 58, 0.62];
   const STAGE = [
-    { route: 'trail', walk: { x: 130, y: 144, s: 0.34 }, rideAt: [6, 80, 0.55], hills: 0, sky: SKY, ground: Y },
+    { route: 'trail', walk: { x: 130, y: 144, s: 0.34 }, rideAt: [65, 51, 0.55], hills: 0, sky: SKY, ground: Y },
     { route: 'road', seat: { m: 'behind', x: 84, y: 100, s: 0.5 }, rideAt: ON_ROAD, hills: 0, sky: TINT, ground: SKY },
     { route: 'road', seat: { m: 'win', x: 54, y: 114, s: 0.3, clip: [46, 102, 16, 14] }, rideAt: ON_ROAD, hills: 1, sky: L, ground: TINT },
     { route: 'road', seat: { m: 'win', x: 63, y: 133, s: 0.4, clip: [54, 116, 18, 18] }, rideAt: ON_ROAD, hills: 0, sky: P, ground: Y },
     { route: 'rail', seat: { m: 'win', x: 94, y: 129, s: 0.35, clip: [84, 114, 20, 16] }, rideAt: ON_ROAD, hills: 2, sky: SKY, ground: TINT },
-    { route: 'water', seat: { m: 'behind', x: 64, y: 128, s: 0.55 }, rideAt: [58, 56, 0.6], hills: 0, sky: TINT, ground: T },
+    { route: 'water', seat: { m: 'behind', x: 64, y: 128, s: 0.55 }, rideAt: [58, 56, 0.6], anchor: [84, 168], hills: 0, sky: TINT, ground: T },
     { route: 'road', seat: { m: 'win', x: 45, y: 138, s: 0.42, clip: [34, 120, 22, 20] }, rideAt: ON_ROAD, hills: 0, sky: P, ground: Y },
     { route: 'road', seat: { m: 'win', x: 112, y: 121, s: 0.4, clip: [98, 104, 28, 18] }, rideAt: ON_ROAD, hills: 2, sky: L, ground: TINT },
-    { route: 'air', seat: { m: 'behind', x: 80, y: 106, s: 0.36 }, rideAt: [118, 14, 0.42], from: [151, 70], hills: 1, sky: Y, ground: P },
-    { route: 'air', seat: { m: 'win', x: 112, y: 72, s: 0.25, clip: [106, 62, 12, 12], round: true }, rideAt: [40, 8, 0.6], from: [132, 52], hills: 2, sky: SKY, ground: TINT },
+    { route: 'air', seat: { m: 'behind', x: 80, y: 106, s: 0.36 }, rideAt: [118, 14, 0.42], track: [[70, 76], [120, 52], [190, 66], [226, 108]], anchor: [80, 130], hills: 1, sky: Y, ground: P },
+    { route: 'air', seat: { m: 'win', x: 112, y: 72, s: 0.25, clip: [106, 62, 12, 12], round: true }, rideAt: [40, 8, 0.6], track: [[48, 52], [110, 34], [190, 54], [228, 98]], anchor: [84, 70], hills: 2, sky: SKY, ground: TINT },
   ];
   SCENES.forEach((sc, i) => Object.assign(sc, STAGE[i]));
   const tripDots = lv => { const n = Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)); return SCENES.map((_, i) => i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'); };
@@ -168,40 +168,70 @@
   const RIDGES = [['M-10 124L30 104 64 116 108 92 150 112 196 98 246 116 290 100 330 124Z', 'M-10 124L40 110 90 118 140 106 200 118 260 108 330 124Z'],
     ['M-10 124L24 96 44 108 78 78 112 106 140 92 178 112 222 84 262 110 300 94 330 124Z', 'M-10 124L52 102 96 116 150 100 210 116 270 102 330 124Z'],
     ['M-10 124L38 86 62 106 96 60 130 100 160 80 206 112 240 70 280 104 330 124Z', 'M-10 124L60 98 112 114 170 96 226 114 290 98 330 124Z']];
-  const ROAD = 'M14 184C84 154 168 132 233 121L238 121C184 133 128 154 78 184Z';
-  const routeArt = (r, from) => r === 'road' ? `<path d="${ROAD}" fill="${W}" stroke="${MIST}" stroke-width="1"/><path d="M52 176C110 154 170 138 235 121" stroke="${MIST}" stroke-dasharray="3 5"/>`
+  // Dry brush strokes down the hillsides, in the manner of ink landscape painting.
+  const TEX = 'M70 112l6 8M78 110l5 9M86 113l4 7M120 112l5 8M170 104l6 9M179 103l5 8M240 108l6 8M248 109l5 8M290 106l5 8';
+  const GROUND_TRACK = [[34, 184], [104, 158], [172, 136], [233, 121]];
+  const bez = (c, t) => { const u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1].map(j => c.reduce((a, q, i) => a + w[i] * q[j], 0)); };
+  const clamp01 = p => (typeof p === 'number' && p > 0 ? Math.min(1, p) : 0);
+  const r2 = n => Math.round(n * 100) / 100;
+  // Where the traveller is along the trail for points progress p (0 to 1): further along means further away, so smaller.
+  function trackPoint(sc, p) {
+    const t = 0.1 + 0.78 * clamp01(p), [x, y] = bez(sc.track || GROUND_TRACK, t);
+    return { x: r2(x), y: r2(y), k: r2(sc.track ? 1.15 - 0.5 * t : 1.25 - 0.65 * t), t: r2(t) };
+  }
+  // The CSS that places the traveller's vehicle for progress p, and how much of the trail is drawn as travelled.
+  function move(level, p) {
+    const sc = sceneFor(level), q = trackPoint(sc, p), s = (sc.walk ? sc.walk.s : sc.rideAt[2]) * q.k, [ax, ay] = sc.walk ? [50, 134] : sc.anchor || [78, 163];
+    return { x: r2(q.x - ax * s), y: r2(q.y - ay * s), s: r2(s), css: `translate(${r2(q.x - ax * s)}px,${r2(q.y - ay * s)}px) scale(${r2(s)})`, dash: r2(q.t * 100) };
+  }
+  const routeArt = (r, centre, dash) => (r === 'road' ? `<path d="M14 184C84 154 168 132 233 121L238 121C184 133 128 154 78 184Z" fill="${W}" stroke="${MIST}" stroke-width="1"/>`
     : r === 'rail' ? `<path d="M22 184C90 154 170 132 233 121M70 184C130 154 190 134 238 121" stroke-width="1.4"/><path d="M60 170l14-6M100 154l12-6M146 142l10-5M190 131l8-4" stroke="${MIST}"/>`
     : r === 'water' ? `<path d="M14 184C84 154 168 132 233 121L238 121C184 133 128 154 78 184Z" fill="${W}" stroke="none" opacity=".6"/><path d="M40 176q5-3 10 0t10 0M120 150q5-3 10 0t10 0M186 134q4-2 8 0t8 0" stroke="${ACT}"/>`
-    : r === 'trail' ? `<path d="M30 184C100 156 176 134 235 121" stroke="${P}" stroke-width="7"/><path d="M30 184C100 156 176 134 235 121" stroke-dasharray="1.5 5"/>`
-    : `<path d="M${from[0]} ${from[1]}C${from[0] + 40} ${from[1] + 6} 220 96 236 118" stroke-dasharray="1.5 5"/>`;
+    : r === 'trail' ? `<path d="${centre}" stroke="${P}" stroke-width="7"/>` : '') +
+    `<path d="${centre}" stroke="${MIST}" stroke-dasharray="1.5 5"/><path class="trail" d="${centre}" pathLength="100" stroke="${S}" stroke-width="2" style="stroke-dasharray:${dash} 200"/>`;
+  const curve = c => `M${c[0][0]} ${c[0][1]}C${c[1][0]} ${c[1][1]} ${c[2][0]} ${c[2][1]} ${c[3][0]} ${c[3][1]}`;
   let uid = 0;
   const phaseOf = h => { const x = typeof h === 'number' && h >= 0 && h < 24 ? Math.floor(h) : 12; return x < 6 || x >= 20 ? 'night' : x >= 17 ? 'dusk' : 'day'; };
 
   // A trip scene with the traveller in it, as one picture with a text description for screen readers.
-  // hour (0 to 23) picks the time of day: sun, low sun at dusk, or moon.
-  function avatarSvg({ level = 1, look = {}, name = '', hour } = {}) {
-    const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {}, ph = phaseOf(hour);
-    const worn = SLOTS.map(s => itemIn(s, l[s])).filter(Boolean), pet = itemIn('pet', l.pet), pose = itemIn('pose', l.pose);
-    const desc = `${name ? name + ', ' : ''}level ${lv} traveller on a trip to ${sc.place} by ${sc.mode}${worn.length ? ', with ' + worn.map(i => i.name.toLowerCase()).join(', ') : ''}`;
-    const sky = ph === 'night' ? L : ph === 'dusk' ? P : sc.sky, far = sky === L ? TINT : L, near = sky === T ? L : T, [ridge, ridge2] = RIDGES[sc.hills];
+  // hour (0 to 23) picks the time of day; progress (0 to 1) is how far along towards the next level, shown as the traveller's way along the trail.
+  function avatarSvg({ level = 1, look = {}, name = '', hour, progress } = {}) {
+    const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {}, ph = phaseOf(hour), n = ++uid;
+    const worn = SLOTS.map(s => itemIn(s, l[s])).filter(Boolean), pet = itemIn('pet', l.pet), pose = itemIn('pose', l.pose), has = typeof progress === 'number';
+    const desc = `${name ? name + ', ' : ''}level ${lv} traveller on a trip to ${sc.place} by ${sc.mode}${worn.length ? ', with ' + worn.map(i => i.name.toLowerCase()).join(', ') : ''}${has ? `, ${Math.round(clamp01(progress) * 100)}% of the way to level ${lv + 1}` : ''}`;
+    const sky = ph === 'night' ? L : ph === 'dusk' ? P : sc.sky, far = sky === L ? TINT : L, mid = sky === T ? L : T, [ridge, ridge2] = RIDGES[sc.hills];
     const fig = `<g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g>`;
     const place = (x, y, s) => `<g transform="translate(${x - 50 * s} ${y - 62 * s}) scale(${s})" stroke-width="2.4">${fig}</g>`;
-    let ride = '';
-    if (sc.seat) { const st = sc.seat, cid = 'av' + ++uid, [cx, cy, cw, ch] = st.clip || [0, 0, 0, 0], who = place(st.x, st.y, st.s);
-      ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">` + (st.m === 'behind' ? who + sc.ride
-        : sc.ride + `<clipPath id="${cid}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath><g clip-path="url(#${cid})">${who}</g>` + (st.round ? '' : `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="2"/>`)) + '</g>'; }
-    else ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">${sc.ride}</g><g transform="translate(${sc.walk.x - 50 * sc.walk.s} ${sc.walk.y - 134 * sc.walk.s}) scale(${sc.walk.s})" stroke-width="2.4">${fig}</g>`;
+    const mv = move(lv, progress), centre = curve(sc.track || GROUND_TRACK);
+    let ride;
+    if (sc.seat) { const st = sc.seat, [cx, cy, cw, ch] = st.clip || [0, 0, 0, 0], who = place(st.x, st.y, st.s), [ax, ay] = sc.anchor || [78, 163];
+      ride = `<g class="mover" style="transform:${mv.css}"><ellipse cx="${ax}" cy="${ay}" rx="62" ry="5" fill="${K}" stroke="none" opacity=".14"/>` + (st.m === 'behind' ? who + sc.ride
+        : sc.ride + `<clipPath id="clip${n}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath><g clip-path="url(#clip${n})">${who}</g>` + (st.round ? '' : `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="2"/>`)) + '</g>'; }
+    else ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">${sc.ride}</g><g class="mover" style="transform:${mv.css}" stroke-width="2.4"><ellipse cx="50" cy="134" rx="30" ry="4" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
     const sun = ph === 'night' ? `<g class="moon"><circle cx="262" cy="34" r="7" fill="${Y}"/><circle cx="265.5" cy="31.5" r="6" fill="${sky}" stroke="none"/></g><path d="M40 30h.01M96 52h.01M180 26h.01M300 70h.01M220 58h.01" stroke-width="1.6"/>`
-      : `<circle class="sun" cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="${ph === 'dusk' ? 9 : 6.5}" fill="${S}" stroke="none"/>`;
-    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" data-phase="${ph}" data-route="${sc.route}" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
+      : `<circle cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="17" fill="${S}" stroke="none" opacity=".2" filter="url(#soft${n})"/><circle class="sun" cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="${ph === 'dusk' ? 9 : 6.5}" fill="${S}" stroke="none"/>`;
+    const needles = [[18, 20, 60], [40, 22, 40], [62, 26, 30], [80, 30, 20]].map(([x, y, a]) => [-50, -15, 20, 55].map(d => `M${x} ${y}l${r2(9 * Math.cos((a + d) * Math.PI / 180))} ${r2(9 * Math.sin((a + d) * Math.PI / 180))}`).join('')).join('');
+    const defs = `<defs><filter id="rough${n}" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="${n % 9}" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="2.6"/></filter>` +
+      `<filter id="soft${n}" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>` +
+      `<filter id="paper${n}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feColorMatrix type="matrix" values="0 0 0 0 .12 0 0 0 0 .17 0 0 0 0 .18 0 0 0 .1 -.02"/></filter>` +
+      `<linearGradient id="sky${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="${W}" stop-opacity=".9"/></linearGradient>` +
+      `<linearGradient id="gr${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sc.ground}"/><stop offset="1" stop-color="${TINT}"/></linearGradient></defs>`;
+    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" data-phase="${ph}" data-route="${sc.route}" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>${defs}` +
       `<g fill="none" stroke="${K}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">` +
-      `<rect width="320" height="190" fill="${sky}" stroke="none"/>${sun}` +
-      `<path class="cloud" d="M40 52q12-7 26 0t26 0M70 60q10-5 20 0t20 0M196 44q10-6 22 0t22 0" stroke="${MIST}"/><path d="${ridge}" fill="${far}" stroke="none"/><path d="${ridge2}" fill="${near}" stroke="none"/>` +
+      `<rect width="320" height="190" fill="url(#sky${n})" stroke="none"/>${sun}` +
+      `<path class="cloud" d="M40 52q12-7 26 0t26 0M70 60q10-5 20 0t20 0M196 44q10-6 22 0t22 0" stroke="${MIST}"/>` +
+      `<g filter="url(#soft${n})" opacity=".75"><path d="${ridge}" fill="${far}" stroke="none"/></g>` +
+      `<ellipse class="mist" cx="90" cy="106" rx="90" ry="5" fill="${W}" stroke="none" opacity=".7" filter="url(#soft${n})"/>` +
+      `<g filter="url(#rough${n})"><path d="${ridge2}" fill="${mid}" stroke="none"/><path d="${ridge2.replace(/Z$/, '')}" stroke="${K}" stroke-width="1" stroke-dasharray="30 4 12 6 40 5" opacity=".5"/><path d="${TEX}" stroke="${K}" opacity=".28"/>` +
       `<g transform="translate(106 36.5) scale(.5)">${sc.land}</g>` +
-      `<ellipse class="mist" cx="160" cy="122" rx="150" ry="6" fill="${W}" stroke="none" opacity=".75"/>` +
-      `<path d="M-10 124C80 117 240 119 330 124V190H-10Z" fill="${sc.ground}" stroke="none"/>` + routeArt(sc.route, sc.from) + ride +
+      `<ellipse cx="236" cy="121" rx="26" ry="3" fill="${K}" stroke="none" opacity=".12"/>` +
+      `<path d="M-10 124C80 117 240 119 330 124V190H-10Z" fill="url(#gr${n})" stroke="none"/>` + routeArt(sc.route, centre, mv.dash) + `</g>` +
+      `<ellipse class="mist" cx="170" cy="123" rx="170" ry="6" fill="${W}" stroke="none" opacity=".8" filter="url(#soft${n})"/>` + ride +
       (pet ? `<g transform="translate(214 176) scale(.5)" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
       (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(70, 46)}${sparkle(140, 60)}${sparkle(196, 40)}${sparkle(112, 30)}</g>` : '') +
+      `<g stroke="none" fill="${K}" opacity=".85"><path d="M-8 15C20 19 50 11 92 26L91 28.5C50 18 20 22-8 20.5Z"/></g><path d="M34 17C38 26 44 31 50 34M60 21C62 28 68 32 74 34" stroke="${K}" opacity=".8"/><path d="${needles}" stroke="${K}" stroke-width="1" opacity=".7"/>` +
+      `<path d="M-10 190C-8 176 2 168 14 160M2 190C4 178 14 170 22 166M14 190C14 180 22 174 28 172" stroke="${K}" opacity=".4"/>` +
+      `<rect width="320" height="190" fill="${W}" fill-opacity=".01" stroke="none" filter="url(#paper${n})"/>` +
       `<g transform="translate(298 168)"><rect width="12" height="12" rx="2" fill="${S}" stroke="none"/><path d="M3.5 3.5h5M6 3.5v5.5M3.5 9h5" stroke="${W}" stroke-width="1.1"/></g>` +
       `</g></svg>`);
   }
@@ -221,6 +251,6 @@
     return open(CROP[i.slot]) + G(body({ [i.slot]: i.id })) + '</svg>';
   }
 
-  const api = { INK, ACCENT, PALETTE, tripDots, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
+  const api = { INK, ACCENT, PALETTE, tripDots, trackPoint, move, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AV = api;
 })(this);
