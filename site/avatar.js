@@ -201,8 +201,6 @@
   }
   // The progress bar: ten small circles in a row. The traveller stands on top and the circles up to them fill in orange.
   const DOTS = Array.from({ length: 10 }, (_, i) => r2(bez(GROUND_TRACK, 0.1 + 0.78 * i / 9)[0]));
-  const dotsArt = (n, reach) => `<g>${DOTS.map(x => `<circle class="dot" cx="${x}" cy="156.5" r="4.5" fill="${L}"/>`).join('')}</g>` +
-    `<clipPath id="prog${n}"><rect class="roadclip" x="0" y="0" height="190" style="width:${reach}px"/></clipPath><g clip-path="url(#prog${n})">${DOTS.map(x => `<circle class="dotfill" cx="${x}" cy="156.5" r="4.5" fill="${S}" opacity=".7"/>`).join('')}</g>`;
   // Hand-drawn look for the vehicles: a loose colour wash laid slightly off the lines, then two wobbly ink passes.
   let uid = 0;
 
@@ -215,11 +213,11 @@
     const fig = `<g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g>`;
     const mv = move(lv, progress);
     const ride = `<g class="mover" style="transform:${mv.css}" stroke="${K}" stroke-opacity=".7" stroke-width="2.4"><ellipse cx="50" cy="134" rx="22" ry="3" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
-    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
+    return tone(`<svg viewBox="0 0 320 154" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
       `<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">` +
       `` +
-      `<g class="end" transform="translate(150 152) scale(.75)" stroke="${K}" stroke-width="1.3">${sc.land}</g>` + dotsArt(n, trackPoint(sc, progress).x) + ride +
-      (pet ? `<g transform="translate(214 176) scale(.5)" stroke="${K}" stroke-opacity=".6" stroke-width="2" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
+      `<g class="end" transform="translate(150 152) scale(.75)" stroke="${K}" stroke-width="1.3">${sc.land}</g>` + ride +
+      (pet ? `<g transform="translate(214 152) scale(.5)" stroke="${K}" stroke-opacity=".6" stroke-width="2" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
       (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(70, 46)}${sparkle(140, 60)}${sparkle(196, 40)}${sparkle(112, 30)}</g>` : '') +
       `</g></svg>`);
   }

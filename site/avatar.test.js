@@ -146,7 +146,6 @@ test('the progress bar is the journey: the traveller moves along the trail as po
 
 test('the scene draws the way travelled as a trail line and says how far along you are', () => {
   const at = p => A.avatarSvg({ level: 5, progress: p });
-  assert.match(at(0.5), /class="roadclip"[^>]*style="width:\d/);
   assert.notEqual(at(0).match(/class="mover" style="([^"]+)"/)[1], at(1).match(/class="mover" style="([^"]+)"/)[1]);
   assert.match(at(0.5), /<title>[^<]*50% of the way to level 6/);
   assert.doesNotMatch(A.avatarSvg({ level: 3 }), /of the way/, 'no progress, no claim');
@@ -177,20 +176,16 @@ test('each place has its own country\'s landmark, detailed, sitting on top of th
     assert.ok(sc.land.length > 550, `${sc.place}: detailed (${sc.land.length})`);
     const svg = A.avatarSvg({ level: i + 1 });
     const m = svg.match(/class="end" transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"/);
-    assert.ok(m && +m[3] === 0.75, `${sc.place}: 25% smaller than full size`); assert.equal(+m[2], 152, 'its base is on top of the circles');
+    assert.ok(m && +m[3] === 0.75, `${sc.place}: 25% smaller than full size`); assert.ok(+m[2] >= 150 && +m[2] <= 154, 'its base is the bottom edge');
     assert.ok(+m[1] >= A.DOTS[5] && +m[1] <= A.DOTS[9], `${sc.place}: over the last few circles`);
     assert.match(svg, new RegExp(`trip to ${sc.landmark} in ${sc.place}, ${sc.country}`));
   });
 });
-test('the progress bar is ten small circles; the traveller stands on top and the ones behind them fill in', () => {
+test('the scene has no circles of its own: the traveller and landmark stand on the trip dots under it', () => {
   const at = p => A.avatarSvg({ level: 3, progress: p });
-  const clip = p => +at(p).match(/class="roadclip"[^>]*style="width:([\d.]+)px/)[1];
-  assert.ok(clip(0) < clip(0.5) && clip(0.5) < clip(1), 'fills as points grow');
-  assert.equal((at(0.5).match(/<circle class="dot"/g) || []).length, 10, 'ten circles');
-  assert.equal((at(0.5).match(/<circle class="dotfill"/g) || []).length, 10);
-  assert.match(at(0.5), /class="dotfill"[^>]*r="4\.5"/, 'small circles');
-  [0, 0.5, 1].forEach(p => { const m = A.move(3, p), q = A.trackPoint(A.sceneFor(3), p); assert.equal(q.y, 152, 'feet on the top of the circles'); assert.ok(m.x < q.x); });
-  A.SCENES.forEach((sc, i) => assert.match(A.avatarSvg({ level: i + 1, progress: 0.5 }), /class="roadclip"/));
+  assert.doesNotMatch(at(0.5), /class="dot|roadclip|<clipPath/, 'no circles or clip in the picture');
+  assert.match(at(0.5), /viewBox="0 0 320 15\d"/, 'cropped so its base is the bottom edge');
+  [0, 0.5, 1].forEach(p => { const m = A.move(3, p), q = A.trackPoint(A.sceneFor(3), p); assert.ok(q.y >= 150 && q.y <= 154, 'feet on the base line'); assert.ok(m.x < q.x); });
 });
 
 test('the level-up card is a little cut scene of a touristy activity at the landmark', () => {

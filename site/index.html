@@ -451,7 +451,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* Avatar, coins and shop */
 .avcard{display:grid;gap:10px;margin-bottom:16px}
-.avpic{position:relative}.avpic svg,.shopprev svg{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
+.avpic{position:relative}.avcard .avpic svg{border:0;border-radius:0}.avcard .avmeta{margin-top:2px}#avCoins{margin:10px 0 4px}.avpic svg,.shopprev svg{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
 .avmeta{display:flex;justify-content:space-between;align-items:center;gap:10px}.avwhere{font:700 15px 'Plus Jakarta Sans',sans-serif;text-transform:capitalize}
 .pips{display:flex;gap:6px;align-items:center;min-height:16px}.pips i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--act)}.pips .done{background:var(--act)}.pips .here{width:11px;height:11px;background:var(--sun);border-color:var(--sun)}
 .coinbar{display:flex;align-items:center;gap:8px}.coinbar .coinrow{margin:0 auto 0 0;font-size:18px}.coin{width:22px;height:22px;flex:none}.btn .coin{width:18px;height:18px;margin-right:4px}
@@ -474,7 +474,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 /* Avatar motion: a gentle bob, and the poses from the shop. Off when people ask for less motion. */
 .avscene .av,.avscene .armL,.avscene .pet,.thumb .av,.thumb .armL{transform-box:fill-box}
 .avscene .armL,.thumb .armL{transform-origin:85% 10%}.pose-wave .armL{transform:rotate(140deg)}
-.avscene .mover{transition:transform 2.4s cubic-bezier(.45,0,.2,1)}.avscene .trail{transition:stroke-dasharray 2.4s cubic-bezier(.45,0,.2,1)}.avscene .roadclip{transition:width 2.4s cubic-bezier(.45,0,.2,1)}
+.avscene .mover{transition:transform 2.4s cubic-bezier(.45,0,.2,1)}.avscene .trail{transition:stroke-dasharray 2.4s cubic-bezier(.45,0,.2,1)}
 
 .avscene .av{animation:bob 3.2s ease-in-out infinite;transform-origin:50% 100%}@keyframes bob{50%{transform:translateY(-1.5px)}}
 .avscene .pet{animation:bob 2.4s ease-in-out infinite;transform-origin:50% 100%}
