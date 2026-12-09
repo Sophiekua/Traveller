@@ -45,7 +45,7 @@
       ride: `<path d="M14 154v-44c0-10 6-16 16-16h76c14 0 22 12 26 28l4 32z" fill="${W}"/><path d="M14 132h122" stroke="#e07a5f" stroke-width="4"/><rect x="28" y="104" width="26" height="18" rx="3" fill="${T}"/><rect x="62" y="104" width="26" height="18" rx="3" fill="${T}"/><path d="M98 104h16c6 0 10 6 12 18H98z" fill="${T}"/><path d="M30 94l6-10h52l6 10" fill="${Y}"/>${wheel(42, 156)}${wheel(114, 156)}` },
     { place: 'Cappadocia', mode: 'hot-air balloon', sky: '#fbe6d6', ground: '#ecd4b4',
       land: `<path d="M206 165c2-30 8-46 16-50 8 4 12 22 14 50z" fill="#e7c9a2"/><path d="M216 117c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M242 165c2-38 8-58 18-62 10 4 14 26 16 62z" fill="#e7c9a2"/><path d="M254 105c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M282 165c1-24 6-36 12-38 6 2 10 14 12 38z" fill="#e7c9a2"/>${win(256, 130)}${win(222, 140)}<circle cx="270" cy="40" r="10" fill="#9d8df1"/><path d="M265 50l3 8h4l3-8" />`,
-      ride: `<path d="M80 92c-30 0-44-24-44-44a44 44 0 0 1 88 0c0 20-14 44-44 44z" fill="#f2994a"/><path d="M80 4c-14 12-18 60 0 88M80 4c14 12 18 60 0 88" fill="${Y}"/><path d="M38 40h84" stroke="${W}" stroke-width="2"/><path d="M68 92l2 20M92 92l-2 20"/><rect x="66" y="112" width="28" height="18" rx="3" fill="#b07c50"/><path d="M66 120h28"/>` },
+      ride: `<path d="M80 92c-30 0-44-24-44-44a44 44 0 0 1 88 0c0 20-14 44-44 44z" fill="#fbefc6"/><path d="M80 4c-14 12-18 60 0 88M80 4c14 12 18 60 0 88" fill="${Y}"/><path d="M38 40h84" stroke="${W}" stroke-width="2"/><path d="M68 92l2 20M92 92l-2 20"/><rect x="66" y="112" width="28" height="18" rx="3" fill="#b07c50"/><path d="M66 120h28"/>` },
     { place: 'Mount Fuji', mode: 'plane', sky: '#e5ecfb', ground: '#cfe3c6',
       land: `<path d="M176 165l52-70h28l52 70z" fill="#a9b8d6"/><path d="M228 95h28l12 16-9-4-7 6-8-6-7 6-8-6-9 4z" fill="${W}"/><path d="M286 165v-46" /><path d="M276 127h20l-4-6h-12zM276 143h20l-4-6h-12zM278 157h16l-3-6h-10z" fill="#e07a5f"/><circle cx="210" cy="152" r="6" fill="#f4b6c2" stroke="none"/><circle cx="200" cy="156" r="5" fill="#f4b6c2" stroke="none"/>`,
       ride: `<path d="M20 70c0-6 4-10 12-10h98c10 0 16 4 18 10-2 6-8 10-18 10H32c-8 0-12-4-12-10z" fill="${W}"/><path d="M70 64l-22-28h14l34 28M70 76l-16 24h14l28-24M28 62l-8-18h10l12 16" fill="${T}"/>${[90, 104, 118].map(x => `<circle cx="${x}" cy="68" r="3" fill="#7fb3c9"/>`).join('')}<path d="M132 64h10c4 0 6 2 6 6" /><rect x="60" y="134" width="30" height="30" rx="5" fill="#e07a5f"/><path d="M68 134v-8h14v8M60 148h30"/>${wheel(66, 166, 3)}${wheel(84, 166, 3)}` },
@@ -111,6 +111,16 @@
 
   const coinGain = (before, after) => { const d = typeof before === 'number' && typeof after === 'number' ? after - before : 0; return d > 0 ? `+${d} coin${d === 1 ? '' : 's'}` : ''; };
 
+  // Minimal line style: every drawing is turned into thin black lines on white, with one accent colour.
+  // Strong colours become the accent, dark ones ink, pastels white; coloured lines go light grey.
+  const INK = '#1e2b2f', ACCENT = '#e8735a', MIST = '#b8c2c4';
+  const TO_ACCENT = new Set(['#f2994a', '#c8536b', '#e07a5f', '#e2733d', '#f2c48d', '#9d8df1']);
+  const TO_INK = new Set(['#1e2b2f', '#2f3e44', '#4a3a30', '#6b4a3a', '#56676c', '#2f4b7c']);
+  const tone = svg => svg
+    .replace(/fill="(#[0-9a-fA-F]{6})"/g, (m, c) => `fill="${TO_INK.has(c.toLowerCase()) ? INK : TO_ACCENT.has(c.toLowerCase()) ? ACCENT : '#ffffff'}"`)
+    .replace(/stroke="(#[0-9a-fA-F]{6})"/g, (m, c) => `stroke="${TO_INK.has(c.toLowerCase()) ? INK : c.toLowerCase() === '#ffffff' ? '#ffffff' : MIST}"`)
+    .replace(/stroke-width="([\d.]+)"/g, (m, w) => /^(6\.8|5\.2)$/.test(w) ? m : `stroke-width="${Math.min(1.6, Math.round(w * 0.67 * 100) / 100)}"`)
+    .replace(/ opacity="\.\d+"/g, '');
   const sparkle = (x, y) => `<path d="M${x} ${y - 5}l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="${Y}"/>`;
 
   // The traveller: about 100 x 140 with feet at y 134. Top, then head, then what is worn on the head and face.
@@ -120,13 +130,12 @@
     return `<rect x="27" y="68" width="16" height="30" rx="6" fill="#f2c48d"/><path d="M30 72h12" stroke="#c98d4f"/>` +
       `<rect x="38" y="100" width="10" height="31" rx="4" fill="#5d7a86"/><rect x="52" y="100" width="10" height="31" rx="4" fill="#5d7a86"/>` +
       `<path d="M34 134c0-4 3-6 7-6h7v6zM52 134v-6h7c4 0 7 2 7 6z" fill="#8a6a52"/>` +
-      `<g class="armL"><path d="M36 74c-6 6-9 14-10 22" stroke="${K}" stroke-width="8.6"/><path d="M36 74c-6 6-9 14-10 22" stroke="${fill}" stroke-width="5.4"/><circle cx="26" cy="98" r="3.6" fill="#f6d3b3"/></g>` +
+      `<g class="armL"><path d="M36 74c-6 6-9 14-10 22" stroke="${K}" stroke-width="6.8"/><path d="M36 74c-6 6-9 14-10 22" stroke="${W}" stroke-width="5.2"/><circle cx="26" cy="98" r="3.6" fill="#f6d3b3"/></g>` +
       `<path d="M34 70c10-6 22-6 32 0l4 34H30z" fill="${fill}"/>${top ? `<g data-item="${top.id}">${top.art.extra}</g>` : '<path d="M44 70c2 4 10 4 12 0"/>'}` +
-      `<path d="M64 74c6 6 9 14 10 22" stroke="${K}" stroke-width="8.6"/><path d="M64 74c6 6 9 14 10 22" stroke="${fill}" stroke-width="5.4"/>` +
+      `<path d="M64 74c6 6 9 14 10 22" stroke="${K}" stroke-width="6.8"/><path d="M64 74c6 6 9 14 10 22" stroke="${W}" stroke-width="5.2"/>` +
       `<rect x="46" y="60" width="8" height="10" fill="#f6d3b3"/><circle cx="50" cy="48" r="17" fill="#f6d3b3"/>` +
       `<path d="M33 46c-2-12 8-20 18-20s19 6 17 20c-4-6-10-8-14-10-4 4-12 8-21 10z" fill="#6b4a3a"/>` +
       `<circle cx="44" cy="51" r="1.6" fill="${K}" stroke="none"/><circle cx="56" cy="51" r="1.6" fill="${K}" stroke="none"/><path d="M46 57c2 2 6 2 8 0"/>` +
-      `<circle cx="40" cy="56" r="2.6" fill="#f4b6c2" stroke="none" opacity=".8"/><circle cx="60" cy="56" r="2.6" fill="#f4b6c2" stroke="none" opacity=".8"/>` +
       ['neck', 'head', 'face'].map(s => { const i = itemIn(s, look[s]); return i ? `<g data-item="${i.id}">${i.art}</g>` : ''; }).join('') +
       (hand ? `<g transform="translate(74 98)" data-item="${hand.id}">${hand.art}</g>` : '') + `<circle cx="74" cy="98" r="3.6" fill="#f6d3b3"/>`;
   }
@@ -136,15 +145,15 @@
     const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {};
     const worn = SLOTS.map(s => itemIn(s, l[s])).filter(Boolean), pet = itemIn('pet', l.pet), pose = itemIn('pose', l.pose);
     const desc = `${name ? name + ', ' : ''}level ${lv} traveller on a trip to ${sc.place} by ${sc.mode}${worn.length ? ', with ' + worn.map(i => i.name.toLowerCase()).join(', ') : ''}`;
-    return `<svg viewBox="0 0 320 200" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
+    return tone(`<svg viewBox="0 0 320 200" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
       `<g fill="none" stroke="${K}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` +
-      `<rect width="320" height="200" fill="${sc.sky}" stroke="none"/><circle cx="292" cy="30" r="13" fill="${Y}" stroke="none"/>` +
-      `<path class="cloud" d="M150 40c0-8 12-10 16-4 4-8 18-6 18 2 8 0 8 10 0 10h-30c-6 0-8-8-4-8z" fill="${W}" stroke="none" opacity=".9"/>` +
-      sc.land + `<rect y="165" width="320" height="35" fill="${sc.ground}" stroke="none"/><path d="M0 165h320" stroke-opacity=".25"/>` + sc.ride +
+      `<rect width="320" height="200" fill="${sc.sky}" stroke="none"/><circle cx="292" cy="30" r="7" fill="${S}" stroke="none"/>` +
+      `<path class="cloud" d="M150 40c0-8 12-10 16-4 4-8 18-6 18 2 8 0 8 10 0 10h-30c-6 0-8-8-4-8z" fill="${W}" stroke="#b8c2c4"/>` +
+      sc.land + `<rect y="165" width="320" height="35" fill="${sc.ground}" stroke="none"/><path d="M0 165h320"/>` + sc.ride +
       `<g transform="translate(150 46) scale(.85)"><g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g></g>` +
       (pet ? `<g transform="translate(250 165)" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
       (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(146, 60)}${sparkle(232, 84)}${sparkle(158, 126)}${sparkle(226, 40)}</g>` : '') +
-      `</g></svg>`;
+      `</g></svg>`);
   }
 
   // A shop card's picture: the part of the traveller the item goes on, wearing it (pets on their own).
@@ -153,12 +162,15 @@
   function itemThumb(id) {
     const i = Object.prototype.hasOwnProperty.call(ITEM, id) && ITEM[id]; if (!i) return '';
     const open = vb => `<svg viewBox="${vb}" class="thumb" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">`;
+    return tone(thumbOf(i, open));
+  }
+  function thumbOf(i, open) {
     if (i.slot === 'pet') return open('-30 -36 60 40') + G(`<g data-item="${i.id}">${i.art}</g>`) + '</svg>';
     if (i.slot === 'hand') return open('-24 -50 48 64') + G(`<g data-item="${i.id}">${i.art}</g><circle cx="0" cy="0" r="3.6" fill="#f6d3b3"/>`) + '</svg>';
     if (i.slot === 'pose') return open(CROP.pose) + G(`<g class="av pose-${i.id}" data-item="${i.id}">${body({})}</g>${i.id === 'stardust' ? `<g class="stars">${sparkle(16, 40)}${sparkle(84, 60)}${sparkle(20, 110)}</g>` : ''}`) + '</svg>';
     return open(CROP[i.slot]) + G(body({ [i.slot]: i.id })) + '</svg>';
   }
 
-  const api = { itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
+  const api = { INK, ACCENT, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AV = api;
 })(this);
