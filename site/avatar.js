@@ -52,22 +52,41 @@
     { place: 'New York', country: 'USA', landmark: 'the Statue of Liberty',
       land: `<path d="M-34 0H34L28 -30H-28z" fill="${MIST}"/><path d="M-34 -10h68M-30 -20h60" stroke-width=".7"/><rect x="-22" y="-52" width="44" height="22" fill="${Y}"/><path d="M-22 -42h44M-14 -52v22M0 -52v22M14 -52v22" stroke-width=".7"/><path d="M-13 -52L-16 -88 -7 -100H9L16 -88 13 -52z" fill="${T}"/><path d="M-8 -56l4 -28M4 -56l4 -24" stroke-width=".8"/><circle cx="1" cy="-107" r="7" fill="${T}"/><path d="M-6 -111L-14 -121M-3 -113L-6 -124M1 -114V-127M5 -113L8 -124M8 -111L16 -121" stroke-width="1.4"/><path d="M9 -96L22 -120 27 -117 15 -92z" fill="${T}"/><path d="M22 -120c-3 -8 6 -11 5 -20 7 8 5 15 0 20z" fill="${S}"/><rect x="-21" y="-86" width="9" height="15" rx="1" fill="${Y}"/><path d="M-62 0q8 -6 16 0t16 0M30 0q8 -6 16 0t16 0" stroke="#7fb3c9" stroke-width="1.2"/>`,
     },
+    { place: 'Barcelona', country: 'Spain', landmark: 'the Sagrada Família',
+      land: `<rect x="-64" y="-34" width="128" height="34" fill="${Y}"/>${[-48, -30, -12, 12, 30, 48].map((x, i) => `<rect x="${x - 6}" y="${-(92 + (i % 3 === 1 ? 14 : 0))}" width="12" height="${92 + (i % 3 === 1 ? 14 : 0) - 34}" fill="${Y}"/><path d="M${x - 6} ${-(92 + (i % 3 === 1 ? 14 : 0))}q6 -24 12 0z" fill="${P}"/><circle cx="${x}" cy="${-(92 + (i % 3 === 1 ? 14 : 0)) - 15}" r="3" fill="${S}"/><rect x="${x - 2}" y="${-(80 + (i % 3 === 1 ? 14 : 0))}" width="4" height="10" rx="2" fill="${K}" opacity=".5"/><rect x="${x - 2}" y="${-(62 + (i % 3 === 1 ? 14 : 0))}" width="4" height="10" rx="2" fill="${K}" opacity=".5"/>`).join('')}<rect x="-9" y="-120" width="18" height="86" fill="${Y}"/><path d="M-9 -120q9 -34 18 0z" fill="${P}"/><path d="M0 -150v-12M-5 -157h10" stroke="${S}" stroke-width="1.6"/><path d="M-52 0v-20a8 8 0 0 1 16 0v20zM-8 0v-24a8 8 0 0 1 16 0v24zM36 0v-20a8 8 0 0 1 16 0v20z" fill="${K}" opacity=".5"/><path d="M-60 -34h120M-60 -26h120" stroke-width=".8"/>`,
+    },
+    { place: 'Dubai', country: 'UAE', landmark: 'the Burj Khalifa',
+      land: `<path d="M-34 0V-28l18 -10V0zM34 0V-28l-18 -10V0z" fill="${L}"/><path d="M-16 0V-58h32V0z" fill="${L}"/><path d="M-13 -58V-90h26V-58z" fill="${W}"/><path d="M-10 -90V-114h20V-90z" fill="${L}"/><path d="M-8 -114V-134h16V-114z" fill="${W}"/><path d="M-5 -134V-148h10V-134z" fill="${L}"/><path d="M-3 -148L0 -176 3 -148z" fill="${W}"/><path d="M-16 -58h32M-13 -90h26M-10 -114h20M-8 -134h16" stroke-width="1"/><path d="M-10 -10V-52M0 -10V-52M10 -10V-52M-7 -62V-86M7 -62V-86M-4 -92V-110M4 -92V-110" stroke-width=".7"/><path d="M-30 -8V-26M-24 -8V-30M24 -8V-30M30 -8V-26" stroke-width=".7"/><path d="M-60 0h120" stroke-width="1"/><circle cx="-52" cy="-8" r="6" fill="${T}"/><circle cx="52" cy="-8" r="6" fill="${T}"/>`,
+    },
+    { place: 'San Francisco', country: 'USA', landmark: 'the Golden Gate Bridge',
+      land: `<rect x="-70" y="-24" width="140" height="5" fill="${S}"/><path d="M-72 -19h144" stroke-width="1"/><rect x="-46" y="-104" width="9" height="104" fill="${S}"/><rect x="37" y="-104" width="9" height="104" fill="${S}"/><rect x="-46" y="-86" width="9" height="5" fill="${S}"/><rect x="-46" y="-62" width="9" height="5" fill="${S}"/><rect x="-46" y="-38" width="9" height="5" fill="${S}"/><rect x="37" y="-86" width="9" height="5" fill="${S}"/><rect x="37" y="-62" width="9" height="5" fill="${S}"/><rect x="37" y="-38" width="9" height="5" fill="${S}"/><path d="M-42 -104Q0 -22 42 -104" fill="none" stroke="${S}" stroke-width="1.8"/><path d="M-42 -104Q-62 -64 -76 -24M42 -104Q62 -64 76 -24" fill="none" stroke="${S}" stroke-width="1.8"/>${row(11, i => `<path d="M${-33 + i * 6.6} ${-24 - 0}V${-98 + Math.pow((i - 5) / 5, 2) * 70 + 0}" stroke-width=".6"/>`)}<path d="M-72 8q6 -4 12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0" stroke="#7fb3c9" stroke-width="1.2"/>`,
+    },
+    { place: 'Tokyo', country: 'Japan', landmark: 'Mount Fuji',
+      land: `<path d="M-70 0L-13 -86H13L70 0z" fill="${L}"/><path d="M-13 -86h26l9 14-8 -6-6 8-7 -9-7 9-6 -8-8 6z" fill="${W}"/><path d="M-30 -44l8 6M-8 -50l4 22M18 -50l6 14M34 -26l10 8M-44 -20l10 6" stroke-width=".8"/><path d="M-70 0l16 -10 10 -2 10 12" fill="${T}"/><rect x="-56" y="-14" width="18" height="14" fill="${W}"/><path d="M-62 -14h30l-6 -8h-18zM-58 -22h22l-5 -8h-12zM-54 -30h14l-4 -8h-6z" fill="${S}"/><path d="M-50 -8v8M-46 -8v8" stroke-width=".8"/><rect x="26" y="-40" width="4" height="40" fill="${S}"/><rect x="50" y="-40" width="4" height="40" fill="${S}"/><path d="M20 -44q22 4 40 0v6q-20 3 -40 0z" fill="${S}"/><rect x="26" y="-33" width="28" height="4" fill="${S}"/><rect x="38" y="-44" width="4" height="11" fill="${S}"/><circle cx="-62" cy="-30" r="0" fill="${P}"/><path d="M62 0v-18" stroke-width="1.2"/><circle cx="62" cy="-26" r="10" fill="#f4b6c2"/><circle cx="54" cy="-20" r="7" fill="#f4b6c2"/><circle cx="70" cy="-21" r="7" fill="#f4b6c2"/>`,
+    },
+    { place: 'Siem Reap', country: 'Cambodia', landmark: 'Angkor Wat',
+      land: `<rect x="-66" y="-8" width="132" height="8" fill="${Y}"/><rect x="-58" y="-16" width="116" height="8" fill="${P}"/><rect x="-50" y="-24" width="100" height="8" fill="${Y}"/>${[-36, -18, 0, 18, 36].map((x, i) => { const h = i === 2 ? 108 : 84; return `<rect x="${x - 8}" y="${-h * 0.5}" width="16" height="${h * 0.5 - 24}" fill="${P}"/><rect x="${x - 6}" y="${-h * 0.72}" width="12" height="${h * 0.22}" fill="${Y}"/><rect x="${x - 4}" y="${-h * 0.88}" width="8" height="${h * 0.16}" fill="${P}"/><path d="M${x - 4} ${-h * 0.88}Q${x} ${-h - 8} ${x + 4} ${-h * 0.88}z" fill="${Y}"/><path d="M${x} ${-h - 4}v-8" stroke-width="1"/><path d="M${x - 3} ${-h * 0.3}v-14a3 3 0 0 1 6 0v14z" fill="${K}" opacity=".5"/>`; }).join('')}<path d="M-60 8q6 -4 12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0t12 0" stroke="#7fb3c9" stroke-width="1.2"/>`,
+    },
+    { place: 'Petra', country: 'Jordan', landmark: 'the Treasury at Petra',
+      land: `<path d="M-68 0V-66L-44 -104H44L68 -66V0z" fill="${P}"/><path d="M-60 -30l12 6M50 -50l10 6M-56 -70l8 -4M40 -86l8 6" stroke-width=".7"/>${row(6, i => `<rect x="${-42 + i * 15.6}" y="-40" width="7" height="40" fill="${Y}"/>`)}<path d="M-46 -40h92v-5h-92z" fill="${Y}"/><path d="M-48 -45L-24 -62M48 -45L24 -62" stroke-width="1.2"/>${row(4, i => `<rect x="${-30 + i * 17}" y="-84" width="6" height="36" fill="${Y}"/>`)}<path d="M-34 -84h68v-5h-68z" fill="${Y}"/><circle cx="0" cy="-66" r="13" fill="${P}"/><path d="M-8 -66a8 8 0 0 1 16 0" fill="none"/><path d="M0 -79v-8M-4 -87c0 -6 8 -6 8 0z" fill="${Y}"/><path d="M-9 0v-24a9 9 0 0 1 18 0v24z" fill="${K}" opacity=".55"/><path d="M-64 0l-6 -14M64 0l6 -14" stroke-width="1"/>`,
+    },
+    { place: 'Cusco', country: 'Peru', landmark: 'Machu Picchu',
+      land: `<path d="M-34 -22L0 -116 22 -88 44 -22z" fill="${T}"/><path d="M0 -116L-6 -70 -20 -22M22 -88L30 -50" stroke-width=".8"/><rect x="-68" y="-8" width="136" height="8" fill="${Y}"/><rect x="-58" y="-16" width="116" height="8" fill="${T}"/><rect x="-46" y="-24" width="92" height="8" fill="${Y}"/><rect x="-32" y="-32" width="64" height="8" fill="${T}"/><path d="M-58 -8h116M-46 -16h92M-32 -24h64M-18 -32h36" stroke-width=".7"/><rect x="-26" y="-44" width="14" height="12" fill="${MIST}"/><path d="M-30 -44l14 -9 14 9z" fill="${P}"/><rect x="-6" y="-44" width="14" height="12" fill="${MIST}"/><path d="M-10 -44l14 -9 14 9z" fill="${P}"/><rect x="14" y="-44" width="12" height="12" fill="${MIST}"/><path d="M11 -44l11 -8 11 8z" fill="${P}"/><ellipse cx="52" cy="-16" rx="9" ry="6" fill="${W}"/><path d="M58 -18l4 -14 6 2-4 14z" fill="${W}"/><path d="M62 -32l1 -5 5 2-1 4z" fill="${W}"/><path d="M45 -10v8M54 -10v8" stroke-width="1"/>`,
+    },
+    { place: 'Pisa', country: 'Italy', landmark: 'the Leaning Tower',
+      land: `<g transform="rotate(7) translate(-14 0)">${row(7, i => `<rect x="-13" y="${-14 * (i + 1)}" width="26" height="14" fill="${W}"/>${row(5, j => `<path d="M${-11 + j * 4.8} ${-14 * i - 2}v-7a2.2 2.2 0 0 1 4.4 0v7z" fill="${K}" opacity=".45"/>`)}`)}<rect x="-10" y="-112" width="20" height="14" fill="${Y}"/><path d="M-10 -112h20l-3 -8h-14z" fill="${P}"/><rect x="-4" y="-132" width="8" height="12" fill="${P}"/><path d="M-5 -132L0 -142 5 -132z" fill="${S}"/></g><rect x="22" y="-40" width="44" height="40" fill="${W}"/><path d="M18 -40L44 -62 70 -40z" fill="${Y}"/>${row(4, i => `<path d="M${26 + i * 10} 0v-16a3.6 3.6 0 0 1 7.2 0v16z" fill="${K}" opacity=".45"/>`)}<path d="M22 -26h44M22 -34h44" stroke-width=".7"/><circle cx="44" cy="-48" r="4" fill="${P}"/><path d="M-60 0q8 -8 16 0M60 0q6 -10 16 0" stroke="${ACT}" opacity=".5"/>`,
+    },
+    { place: 'Salisbury', country: 'England', landmark: 'Stonehenge',
+      land: `<rect x="-64" y="-50" width="15" height="50" fill="${MIST}"/><rect x="-36" y="-50" width="15" height="50" fill="${MIST}"/><rect x="-68" y="-60" width="52" height="11" fill="${MIST}"/><rect x="-4" y="-62" width="16" height="62" fill="${MIST}"/><rect x="24" y="-62" width="16" height="62" fill="${MIST}"/><rect x="-8" y="-72" width="52" height="11" fill="${MIST}"/><rect x="48" y="-38" width="12" height="38" fill="${MIST}"/><rect x="62" y="-26" width="10" height="26" fill="${MIST}"/><path d="M-76 0l8 -10 6 10M-20 0l4 -14 8 14M72 0l6 -8 5 8" fill="${MIST}"/><path d="M-60 -34l6 -4M-32 -28l6 6M8 -44l6 -6M28 -30l6 -6M-60 -52h40M0 -64h42" stroke-width=".7"/><path d="M-82 0h164" stroke="${ACT}" stroke-width="1" opacity=".5"/>`,
+    },
+    { place: 'Moscow', country: 'Russia', landmark: 'St Basil’s Cathedral',
+      land: `<rect x="-16" y="-62" width="32" height="62" fill="${P}"/><path d="M-12 -62L0 -108 12 -62z" fill="${W}"/><path d="M-6 -86h12M-9 -74h18" stroke-width=".8"/><ellipse cx="0" cy="-116" rx="8" ry="11" fill="${S}"/><path d="M0 -127v-9M-3 -133h6" stroke-width="1.2"/><rect x="-46" y="-40" width="20" height="40" fill="${Y}"/><path d="M-46 -40q10 -30 20 0z" fill="${W}"/><ellipse cx="-36" cy="-62" rx="9" ry="11" fill="${T}"/><path d="M-44 -62q8 12 16 0M-36 -73v22" stroke-width=".8"/><rect x="26" y="-40" width="20" height="40" fill="${Y}"/><ellipse cx="36" cy="-62" rx="9" ry="11" fill="${L}"/><path d="M28 -62q8 12 16 0M36 -73v22" stroke-width=".8"/><rect x="-68" y="-28" width="18" height="28" fill="${P}"/><ellipse cx="-59" cy="-40" rx="8" ry="10" fill="${S}"/><path d="M-66 -40l14 0M-59 -50v20" stroke-width=".8"/><rect x="50" y="-28" width="18" height="28" fill="${P}"/><ellipse cx="59" cy="-40" rx="8" ry="10" fill="${Y}"/><path d="M52 -40l14 0M59 -50v20" stroke-width=".8"/><path d="M-12 0v-20a6 6 0 0 1 12 0v20zM6 0v-20a6 6 0 0 1 12 0v20z" fill="${K}" opacity=".5"/>`,
+    },
   ];
   const sceneFor = lv => SCENES[Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)) - 1];
 
   // How each trip is staged: the traveller always walks, standing on the circles of the progress bar.
-  const STAGE = [
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-    { walk: { s: 0.3 } },
-  ];
+  const STAGE = Array.from({ length: 20 }, () => ({ walk: { s: 0.3 } }));
   SCENES.forEach((sc, i) => Object.assign(sc, STAGE[i]));
   const tripDots = lv => { const n = Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)); return SCENES.map((_, i) => i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'); };
 
@@ -153,7 +172,7 @@
   function body(look) {
     const top = itemIn('outfit', look.outfit), hand = itemIn('hand', look.hand), hat = itemIn('head', look.head);
     const cloak = top ? top.art.fill : ACT;
-    return (hand ? '' : `<path d="M75 56h3l2 80h-3z" fill="${K}" opacity=".55" stroke="none"/><circle cx="76" cy="55" r="2.2" fill="${S}" stroke="none"/>`) +
+    return (hand ? '' : `<g class="staff"><path d="M75 56h3l2 80h-3z" fill="${K}" opacity=".55" stroke="none"/><circle cx="76" cy="55" r="2.2" fill="${S}" stroke="none"/></g>`) +
       `<path d="M50 50c-9 1-15 8-18 26-3 20-7 44-12 58 22 6 38 6 60 0-5-14-9-38-12-58-3-18-9-25-18-26z" fill="${cloak}"/>` +
       (top ? `<g data-item="${top.id}">${top.art.extra}</g>` : `<path d="M45 72c-2 22-5 42-9 60M56 72c2 20 4 38 6 58" stroke="${W}" stroke-width="1" opacity=".5"/>`) +
       `<path d="M41 61c5 6 13 6 18 0"/>` +
@@ -162,7 +181,7 @@
       `<circle cx="50" cy="44" r="7.5" fill="${W}"/>` +
       (hat ? '' : `<path d="M24 46c9-3 17-12 26-24 9 12 17 21 26 24-16-4-36-4-52 0z" fill="${Y}"/><path d="M34 40c11-2 21-2 32 0" stroke-width="1"/><circle cx="50" cy="22" r="2" fill="${S}" stroke="none"/>`) +
       ['neck', 'head', 'face'].map(sl => { const i = itemIn(sl, look[sl]); return i ? `<g transform="${HEADFIT}" data-item="${i.id}">${i.art}</g>` : ''; }).join('') +
-      (hand ? `<g transform="translate(75 97)" data-item="${hand.id}">${hand.art}</g>` : '');
+      (hand ? `<g class="staff"><g transform="translate(75 97)" data-item="${hand.id}">${hand.art}</g></g>` : '');
   }
 
   // Scene pieces. Horizon at y 121 in a 320 x 190 picture.
@@ -205,6 +224,32 @@
       `</g></svg>`);
   }
 
+  // What the traveller does at each landmark on the level-up card: kind, where the feet start, and how far they travel (scene units).
+  const ACTS = [
+    { kind: 'wave', x: 96, y: 170 }, { kind: 'climb', x: 156, y: 170, dx: 18, dy: -100 }, { kind: 'swing', x: 104, y: 170 }, { kind: 'bow', x: 104, y: 170 },
+    { kind: 'walk', x: 96, y: 170, dx: 150 }, { kind: 'sit', x: 100, y: 170 }, { kind: 'walk', x: 112, y: 146, dx: 90 }, { kind: 'dance', x: 100, y: 170 },
+    { kind: 'arms', x: 100, y: 170 }, { kind: 'torch', x: 106, y: 170 }, { kind: 'lean', x: 100, y: 170 }, { kind: 'climb', x: 170, y: 170, dx: 0, dy: -100 },
+    { kind: 'walk', x: 100, y: 144, dx: 140 }, { kind: 'climb', x: 124, y: 170, dx: 46, dy: -88 }, { kind: 'bow', x: 100, y: 170 }, { kind: 'walk', x: 96, y: 170, dx: 64 },
+    { kind: 'wave', x: 100, y: 170 }, { kind: 'lean', x: 104, y: 170 }, { kind: 'spin', x: 104, y: 170 }, { kind: 'jump', x: 100, y: 170 },
+  ];
+  // The view behind the landmark, as thin outlines: city buildings, dunes or mountains.
+  const SKY_KIND = ['city', 'city', 'city', 'city', 'dunes', 'dunes', 'peaks', 'city', 'peaks', 'city', 'city', 'city', 'city', 'peaks', 'dunes', 'peaks', 'peaks', 'city', 'dunes', 'city'];
+  const skyline = (kind, n) => { let d = '', x = 0, seed = n * 7919 % 97;
+    if (kind === 'city') { d = 'M0 170'; while (x < 320) { seed = (seed * 31 + 11) % 97; const w = 10 + seed % 14, h = 22 + (seed * 5) % 46; d += `V${170 - h}h${w}`; x += w; } d += 'V170'; }
+    else if (kind === 'dunes') d = 'M0 170Q40 130 90 160T190 150T320 160V170';
+    else d = 'M0 170L40 120 70 150 110 96 150 150 190 112 230 150 270 104 320 170';
+    return `<path class="skyline" d="${d}" fill="none" stroke="${MIST}" stroke-width="1.2"/>`; };
+  // The level-up card's picture: the traveller at the level's landmark, doing something (CSS animates it; none if you prefer less motion).
+  function levelUpScene({ level = 1, look = {}, name = '', title = '' } = {}) {
+    const lv = Math.max(1, Math.floor(level) || 1), idx = Math.min(SCENES.length, lv) - 1, sc = SCENES[idx], a = ACTS[idx], l = look && typeof look === 'object' ? look : {}, sc2 = 0.5;
+    const desc = `${name ? name + ', ' : ''}${title ? title + ', ' : ''}at ${sc.landmark}, ${sc.place}`;
+    const fig = `<g class="av">${body(l)}</g>`;
+    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="lvscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
+      `<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">${skyline(SKY_KIND[idx], lv)}<rect x="0" y="170" width="320" height="20" fill="${T}" opacity=".6"/>` +
+      `<g class="end" transform="translate(170 170) scale(1.15)" stroke="${K}" stroke-width="1.2">${sc.land}</g>` +
+      `<g transform="translate(${a.x - 50 * sc2} ${a.y - 134 * sc2}) scale(${sc2})"><g class="actor act-${a.kind}" style="--dx:${r2((a.dx || 0) / sc2)}px;--dy:${r2((a.dy || 0) / sc2)}px" stroke="${K}" stroke-opacity=".7" stroke-width="2.4"><ellipse cx="50" cy="134" rx="22" ry="3" fill="${K}" stroke="none" opacity=".16"/>${fig}</g></g></g></svg>`);
+  }
+
   // A shop card's picture: the part of the traveller the item goes on, wearing it (pets on their own).
   const CROP = { head: '14 14 72 72', face: '14 14 72 72', neck: '14 14 72 72', outfit: '8 14 84 124', pose: '8 14 84 124' };
   const G = inner => `<g fill="none" stroke="${K}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
@@ -220,6 +265,6 @@
     return open(CROP[i.slot]) + G(body({ [i.slot]: i.id })) + '</svg>';
   }
 
-  const api = { INK, ACCENT, PALETTE, DOTS, tripDots, trackPoint, move, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
+  const api = { INK, ACCENT, PALETTE, DOTS, ACTS, levelUpScene, tripDots, trackPoint, move, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AV = api;
 })(this);

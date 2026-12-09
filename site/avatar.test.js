@@ -7,13 +7,13 @@ const A = require('./avatar.js');
 const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261209010000_coins_and_shop.sql'), 'utf8');
 
 test('every level has a trip to a different place, shown by its building', () => {
-  const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(A.sceneFor);
-  assert.equal(new Set(s.map(x => x.place)).size, 10);
+  const s = Array.from({ length: 20 }, (_, i) => A.sceneFor(i + 1));
+  assert.equal(new Set(s.map(x => x.place)).size, 20);
   s.forEach(x => { assert.ok(x.land, `${x.place} needs a building`); assert.equal(x.ride, undefined, `${x.place}: no vehicle`); assert.equal(x.sky, undefined, `${x.place}: no coloured sky`); });
 });
 
 test('levels past the last trip keep the last trip; bad levels start at the first', () => {
-  assert.equal(A.sceneFor(25).place, A.sceneFor(10).place);
+  assert.equal(A.sceneFor(25).place, A.sceneFor(20).place);
   assert.equal(A.sceneFor(0).place, A.sceneFor(1).place);
   assert.equal(A.sceneFor(NaN).place, A.sceneFor(1).place);
 });
@@ -104,7 +104,7 @@ test('every shop item has a small picture for its card, hidden from screen reade
 });
 
 const ALL_LOOK = { outfit: 'sequin', head: 'crown', hand: 'cutlass', pet: 'fox', neck: 'scarf', face: 'sunnies', pose: 'stardust' };
-const pictures = () => [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap(level => [6, 12, 18, 22].map(hour => A.avatarSvg({ level, hour, look: ALL_LOOK }))), ...A.ITEMS.map(i => A.itemThumb(i.id))];
+const pictures = () => [...Array.from({ length: 20 }, (_, i) => i + 1).flatMap(level => [6, 12, 18, 22].map(hour => A.avatarSvg({ level, hour, look: ALL_LOOK }))), ...A.ITEMS.map(i => A.itemThumb(i.id))];
 
 test('site-colour ink style: every picture uses the site palette, thin strokes and nothing else', () => {
   const allowed = new Set(A.PALETTE);
@@ -126,11 +126,11 @@ test('every trip is a journey on foot: one small traveller standing on the circl
   });
 });
 
-test('tripDots shows where you are along the 10 trips: done, here, to come', () => {
-  assert.deepEqual(A.tripDots(1), ['here', ...Array(9).fill('next')]);
-  assert.deepEqual(A.tripDots(3), ['done', 'done', 'here', ...Array(7).fill('next')]);
-  assert.deepEqual(A.tripDots(10), [...Array(9).fill('done'), 'here']);
-  assert.deepEqual(A.tripDots(40), A.tripDots(10));
+test('tripDots shows where you are along the 20 trips: done, here, to come', () => {
+  assert.deepEqual(A.tripDots(1), ['here', ...Array(19).fill('next')]);
+  assert.deepEqual(A.tripDots(3), ['done', 'done', 'here', ...Array(17).fill('next')]);
+  assert.deepEqual(A.tripDots(20), [...Array(19).fill('done'), 'here']);
+  assert.deepEqual(A.tripDots(40), A.tripDots(20));
   assert.deepEqual(A.tripDots(NaN), A.tripDots(1));
 });
 
@@ -170,9 +170,9 @@ test('no background at all: just the traveller, the circles and the place\'s str
 });
 
 test('each place has its own country\'s landmark, detailed, sitting on top of the last few circles', () => {
-  const countries = ['England', 'France', 'Italy', 'Greece', 'Egypt', 'India', 'China', 'Australia', 'Brazil', 'USA'];
+  const countries = ['England', 'France', 'Italy', 'Greece', 'Egypt', 'India', 'China', 'Australia', 'Brazil', 'USA', 'Spain', 'UAE', 'USA', 'Japan', 'Cambodia', 'Jordan', 'Peru', 'Italy', 'England', 'Russia'];
   assert.deepEqual(A.SCENES.map(sc => sc.country), countries);
-  assert.deepEqual(A.SCENES.map(sc => sc.landmark), ['Big Ben', 'the Eiffel Tower', 'the Colosseum', 'the Parthenon', 'the Great Pyramids', 'the Taj Mahal', 'the Great Wall', 'the Opera House', 'Christ the Redeemer', 'the Statue of Liberty']);
+  assert.deepEqual(A.SCENES.map(sc => sc.landmark), ['Big Ben', 'the Eiffel Tower', 'the Colosseum', 'the Parthenon', 'the Great Pyramids', 'the Taj Mahal', 'the Great Wall', 'the Opera House', 'Christ the Redeemer', 'the Statue of Liberty', 'the Sagrada Família', 'the Burj Khalifa', 'the Golden Gate Bridge', 'Mount Fuji', 'Angkor Wat', 'the Treasury at Petra', 'Machu Picchu', 'the Leaning Tower', 'Stonehenge', 'St Basil’s Cathedral']);
   A.SCENES.forEach((sc, i) => {
     assert.ok(sc.land.length > 550, `${sc.place}: detailed (${sc.land.length})`);
     const svg = A.avatarSvg({ level: i + 1 });
@@ -191,4 +191,21 @@ test('the progress bar is ten small circles; the traveller stands on top and the
   assert.match(at(0.5), /class="dotfill"[^>]*r="4\.5"/, 'small circles');
   [0, 0.5, 1].forEach(p => { const m = A.move(3, p), q = A.trackPoint(A.sceneFor(3), p); assert.equal(q.y, 152, 'feet on the top of the circles'); assert.ok(m.x < q.x); });
   A.SCENES.forEach((sc, i) => assert.match(A.avatarSvg({ level: i + 1, progress: 0.5 }), /class="roadclip"/));
+});
+
+test('the level-up card shows the traveller doing something at the landmark', () => {
+  assert.equal(A.ACTS.length, A.SCENES.length);
+  const kinds = new Set(['wave', 'swing', 'climb', 'walk', 'bow', 'sit', 'dance', 'arms', 'jump', 'spin', 'lean', 'torch']);
+  A.SCENES.forEach((sc, i) => {
+    assert.ok(kinds.has(A.ACTS[i].kind), `${sc.place}: ${A.ACTS[i].kind}`);
+    const svg = A.levelUpScene({ level: i + 1, title: 'Nomad', name: 'Sam' });
+    assert.match(svg, /class="lvscene"/); assert.match(svg, new RegExp(`class="actor act-${A.ACTS[i].kind}"`)); assert.match(svg, /class="end"/);
+    assert.match(svg, new RegExp(`<title>[^<]*Sam[^<]*Nomad[^<]*${sc.landmark.replace(/[()]/g, '')}`));
+    assert.equal((svg.match(/class="av[ "]/g) || []).length, 1, 'one traveller');
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length);
+  });
+  assert.equal(A.ACTS[2].kind, 'swing', 'swings a stick at the Colosseum'); assert.match(A.levelUpScene({ level: 3 }), /class="staff"/);
+  assert.equal(A.ACTS[1].kind, 'climb', 'climbs the Eiffel Tower'); assert.match(A.levelUpScene({ level: 2 }), /class="skyline"/, 'with the city behind');
+  assert.match(A.levelUpScene({ level: 99 }), /class="lvscene"/, 'past the last level keeps the last scene');
+  assert.match(A.levelUpScene({ level: NaN, name: '<b>x</b>' }), /&lt;b&gt;x/);
 });

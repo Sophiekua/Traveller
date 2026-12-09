@@ -1522,9 +1522,10 @@ const myPts = () => TL.points(TL.travelStats((HIST[SELF] || []).map(t => ({...t,
 // After a check-in: a pop-up with your points, a bar that fills up, and confetti (none if you prefer less motion).
 function celebrate(g) { if (!g.gained) return; const d = $('#lvDlg'), lv = g.after, tier = TL.tierFor(lv.level).name, back = document.activeElement;
   $('#luTitle').textContent = g.up ? `Level ${lv.level}!` : `+${g.gained} points`;
-  $('#luText').textContent = g.up ? (g.newTier ? `You levelled up and you’re now an ${tier}. ${g.gained} points from this check-in.` : `You levelled up. ${g.gained} points from this check-in.`)
+  $('#luText').textContent = g.up ? (g.newTier ? `You levelled up and you’re now ${/^[aeiou]/i.test(tier) ? 'an' : 'a'} ${tier}. ${g.gained} points from this check-in.` : `You levelled up. ${g.gained} points from this check-in.`)
     : `Nice one! ${lv.to - g.points} more points to reach level ${lv.level + 1}.`;
   $('#lvBadge').textContent = lv.level; $('#lvTier').textContent = tier; d.classList.toggle('up', g.up);
+  $('#lvScene').innerHTML = g.up && AV ? AV.levelUpScene({level: lv.level, look: COINS ? COINS.look : {}, title: tier}) : '';
   const bar = $('#lvBar i'), startPct = g.up ? 0 : Math.round(g.before.progress * 100), endPct = Math.round(lv.progress * 100);
   bar.style.transition = 'none'; bar.style.width = startPct + '%'; $('#lvBar').setAttribute('aria-valuenow', endPct);
   $('#lvFx').innerHTML = calm.matches ? '' : Array.from({length: 60}, (_, i) => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * .6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${['#f2994a','#2a9d8f','#9d8df1','#ffc2cc','#ffe08a','#0b7a7c'][i % 6]};--w:${6 + Math.round(Math.random() * 6)}px"></i>`).join('');
