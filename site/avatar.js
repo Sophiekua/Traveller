@@ -281,7 +281,7 @@
   };
   // The level-up card's picture: the traveller walks in, then does their touristy thing at the level's landmark (CSS animates it; still if you prefer less motion).
   function levelUpScene({ level = 1, look = {}, name = '', title = '' } = {}) {
-    const lv = Math.max(1, Math.floor(level) || 1), idx = Math.min(SCENES.length, lv) - 1, sc = SCENES[idx], a = ACTS[idx], l = look && typeof look === 'object' ? look : {}, sc2 = 0.5;
+    const lv = Math.max(1, Math.floor(level) || 1), idx = Math.min(SCENES.length, lv) - 1, sc = SCENES[idx], a = ACTS[idx], l = look && typeof look === 'object' ? look : {}, sc2 = 0.375;
     const desc = `${name ? name + ', ' : ''}${title ? title + ', ' : ''}${a.say}, ${sc.place}`;
     const held = ['sip', 'eat', 'snap'].includes(a.kind), top = itemIn('outfit', l.outfit), cloak = top ? top.art.fill : ACT;
     const fig = `<g class="av">${body(l)}</g>`;
