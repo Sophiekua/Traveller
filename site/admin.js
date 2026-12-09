@@ -59,15 +59,23 @@
     reportsTab: c => c.new ? `Reports (${c.new} new)` : 'Reports',
 
     // Site updates: major ones pop up once for every traveller, minor ones only go in "What's new".
-    updateProblem({ level, title, body, version } = {}) {
+    updateProblem({ level, title, body, version, days } = {}) {
       title = String(title || '').trim(); body = String(body || '').trim(); version = String(version || '').trim();
       if (level !== 'major' && level !== 'minor') return 'Choose major or minor.';
       if (!title) return 'Add a title.';
       if (title.length > 80) return 'Keep the title to 80 characters.';
       if (body.length < 5) return 'Add a few words about what changed.';
       if (body.length > 600) return 'Keep the details to 600 characters.';
+      if (days !== undefined && days !== '' && days !== null && !K.SHOW_FOR.some(o => String(o.days) === String(days))) return 'Choose how long to show it.';
       if (version && !/^\d{1,4}(\.\d{1,4}){0,2}$/.test(version)) return 'Use a version like 1.4 or 1.4.2, or leave it blank.';
       return null;
+    },
+
+    SHOW_FOR: [{ days: 7, label: '1 week' }, { days: 14, label: '2 weeks' }, { days: 30, label: '1 month' }, { days: 90, label: '3 months' }, { days: null, label: 'Until I delete it' }],
+    expiryText(iso, now = Date.now()) {
+      if (!iso) return 'Shown until you delete it';
+      const t = Date.parse(iso); if (t <= now) return 'No longer shown';
+      const d = new Date(t); return `Shown until ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
     },
 
     friendly(e) {
@@ -194,19 +202,19 @@ function start(K) {
   async function updates() {
     const ul = $('#updList');
     try {
-      const { updates: list } = await rpc('my_updates');
+      const list = await rpc('admin_updates');
       ul.innerHTML = list.length ? list.map(u => `<li class="rep"><div class="rephd"><span class="pill${u.level === 'major' ? ' warn' : ''}">${u.level === 'major' ? 'Major' : 'Minor'}</span><b>${E(u.title)}</b>
-          <span class="meta">${E(K.ago(u.published_at))}${u.version ? ` · version ${E(u.version)}` : ''}</span></div><p class="repbody">${E(u.body)}</p>
+          <span class="meta">${E(K.ago(u.published_at))}${u.version ? ` · version ${E(u.version)}` : ''} · ${E(K.expiryText(u.expires_at))}</span></div><p class="repbody">${E(u.body)}</p>
           <button class="btn small" type="button" data-upd-rm="${E(u.id)}" aria-label="Delete update: ${E(u.title)}">Delete</button></li>`).join('') : '<li class="meta">No updates posted yet.</li>';
     } catch (e) { ul.innerHTML = ''; say($('#updMsg'), K.friendly(e)); }
   }
   $('#updForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const f = e.currentTarget, u = { level: (f.querySelector('[name=updLevel]:checked') || {}).value, title: $('#updTitle').value, body: $('#updBody').value, version: $('#updVer').value };
+    const f = e.currentTarget, u = { level: (f.querySelector('[name=updLevel]:checked') || {}).value, title: $('#updTitle').value, body: $('#updBody').value, version: $('#updVer').value, days: $('#updDays').value };
     const p = K.updateProblem(u);
     if (p) { say($('#updMsg'), p); ($('#updTitle').value.trim() ? (/version/.test(p) ? $('#updVer') : $('#updBody')) : $('#updTitle')).focus(); return; }
     busy(f, true);
-    try { await rpc('admin_add_update', { l: u.level, t: u.title.trim(), b: u.body.trim(), v: u.version.trim() || null }); f.reset();
+    try { await rpc('admin_add_update', { l: u.level, t: u.title.trim(), b: u.body.trim(), v: u.version.trim() || null, days: u.days === '' ? null : Number(u.days) }); f.reset();
       say($('#updMsg'), u.level === 'major' ? 'Posted. Travellers will see it pop up next time they open Traveller.' : 'Posted to What’s new.', true); await updates(); }
     catch (x) { say($('#updMsg'), K.friendly(x)); } finally { busy(f, false); }
   });

@@ -69,3 +69,13 @@ test('installOffer: install button, iPhone hint or nothing', () => {
   assert.equal(o({ title: 'Faster maps', body: 'Maps load faster.' }, { canPrompt: true }), null, 'not about installing');
   assert.equal(o(null, { canPrompt: true }), null);
 });
+
+test('whatsNew and updatePopup leave out updates whose show-until time has passed', () => {
+  const list = [{ id: 1, level: 'major', title: 'Old', published_at: '2026-12-01T10:00:00Z', expires_at: '2026-12-08T10:00:00Z' },
+    { id: 2, level: 'major', title: 'Live', published_at: '2026-12-02T10:00:00Z', expires_at: '2026-12-20T10:00:00Z' },
+    { id: 3, level: 'minor', title: 'Forever', published_at: '2026-12-03T10:00:00Z', expires_at: null }];
+  const now = Date.parse('2026-12-09T10:00:00Z');
+  assert.deepEqual(N.whatsNew(list, null, now).map(u => u.id), [3, 2]);
+  assert.equal(N.updatePopup(list, '2026-12-01T12:00:00Z', now).update.id, 2);
+  assert.equal(N.updatePopup([list[0]], null, now), null);
+});

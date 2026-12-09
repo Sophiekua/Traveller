@@ -11,10 +11,10 @@
     return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : h < 24 ? `${h} hr ago` : d < 2 ? 'Yesterday' : `${d} days ago`; }
   // Site updates from admins. A major one pops up once: the newest major update published after the account last looked.
   const after = (u, seenAt) => !seenAt || Date.parse(u.published_at) > Date.parse(seenAt);
-  function updatePopup(list, seenAt) { const unseen = whatsNew(list, seenAt).filter(u => u.fresh), top = unseen.find(u => u.level === 'major');
+  function updatePopup(list, seenAt, now = Date.now()) { const unseen = whatsNew(list, seenAt, now).filter(u => u.fresh), top = unseen.find(u => u.level === 'major');
     return top ? { update: list.find(u => u.id === top.id), more: unseen.length - 1 } : null; }
-  // Every update for "What's new", newest first, marking the ones since the last look.
-  function whatsNew(list, seenAt) { return [...(list || [])].sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).map(u => ({ ...u, fresh: after(u, seenAt) })); }
+  // Every update still showing for "What's new" (not past its show-until time), newest first, marking the ones since the last look.
+  function whatsNew(list, seenAt, now = Date.now()) { return (list || []).filter(u => !u.expires_at || Date.parse(u.expires_at) > now).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).map(u => ({ ...u, fresh: after(u, seenAt) })); }
   // An update about installing the app offers the install button (or the iPhone hint) in its pop-up, but never inside the installed app.
   function installOffer(u, { installed, canPrompt, ios }) {
     if (!u || installed || !/\binstall/i.test(`${u.title} ${u.body}`)) return null;

@@ -104,3 +104,18 @@ test('updateProblem: a site update needs a type, a short title and details', () 
   assert.equal(K.updateProblem({ ...ok, version: '1.2.0' }), null);
   assert.equal(K.updateProblem({ ...ok, version: 'v1 <b>' }), 'Use a version like 1.4 or 1.4.2, or leave it blank.');
 });
+
+test('SHOW_FOR offers set time frames and "until I delete it"; updateProblem only accepts those', () => {
+  assert.deepEqual(K.SHOW_FOR.map(o => o.days), [7, 14, 30, 90, null]);
+  const ok = { level: 'minor', title: 'Faster maps', body: 'Maps load faster.' };
+  assert.equal(K.updateProblem({ ...ok, days: '30' }), null);
+  assert.equal(K.updateProblem({ ...ok, days: '' }), null);
+  assert.equal(K.updateProblem({ ...ok, days: '5' }), 'Choose how long to show it.');
+});
+
+test('expiryText says how long an update stays on the main page', () => {
+  const now = Date.parse('2026-12-09T10:00:00Z');
+  assert.equal(K.expiryText(null, now), 'Shown until you delete it');
+  assert.equal(K.expiryText('2026-12-20T10:00:00Z', now), 'Shown until 20 Dec');
+  assert.equal(K.expiryText('2026-12-08T10:00:00Z', now), 'No longer shown');
+});

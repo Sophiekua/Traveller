@@ -142,3 +142,7 @@ test('installed app: the CSP allows only our own service worker and manifest, an
   }
   assert.deepEqual(JSON.parse(read('../vercel.json')).crons, [{ path: '/api/push?do=remind', schedule: '0 8 * * *' }]);
 });
+
+test('What\'s new items are native details elements, so each can be minimised and expanded with the keyboard', () => {
+  assert.match(read('app.js'), /<details\$\{x\.fresh \? ' open' : ''\}><summary>/);
+});
