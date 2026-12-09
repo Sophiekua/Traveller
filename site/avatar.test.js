@@ -74,7 +74,7 @@ test('shopView: owned, worn, affordable or short, with the cheapest first in eac
 test('the avatar is one labelled picture with the trip and what is worn, and no markup from outside gets in', () => {
   const s = A.avatarSvg({ level: 2, look: { head: 'beret', pet: 'pug', pose: 'wave' }, name: '<b>Sam</b>' });
   assert.match(s, /^<svg [^>]*role="img"/);
-  assert.match(s, /<title>[^<]*&lt;b&gt;Sam&lt;\/b&gt;[^<]*Amsterdam[^<]*beret[^<]*pug/i);
+  assert.match(s, /<title>[^<]*&lt;b&gt;Sam&lt;\/b&gt;[^<]*Paris[^<]*beret[^<]*pug/i);
   assert.match(s, /class="[^"]*pose-wave/);
   assert.doesNotMatch(s, /<b>Sam/);
   assert.doesNotMatch(s, /\son[a-z]+=/i);
@@ -169,8 +169,18 @@ test('no background at all: just the traveller, the circles and the place\'s str
   });
 });
 
-test('the structure is big: at least a third of the picture high', () => {
-  A.SCENES.forEach((sc, i) => { const m = A.avatarSvg({ level: i + 1 }).match(/class="end" transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"/); assert.ok(m && +m[3] >= 1, sc.place); });
+test('each place has its own country\'s landmark, detailed, sitting on top of the last few circles', () => {
+  const countries = ['England', 'France', 'Italy', 'Greece', 'Egypt', 'India', 'China', 'Australia', 'Brazil', 'USA'];
+  assert.deepEqual(A.SCENES.map(sc => sc.country), countries);
+  assert.deepEqual(A.SCENES.map(sc => sc.landmark), ['Big Ben', 'the Eiffel Tower', 'the Colosseum', 'the Parthenon', 'the Great Pyramids', 'the Taj Mahal', 'the Great Wall', 'the Opera House', 'Christ the Redeemer', 'the Statue of Liberty']);
+  A.SCENES.forEach((sc, i) => {
+    assert.ok(sc.land.length > 550, `${sc.place}: detailed (${sc.land.length})`);
+    const svg = A.avatarSvg({ level: i + 1 });
+    const m = svg.match(/class="end" transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"/);
+    assert.ok(m && +m[3] >= 1, `${sc.place}: big`); assert.equal(+m[2], 152, 'its base is on top of the circles');
+    assert.ok(+m[1] >= A.DOTS[5] && +m[1] <= A.DOTS[9], `${sc.place}: over the last few circles`);
+    assert.match(svg, new RegExp(`trip to ${sc.landmark} in ${sc.place}, ${sc.country}`));
+  });
 });
 test('the progress bar is ten small circles; the traveller stands on top and the ones behind them fill in', () => {
   const at = p => A.avatarSvg({ level: 3, progress: p });
