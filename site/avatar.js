@@ -199,7 +199,7 @@
     return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
       `<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">` +
       `` +
-      `<g class="end" transform="translate(150 152) scale(1)" stroke="${K}" stroke-width="1.3">${sc.land}</g>` + dotsArt(n, trackPoint(sc, progress).x) + ride +
+      `<g class="end" transform="translate(150 152) scale(.75)" stroke="${K}" stroke-width="1.3">${sc.land}</g>` + dotsArt(n, trackPoint(sc, progress).x) + ride +
       (pet ? `<g transform="translate(214 176) scale(.5)" stroke="${K}" stroke-opacity=".6" stroke-width="2" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
       (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(70, 46)}${sparkle(140, 60)}${sparkle(196, 40)}${sparkle(112, 30)}</g>` : '') +
       `</g></svg>`);

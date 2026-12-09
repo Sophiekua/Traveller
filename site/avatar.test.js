@@ -177,7 +177,7 @@ test('each place has its own country\'s landmark, detailed, sitting on top of th
     assert.ok(sc.land.length > 550, `${sc.place}: detailed (${sc.land.length})`);
     const svg = A.avatarSvg({ level: i + 1 });
     const m = svg.match(/class="end" transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"/);
-    assert.ok(m && +m[3] >= 1, `${sc.place}: big`); assert.equal(+m[2], 152, 'its base is on top of the circles');
+    assert.ok(m && +m[3] === 0.75, `${sc.place}: 25% smaller than full size`); assert.equal(+m[2], 152, 'its base is on top of the circles');
     assert.ok(+m[1] >= A.DOTS[5] && +m[1] <= A.DOTS[9], `${sc.place}: over the last few circles`);
     assert.match(svg, new RegExp(`trip to ${sc.landmark} in ${sc.place}, ${sc.country}`));
   });
