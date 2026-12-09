@@ -1522,9 +1522,10 @@ const myPts = () => TL.points(TL.travelStats((HIST[SELF] || []).map(t => ({...t,
 // After a check-in: a pop-up with your points, a bar that fills up, and confetti (none if you prefer less motion).
 function celebrate(g) { if (!g.gained) return; const d = $('#lvDlg'), lv = g.after, tier = TL.tierFor(lv.level).name, back = document.activeElement;
   $('#luTitle').textContent = g.up ? `Level ${lv.level}!` : `+${g.gained} points`;
-  $('#luText').textContent = g.up ? (g.newTier ? `You levelled up and you’re now an ${tier}. ${g.gained} points from this check-in.` : `You levelled up. ${g.gained} points from this check-in.`)
+  $('#luText').textContent = g.up ? (g.newTier ? `You levelled up and you’re now ${/^[aeiou]/i.test(tier) ? 'an' : 'a'} ${tier}. ${g.gained} points from this check-in.` : `You levelled up. ${g.gained} points from this check-in.`)
     : `Nice one! ${lv.to - g.points} more points to reach level ${lv.level + 1}.`;
   $('#lvBadge').textContent = lv.level; $('#lvTier').textContent = tier; d.classList.toggle('up', g.up);
+  $('#lvScene').innerHTML = g.up && AV ? AV.levelUpScene({level: lv.level, look: COINS ? COINS.look : {}, title: tier}) : '';
   const bar = $('#lvBar i'), startPct = g.up ? 0 : Math.round(g.before.progress * 100), endPct = Math.round(lv.progress * 100);
   bar.style.transition = 'none'; bar.style.width = startPct + '%'; $('#lvBar').setAttribute('aria-valuenow', endPct);
   $('#lvFx').innerHTML = calm.matches ? '' : Array.from({length: 60}, (_, i) => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * .6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${['#f2994a','#2a9d8f','#9d8df1','#ffc2cc','#ffe08a','#0b7a7c'][i % 6]};--w:${6 + Math.round(Math.random() * 6)}px"></i>`).join('');
@@ -1659,14 +1660,13 @@ function renderProfile() {
   $('#h-rw').textContent = mine ? 'Your travels' : `${u.n}’s travels`;
   const got = rw.filter(x => x.earned).length, nx = rw.filter(x => !x.earned).sort((a,b) => b.progress - a.progress)[0];
   $('#prLevel').innerHTML = `<div class="avcard" id="avCard"></div><div class="lvl"><b>Level ${lv.level}</b><span class="pill hot">${tier.name}</span></div>
-    <div class="lbar" role="progressbar" aria-label="Progress to level ${lv.level+1}" aria-valuemin="${lv.from}" aria-valuemax="${lv.to}" aria-valuenow="${pts}"><i style="width:${lv.progress*100}%"></i></div>
     <p class="meta"><b>${fmt(pts)} pts</b> · ${fmt(lv.to-pts)} to level ${lv.level+1}</p>
     <div class="stats" style="margin-top:16px"><div><b>${st.trips}</b><span class="meta">trips</span></div><div><b>${st.countries}</b><span class="meta">countries</span></div><div><b>${st.nights}</b><span class="meta">nights away</span></div></div>
     <p><b>${Math.round(st.soloShare*100)}% solo</b> · ${100-Math.round(st.soloShare*100)}% with friends</p><div class="split" aria-hidden="true"><i style="width:${st.soloShare*100}%"></i></div>
     <p class="meta" style="margin-top:10px">Usually by <b>${E((MODE_N[st.topMode]||'—').toLowerCase())}</b> · trips last about <b>${st.avgNights} nights</b></p>
     <div class="stk" role="group" aria-label="Stickers">${rw.map(r => `<button type="button" class="sticker ${r.earned?'on':''}" data-stk="${r.id}" aria-label="${r.name} sticker, ${r.earned?'earned':'locked'}. Open details"><svg width="22" height="22" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[r.id]}</svg></button>`).join('')}</div>
     <p class="hint" style="margin-top:8px">${got} of ${rw.length} stickers.${nx ? ` Next: ${nx.name}.` : ' All collected!'} Tap a sticker to see it.</p>`;
-  stkData = {rw, mine, name:u.n}; paintAvatar(lv.level, mine, h, u.n); if (mine && LIVE && !COINS) coinCheck(); if (!mine) friendLook(h);
+  stkData = {rw, mine, name:u.n}; paintAvatar(lv.level, mine, h, u.n, lv.progress); if (mine && LIVE && !COINS) coinCheck(); if (!mine) friendLook(h);
   $('#prSaved').hidden = !mine; if (mine) renderSavedList();
   $('#prStyle').innerHTML = styTags(mine ? [...ME.vibes, ...ME.prefs, ...ME.diet, [`${MODE_N[ME.mode]}, up to ${ME.maxKm} km`, TL.modeIcon(ME.mode)]] : STY[h] || [], 'Travel style');
   const src = mine ? itemsAll() : (HIST[h] || []).flatMap(t => t.items.map(x => ({x, city:C(t.c).name, c:t.c})));
@@ -1845,14 +1845,25 @@ let COINS = null, AVLV = 1, shopCat = AV.CATS[0][0], shopArm = null, shopBtn = n
 const LOOKS = {};
 const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8.5" fill="#f7d154" stroke="#c9a12a" stroke-width="1.5"/><path d="M10 5.2l1.4 3 3.2.4-2.4 2.2.7 3.2-2.9-1.6-2.9 1.6.7-3.2-2.4-2.2 3.2-.4z" fill="#fff6d6" stroke="#c9a12a" stroke-width="1"/></svg>';
 const coinsN = n => `${n.toLocaleString()} coin${n === 1 ? '' : 's'}`;
-const tripLine = (sc, low) => `${sc.mode === 'on foot' ? (low ? 'on' : 'On') + ' foot' : (low ? 'by ' : 'By ') + sc.mode} to ${sc.place}`;
-function paintAvatar(level, mine, h, name) { const box = $('#avCard'); if (!box) return; if (mine) AVLV = level;
-  const sc = AV.sceneFor(level), nx = AV.sceneFor(level + 1), look = mine ? (COINS ? COINS.look : {}) : (LOOKS[h] || {});
+const ICON_BAG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+const ICON_INFO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+const hourNow = () => new Date().getHours();
+let earnOpen = false, AVPROG = 0;
+const AVSEEN = {};
+// The level card: a quiet picture of this level's trip, ten dots for how far along you are, and (for you) coins and the shop as icons.
+function paintAvatar(level, mine, h, name, progress = 0) { const box = $('#avCard'); if (!box) return; if (mine) { AVLV = level; AVPROG = progress; }
+  // The progress bar is the trip itself: show where the traveller was last time, then let them walk on to where they are now.
+  const key = (mine ? '~' : h) + ':' + level, from = key in AVSEEN ? AVSEEN[key] : progress; AVSEEN[key] = progress;
+  const sc = AV.sceneFor(level), look = mine ? (COINS ? COINS.look : {}) : (LOOKS[h] || {}), dots = AV.tripDots(level);
   const coins = !mine ? '' : !LIVE ? '<p class="meta">Sign in to earn coins and dress up your traveller.</p>' : !COINS ? '<p class="meta">Counting your coins…</p>' :
-    `<p class="coinrow">${COIN}<b>${coinsN(COINS.coins)}</b></p><button class="btn go" type="button" id="shopOpen" aria-haspopup="dialog">Shop for your traveller</button>
-    <details class="earn"><summary>How to earn coins</summary><ul>${Object.values(AV.COIN_RULES).map(r => `<li><span>${E(r.label)}</span><b>+${r.coins}</b></li>`).join('')}</ul><p class="hint">Each place earns once. Up to ${AV.DAILY_CAP} coins a day (${COINS.today} so far).</p></details>`;
-  box.innerHTML = `<div class="avpic">${AV.avatarSvg({level, look, name: mine ? 'You' : name})}</div><div class="avinfo"><p class="meta">Level ${level} trip</p><p class="avtrip">${E(tripLine(sc))}</p>` +
-    `<p class="meta">${nx !== sc ? `Next level: ${E(tripLine(nx, true))}` : 'The last trip on the map. Legend!'}</p>${coins}</div>`; }
+    `<div class="coinbar"><p class="coinrow" aria-label="${coinsN(COINS.coins)}">${COIN}<b>${COINS.coins.toLocaleString()}</b></p>
+      <button class="btn icon" type="button" id="earnBtn" aria-expanded="${earnOpen}" aria-controls="earnList" aria-label="How to earn coins">${ICON_INFO}</button>
+      <button class="btn go" type="button" id="shopOpen" aria-haspopup="dialog" aria-label="Shop for your traveller">${ICON_BAG}<span>Shop</span></button></div>
+    <div class="earn" id="earnList"${earnOpen ? '' : ' hidden'}><ul>${Object.values(AV.COIN_RULES).map(r => `<li><span>${E(r.label)}</span><b>+${r.coins}</b></li>`).join('')}</ul><p class="hint">Each place earns once. Up to ${AV.DAILY_CAP} coins a day (${COINS.today} so far).</p></div>`;
+  box.innerHTML = `<div class="avpic">${AV.avatarSvg({level, look, name: mine ? 'You' : name, hour: hourNow(), progress: from})}</div>` +
+    `<div class="avmeta"><span class="avwhere">${E(sc.place)}</span><div class="pips" role="img" aria-label="Trip ${Math.min(level, dots.length)} of ${dots.length}">${dots.map(d => `<i class="${d}"></i>`).join('')}</div></div>${coins}`;
+  if (from !== progress) requestAnimationFrame(() => requestAnimationFrame(() => { const m = AV.move(level, progress), g = box.querySelector('.mover'), t = box.querySelector('.trail'); if (g) g.style.transform = m.css; if (t) t.style.strokeDasharray = m.dash + ' 200'; })); }
+document.addEventListener('click', e => { const b = e.target.closest('#earnBtn'); if (!b) return; earnOpen = !earnOpen; b.setAttribute('aria-expanded', earnOpen); $('#earnList').hidden = !earnOpen; });
 // Ask the database for your coins; if they went up since last time, say so.
 async function coinCheck() { if (!LIVE || !window.DB || !DB.myCoins) return; const before = COINS ? COINS.coins : null;
   try { COINS = await DB.myCoins(); } catch (e) { return; }
@@ -1861,7 +1872,7 @@ async function coinCheck() { if (!LIVE || !window.DB || !DB.myCoins) return; con
   if (location.hash === '#profile' && viewing === SELF && $('#avCard')) paintAvatar(AVLV, true); }
 async function friendLook(h) { if (!LIVE || !DB.looks || h in LOOKS) return; const id = idOf(h); if (!id) return;
   try { const r = await DB.looks([id]); LOOKS[h] = (r[0] && r[0].look) || {}; } catch (e) { return; }
-  if (viewing === h && $('#avCard')) { const st = TL.travelStats((HIST[h] || []).map(t => ({...t, city:t.c, country:C(t.c).country}))); paintAvatar(TL.levelInfo(TL.points(st)).level, false, h, user(h).n); } }
+  if (viewing === h && $('#avCard')) { const st = TL.travelStats((HIST[h] || []).map(t => ({...t, city:t.c, country:C(t.c).country}))), li = TL.levelInfo(TL.points(st)); paintAvatar(li.level, false, h, user(h).n, li.progress); } }
 
 function shopButton(i) { const n = E(i.name), d = `data-sitem="${i.id}"`;
   if (i.state === 'worn') return `<button class="btn" type="button" ${d} data-act="off" aria-label="Take off ${n}">Take off</button>`;
@@ -1871,7 +1882,7 @@ function shopButton(i) { const n = E(i.name), d = `data-sitem="${i.id}"`;
   return `<button class="btn" type="button" ${d} data-act="short" aria-disabled="true" aria-label="${n}, ${i.price} coins. You need ${i.need} more">${COIN}${i.price}</button>`; }
 function paintShop() { const c = COINS; $('#shopCoins').textContent = coinsN(c.coins);
   const arm = shopArm && AV.ITEM[shopArm];
-  $('#shopPrev').innerHTML = AV.avatarSvg({level:AVLV, look:arm ? {...c.look, [arm.slot]:arm.id} : c.look, name: arm ? `Trying on ${arm.name}` : 'You'});
+  $('#shopPrev').innerHTML = AV.avatarSvg({level:AVLV, look:arm ? {...c.look, [arm.slot]:arm.id} : c.look, name: arm ? `Trying on ${arm.name}` : 'You', hour: hourNow(), progress: AVPROG});
   $('#shopCats').innerHTML = AV.CATS.map(([k, n]) => `<button type="button" class="chip" data-scat="${k}" aria-pressed="${k === shopCat}">${n}</button>`).join('');
   $('#shopList').innerHTML = AV.shopView({coins:c.coins, owned:c.owned, look:c.look, cat:shopCat}).map(i => `<li class="sitem r-${i.rarity}${i.state === 'worn' ? ' on' : ''}">${AV.itemThumb(i.id)}<b>${E(i.name)}</b><span class="rar">${AV.RARITY_NAME[i.rarity]}${i.state === 'worn' ? ' · wearing' : i.state === 'owned' ? ' · yours' : ''}</span>${shopButton(i)}${i.state === 'short' ? `<span class="meta">${i.need} more</span>` : ''}</li>`).join(''); }
 const shopSay = m => { $('#shopSay').textContent = ''; setTimeout(() => { $('#shopSay').textContent = m; }, 50); };

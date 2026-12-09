@@ -6,15 +6,14 @@ const A = require('./avatar.js');
 
 const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261209010000_coins_and_shop.sql'), 'utf8');
 
-test('every level has a trip: a different place and a different way of travelling', () => {
-  const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(A.sceneFor);
-  assert.equal(new Set(s.map(x => x.place)).size, 10);
-  assert.equal(new Set(s.map(x => x.mode)).size, 10);
-  s.forEach(x => { assert.ok(x.land && x.ride, `${x.place} needs drawings`); assert.match(x.sky, /^#[0-9a-f]{6}$/); });
+test('every level has a trip to a different place, shown by its building', () => {
+  const s = Array.from({ length: 20 }, (_, i) => A.sceneFor(i + 1));
+  assert.equal(new Set(s.map(x => x.place)).size, 20);
+  s.forEach(x => { assert.ok(x.land, `${x.place} needs a building`); assert.equal(x.ride, undefined, `${x.place}: no vehicle`); assert.equal(x.sky, undefined, `${x.place}: no coloured sky`); });
 });
 
 test('levels past the last trip keep the last trip; bad levels start at the first', () => {
-  assert.equal(A.sceneFor(25).place, A.sceneFor(10).place);
+  assert.equal(A.sceneFor(25).place, A.sceneFor(20).place);
   assert.equal(A.sceneFor(0).place, A.sceneFor(1).place);
   assert.equal(A.sceneFor(NaN).place, A.sceneFor(1).place);
 });
@@ -75,7 +74,7 @@ test('shopView: owned, worn, affordable or short, with the cheapest first in eac
 test('the avatar is one labelled picture with the trip and what is worn, and no markup from outside gets in', () => {
   const s = A.avatarSvg({ level: 2, look: { head: 'beret', pet: 'pug', pose: 'wave' }, name: '<b>Sam</b>' });
   assert.match(s, /^<svg [^>]*role="img"/);
-  assert.match(s, /<title>[^<]*&lt;b&gt;Sam&lt;\/b&gt;[^<]*Amsterdam[^<]*bicycle[^<]*beret[^<]*pug/i);
+  assert.match(s, /<title>[^<]*&lt;b&gt;Sam&lt;\/b&gt;[^<]*Paris[^<]*beret[^<]*pug/i);
   assert.match(s, /class="[^"]*pose-wave/);
   assert.doesNotMatch(s, /<b>Sam/);
   assert.doesNotMatch(s, /\son[a-z]+=/i);
@@ -104,11 +103,115 @@ test('every shop item has a small picture for its card, hidden from screen reade
   assert.equal(A.itemThumb('__proto__'), '');
 });
 
-test('minimal line style: black ink, white, one accent colour and thin strokes in every picture', () => {
-  const pics = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(level => A.avatarSvg({ level, look: { outfit: 'sequin', head: 'crown', hand: 'cutlass', pet: 'fox', neck: 'scarf', face: 'sunnies', pose: 'stardust' } })), ...A.ITEMS.map(i => A.itemThumb(i.id))];
-  const allowed = new Set([A.INK, '#ffffff', A.ACCENT, '#b8c2c4']);
-  pics.forEach(s => {
+const ALL_LOOK = { outfit: 'sequin', head: 'crown', hand: 'cutlass', pet: 'fox', neck: 'scarf', face: 'sunnies', pose: 'stardust' };
+const pictures = () => [...Array.from({ length: 20 }, (_, i) => i + 1).flatMap(level => [6, 12, 18, 22].map(hour => A.avatarSvg({ level, hour, look: ALL_LOOK }))), ...A.ITEMS.map(i => A.itemThumb(i.id))];
+
+test('site-colour ink style: every picture uses the site palette, thin strokes and nothing else', () => {
+  const allowed = new Set(A.PALETTE);
+  pictures().forEach(s => {
     [...s.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,6})"/g)].forEach(m => assert.ok(allowed.has(m[1].toLowerCase()), m[1]));
-    [...s.matchAll(/stroke-width="([\d.]+)"/g)].forEach(m => assert.ok(+m[1] <= 1.6 || /^(6\.8|5\.2)$/.test(m[1]), m[1]));
+    [...s.matchAll(/stroke-width="([\d.]+)"/g)].forEach(m => assert.ok(+m[1] <= 2.2, m[1]));
   });
+});
+
+test('every trip is a journey on foot: one small traveller standing on the circles, a building at the end, no vehicle', () => {
+  A.SCENES.forEach((sc, i) => {
+    assert.ok(sc.walk && sc.walk.s > 0.1 && sc.walk.s <= 0.4, `${sc.place}: small figure`);
+    assert.equal(sc.seat, undefined); assert.equal(sc.rideAt, undefined);
+    const svg = A.avatarSvg({ level: i + 1 });
+    assert.equal((svg.match(/class="av[ "]/g) || []).length, 1, 'one traveller');
+    assert.match(svg, /class="end"/, `${sc.place}: building at the end`);
+    assert.doesNotMatch(svg, /data-route|class="extra"|clipPath id="clip/, `${sc.place}: no vehicle or route`);
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length, 'unique ids');
+  });
+});
+
+test('tripDots shows where you are along the 20 trips: done, here, to come', () => {
+  assert.deepEqual(A.tripDots(1), ['here', ...Array(19).fill('next')]);
+  assert.deepEqual(A.tripDots(3), ['done', 'done', 'here', ...Array(17).fill('next')]);
+  assert.deepEqual(A.tripDots(20), [...Array(19).fill('done'), 'here']);
+  assert.deepEqual(A.tripDots(40), A.tripDots(20));
+  assert.deepEqual(A.tripDots(NaN), A.tripDots(1));
+});
+
+test('the progress bar is the journey: the traveller moves along the trail as points grow', () => {
+  A.SCENES.forEach((sc, i) => {
+    const pts = [0, 0.25, 0.5, 0.75, 1].map(p => A.trackPoint(sc, p));
+    for (let k = 1; k < pts.length; k++) { assert.ok(pts[k].x > pts[k - 1].x, `${sc.place} moves on`); assert.equal(pts[k].k, pts[0].k, `${sc.place} stays the same size on a flat path`); }
+    const end = pts[4]; assert.ok(end.x > 150 && end.x < 195, `${sc.place} ends by the building: ${end.x},${end.y}`);
+    const a = A.move(i + 1, 0), b = A.move(i + 1, 1); assert.notEqual(a.css, b.css); assert.ok(b.dash > a.dash);
+  });
+  assert.deepEqual(A.move(3, 7), A.move(3, 1)); assert.deepEqual(A.move(3, -2), A.move(3, 0)); assert.deepEqual(A.move(3, NaN), A.move(3, 0));
+});
+
+test('the scene draws the way travelled as a trail line and says how far along you are', () => {
+  const at = p => A.avatarSvg({ level: 5, progress: p });
+  assert.match(at(0.5), /class="roadclip"[^>]*style="width:\d/);
+  assert.notEqual(at(0).match(/class="mover" style="([^"]+)"/)[1], at(1).match(/class="mover" style="([^"]+)"/)[1]);
+  assert.match(at(0.5), /<title>[^<]*50% of the way to level 6/);
+  assert.doesNotMatch(A.avatarSvg({ level: 3 }), /of the way/, 'no progress, no claim');
+  assert.match(A.avatarSvg({ level: 3, progress: 1 }), /<title>[^<]*100% of the way to level 4/);
+});
+
+test('the progress runs level across the picture, left to right', () => {
+  A.SCENES.forEach(sc => {
+    const a = A.trackPoint(sc, 0), b = A.trackPoint(sc, 1);
+    assert.ok(b.x - a.x > 120, `${sc.place}: crosses the screen (${a.x} to ${b.x})`);
+    assert.equal(a.y, b.y, `${sc.place}: stays level`);
+    assert.ok(a.x < 40, `${sc.place}: starts on the left`);
+  });
+});
+test('no background at all: just the traveller, the circles and the place\'s structure', () => {
+  A.SCENES.forEach((sc, i) => {
+    const svg = A.avatarSvg({ level: i + 1, hour: 22 });
+    assert.doesNotMatch(svg, /class="(sun|moon|cloud|peaks|mist|stars)"|linearGradient|feGaussianBlur|<rect width="320" height="190"/, `${sc.place}: no sky, hills, mist or ground`);
+    assert.match(svg, /class="end"[^>]*stroke="#1e2b2f"/, `${sc.place}: structure in the app's icon style (tint fills, ink outline)`);
+  });
+});
+
+test('each place has its own country\'s landmark, detailed, sitting on top of the last few circles', () => {
+  const countries = ['England', 'France', 'Italy', 'Greece', 'Egypt', 'India', 'China', 'Australia', 'Brazil', 'USA', 'Spain', 'UAE', 'USA', 'Japan', 'Cambodia', 'Jordan', 'Peru', 'Italy', 'England', 'Russia'];
+  assert.deepEqual(A.SCENES.map(sc => sc.country), countries);
+  assert.deepEqual(A.SCENES.map(sc => sc.landmark), ['Big Ben', 'the Eiffel Tower', 'the Colosseum', 'the Parthenon', 'the Great Pyramids', 'the Taj Mahal', 'the Great Wall', 'the Opera House', 'Christ the Redeemer', 'the Statue of Liberty', 'the Sagrada Família', 'the Burj Khalifa', 'the Golden Gate Bridge', 'Mount Fuji', 'Angkor Wat', 'the Treasury at Petra', 'Machu Picchu', 'the Leaning Tower', 'Stonehenge', 'St Basil’s Cathedral']);
+  A.SCENES.forEach((sc, i) => {
+    assert.ok(sc.land.length > 550, `${sc.place}: detailed (${sc.land.length})`);
+    const svg = A.avatarSvg({ level: i + 1 });
+    const m = svg.match(/class="end" transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"/);
+    assert.ok(m && +m[3] === 0.75, `${sc.place}: 25% smaller than full size`); assert.equal(+m[2], 152, 'its base is on top of the circles');
+    assert.ok(+m[1] >= A.DOTS[5] && +m[1] <= A.DOTS[9], `${sc.place}: over the last few circles`);
+    assert.match(svg, new RegExp(`trip to ${sc.landmark} in ${sc.place}, ${sc.country}`));
+  });
+});
+test('the progress bar is ten small circles; the traveller stands on top and the ones behind them fill in', () => {
+  const at = p => A.avatarSvg({ level: 3, progress: p });
+  const clip = p => +at(p).match(/class="roadclip"[^>]*style="width:([\d.]+)px/)[1];
+  assert.ok(clip(0) < clip(0.5) && clip(0.5) < clip(1), 'fills as points grow');
+  assert.equal((at(0.5).match(/<circle class="dot"/g) || []).length, 10, 'ten circles');
+  assert.equal((at(0.5).match(/<circle class="dotfill"/g) || []).length, 10);
+  assert.match(at(0.5), /class="dotfill"[^>]*r="4\.5"/, 'small circles');
+  [0, 0.5, 1].forEach(p => { const m = A.move(3, p), q = A.trackPoint(A.sceneFor(3), p); assert.equal(q.y, 152, 'feet on the top of the circles'); assert.ok(m.x < q.x); });
+  A.SCENES.forEach((sc, i) => assert.match(A.avatarSvg({ level: i + 1, progress: 0.5 }), /class="roadclip"/));
+});
+
+test('the level-up card is a little cut scene of a touristy activity at the landmark', () => {
+  assert.equal(A.ACTS.length, A.SCENES.length);
+  const kinds = new Set(['sip', 'eat', 'snap', 'swing', 'climb', 'walk', 'surf', 'dance', 'bow', 'wave', 'lean']);
+  A.SCENES.forEach((sc, i) => {
+    const a = A.ACTS[i];
+    assert.ok(kinds.has(a.kind), `${sc.place}: ${a.kind}`); assert.ok(a.say && a.say.length > 8, 'says what they do');
+    const svg = A.levelUpScene({ level: i + 1, title: 'Nomad', name: 'Sam' });
+    assert.match(svg, /class="lvscene"/); assert.match(svg, new RegExp(`class="actor act-${a.kind}`)); assert.match(svg, /class="end"/);
+    assert.match(svg, /class="enter"/, 'walks into the shot first');
+    assert.match(svg, new RegExp(`<title>[^<]*Sam[^<]*Nomad[^<]*${a.say.replace(/[()]/g, '')}`), 'described in words');
+    assert.equal((svg.match(/class="av[ "]/g) || []).length, 1, 'one traveller');
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length);
+    if (a.prop) assert.match(svg, new RegExp(`class="prop prop-${a.prop}"`), `${sc.place}: holds ${a.prop}`);
+    if (a.fx) assert.match(svg, new RegExp(`class="fx fx-${a.fx}"`), `${sc.place}: ${a.fx}`);
+  });
+  assert.match(A.ACTS[1].say, /croissant/i); assert.equal(A.ACTS[1].kind, 'eat'); assert.equal(A.ACTS[1].prop, 'croissant');
+  assert.equal(A.ACTS[2].kind, 'swing', 'swings a stick at the Colosseum'); assert.match(A.levelUpScene({ level: 3 }), /class="staff"/);
+  assert.equal(A.ACTS[11].kind, 'climb', 'climbs the Burj Khalifa'); assert.match(A.levelUpScene({ level: 2 }), /class="skyline"/, 'with the city behind');
+  assert.ok(new Set(A.ACTS.map(a => a.say)).size === 20, 'a different activity each level');
+  assert.match(A.levelUpScene({ level: 99 }), /class="lvscene"/, 'past the last level keeps the last scene');
+  assert.match(A.levelUpScene({ level: NaN, name: '<b>x</b>' }), /&lt;b&gt;x/);
 });

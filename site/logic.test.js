@@ -149,10 +149,11 @@ test('levelInfo: level 1 is 0-100, each next level needs 1.5x more points', () =
   assert.equal(L.levelInfo(475).to, 475 + 338); // 337.5 rounded
 });
 
-test('tierFor names ranks by level', () => {
-  assert.equal(L.tierFor(1).name, 'Day tripper');
-  assert.equal(L.tierFor(3).name, 'Explorer');
-  assert.equal(L.tierFor(12).name, 'Legend');
+test('every level has its own title, from Day tripper to Mystic Wanderer to Legend', () => {
+  const names = Array.from({ length: 20 }, (_, i) => L.tierFor(i + 1).name);
+  assert.equal(new Set(names).size, 20, 'twenty different titles');
+  assert.equal(names[0], 'Day tripper'); assert.equal(names[1], 'Nomad'); assert.equal(names[15], 'Mystic Wanderer'); assert.equal(names[19], 'Legend');
+  assert.equal(L.tierFor(45).name, 'Legend', 'past the last level stays Legend'); assert.equal(L.tierFor(0).name, 'Day tripper'); assert.equal(L.tierFor(NaN).name, 'Day tripper');
 });
 
 test('travelStats counts activities too', () => {
@@ -1083,8 +1084,8 @@ test('placeRows picks real places from a saved itinerary for the places database
 test('levelGain says how many points a check-in earned and whether you levelled up', () => {
   const g = L.levelGain(80, 130);
   assert.equal(g.gained, 50); assert.equal(g.points, 130); assert.equal(g.up, true); assert.equal(g.before.level, 1); assert.equal(g.after.level, 2);
-  assert.equal(g.newTier, null, 'level 2 is still a Day tripper');
-  const t = L.levelGain(240, 260); assert.equal(t.after.level, 3); assert.equal(t.newTier, 'Explorer', 'a new title at level 3');
+  assert.equal(g.newTier, 'Nomad', 'a new title at level 2');
+  const t = L.levelGain(240, 260); assert.equal(t.after.level, 3); assert.equal(t.newTier, 'Drifter', 'a new title at level 3');
   const same = L.levelGain(10, 40); assert.equal(same.up, false); assert.equal(same.gained, 30);
   assert.equal(L.levelGain(50, 50).gained, 0);
   assert.equal(L.levelGain(90, 40).gained, 0, 'never negative');
