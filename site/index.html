@@ -128,6 +128,7 @@ section.blk{margin-bottom:32px}
 .news p{margin:2px 0}.news .pill{margin-left:6px;font-size:12px}.upbody,.news .meta{white-space:pre-line}#updDlg{text-align:center;max-width:420px}#updDlg h2{margin:10px 0 6px}#updDlg .btn{margin-top:14px}
 .upbadge{font-size:40px;line-height:1;animation:upPop .6s cubic-bezier(.3,1.6,.5,1) both}@keyframes upPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){.upbadge{animation:none}}
+.authapp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.authapp p{flex:1 1 180px}.authapp[hidden]{display:none}
 .note time{font-size:12px}.noticesTop{display:flex;justify-content:flex-end;margin:0 0 2px}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .steps{display:flex;gap:6px;list-style:none;padding:0;margin:18px 0 10px;flex-wrap:wrap;counter-reset:s}
@@ -531,6 +532,7 @@ body.hasnav .toast{bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom))
   <div class="wrap" style="max-width:480px;padding-top:40px">
     <h1 id="h-auth" tabindex="-1">Plan trips together</h1>
     <p class="meta" style="margin:8px 0 20px" id="authSub">Sign in or create an account to save trips, add friends and vote on plans.</p>
+    <div class="panel authapp" id="authApp" hidden><span aria-hidden="true">📲</span><p class="meta" id="authAppTxt"></p><button class="btn sm go" type="button" id="authAppBtn" hidden>Install Traveller</button></div>
     <div class="panel">
       <div class="tabs" role="tablist" aria-label="Account"><button role="tab" id="t-in" aria-controls="f-in" aria-selected="true">Sign in</button><button role="tab" id="t-up2" aria-controls="f-up" aria-selected="false" tabindex="-1">Create account</button></div>
       <form id="f-in" role="tabpanel" aria-labelledby="t-in" novalidate>

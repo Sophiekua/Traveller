@@ -14,7 +14,14 @@
     : ios ? 'To install, tap Share, then Add to Home Screen.' : 'Some browsers let you install Traveller from their menu.';
   // base64url VAPID key to the bytes pushManager.subscribe() wants.
   function keyBytes(s) { const b = String(s).replace(/-/g, '+').replace(/_/g, '/'), bin = atob(b + '='.repeat((4 - b.length % 4) % 4)); return Uint8Array.from(bin, c => c.charCodeAt(0)); }
-  const P = { isIOS, alertState, installText, keyBytes };
+  const isAndroid = ua => /Android/.test(ua);
+  // The notice on the sign-in screen: the install step for this device, or nothing inside the installed app.
+  function loginNotice({ ios, android, installed, canPrompt }) {
+    if (installed) return null;
+    if (canPrompt) return { text: 'Get the Traveller app for quick access and alerts.', button: 'Install Traveller' };
+    return { button: null, text: ios ? 'Get the Traveller app: tap Share, then Add to Home Screen.' : android ? 'Get the Traveller app: open your browser menu, then tap Install app.'
+      : 'Get the Traveller app: look for the install icon in your browser’s address bar, or its menu.' }; }
+  const P = { isIOS, isAndroid, loginNotice, alertState, installText, keyBytes };
   if (typeof module !== 'undefined') { module.exports = P; return; }
   root.PWA = P;
 
@@ -36,6 +43,8 @@
   }
 
   async function paint() {
+    const ln = $('authApp'); if (ln) { const n = loginNotice({ ios, android: isAndroid(nav.userAgent), installed: installed(), canPrompt: !!prompt }); ln.hidden = !n;
+      if (n) { $('authAppTxt').textContent = n.text; $('authAppBtn').hidden = !n.button; } }
     const panel = $('prApp'); if (!panel) return;
     const it = $('appInstall'), live = !!(root.DB && root.DB.pushSave && root.DB.user);
     $('appInstallTxt').textContent = installText({ ios, installed: installed(), canPrompt: !!prompt });
@@ -67,7 +76,7 @@
 
   document.addEventListener('click', e => {
     if (e.target.closest('#pushBtn')) toggleAlerts();
-    else if (e.target.closest('#appInstall')) P.install();
+    else if (e.target.closest('#appInstall, #authAppBtn')) P.install();
   });
   root.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; paint(); });
   root.addEventListener('appinstalled', () => { prompt = null; paint(); });

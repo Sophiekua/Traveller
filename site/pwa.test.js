@@ -57,3 +57,14 @@ test('manifest: installable, standalone, all icons exist, maskable icon included
 test('every file the service worker stores exists', () => {
   for (const p of require('./sw.js').SHELL) if (p !== '/') assert.ok(fs.existsSync(path.join(__dirname, p)), p);
 });
+
+test('login notice: the right install step for each device, and nothing inside the installed app', () => {
+  const n = o => P.loginNotice({ ios: false, android: false, installed: false, canPrompt: false, ...o });
+  assert.deepEqual(n({ canPrompt: true }), { text: 'Get the Traveller app for quick access and alerts.', button: 'Install Traveller' });
+  assert.deepEqual(n({ ios: true }), { text: 'Get the Traveller app: tap Share, then Add to Home Screen.', button: null });
+  assert.deepEqual(n({ android: true }), { text: 'Get the Traveller app: open your browser menu, then tap Install app.', button: null });
+  assert.deepEqual(n({}), { text: 'Get the Traveller app: look for the install icon in your browser’s address bar, or its menu.', button: null });
+  assert.equal(n({ installed: true, canPrompt: true }), null);
+  assert.equal(P.isAndroid(ANDROID), true);
+  assert.equal(P.isAndroid(IPHONE), false);
+});
