@@ -8,9 +8,22 @@ const fs = require('node:fs');
 // cities already defined in app.js
 const html = fs.readFileSync(__dirname + '/app.js', 'utf8');
 const BASE = [...html.match(/const CITIES = \[(.*?)\]\.concat/s)[1].matchAll(/\['([a-z]+)','[^']+','[^']+',(-?[\d.]+),(-?[\d.]+)\]/g)].map(m => ({ id: m[1], lat: +m[2], lon: +m[3] }));
+const BASE_NAMES = [...html.match(/const CITIES = \[(.*?)\]\.concat/s)[1].matchAll(/\['([a-z]+)','([^']+)','([^']+)'/g)].map(m => [m[1], m[2], m[3]]);
 const ALL = [...BASE, ...MORE_CITIES.map(([id, , , lat, lon]) => ({ id, lat, lon }))];
 const KINDS = ['food', 'sight', 'nature', 'activity', 'workshop'];
 const km = (a, b) => { const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+
+test('destination list has 100+ more cities, each named with a country and no repeats', () => {
+  assert.ok(MORE_CITIES.length >= 150, 'expected 150+ extra cities, got ' + MORE_CITIES.length);
+  const seen = new Set();
+  for (const [id, name, country] of MORE_CITIES) {
+    assert.ok(name && country && name.length <= 30 && country.length <= 30, id);
+    const k = (name + '|' + country).toLowerCase();
+    assert.ok(!seen.has(k), 'repeated city ' + k); seen.add(k);
+  }
+  const nameOf = new Map(BASE_NAMES.map(([id, n, c]) => [id, [n, c]]));
+  for (const [id, n, c] of MORE_CITIES) assert.ok(!nameOf.has(id) && ![...nameOf.values()].some(v => v[0] === n && v[1] === c), 'already in app.js: ' + id);
+});
 
 test('app.js cities were found', () => assert.ok(BASE.length > 40));
 
