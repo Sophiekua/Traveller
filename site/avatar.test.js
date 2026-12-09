@@ -10,7 +10,7 @@ test('every level has a trip: a different place and a different way of travellin
   const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(A.sceneFor);
   assert.equal(new Set(s.map(x => x.place)).size, 10);
   assert.equal(new Set(s.map(x => x.mode)).size, 10);
-  s.forEach(x => { assert.ok(x.land && x.ride, `${x.place} needs drawings`); assert.match(x.sky, /^#[0-9a-f]{6}$/); });
+  s.forEach(x => { assert.ok(x.land && x.ride, `${x.place} needs drawings`); assert.equal(x.sky, undefined, `${x.place}: no coloured sky`); });
 });
 
 test('levels past the last trip keep the last trip; bad levels start at the first', () => {
@@ -152,8 +152,8 @@ test('tripDots shows where you are along the 10 trips: done, here, to come', () 
 test('the progress bar is the journey: the traveller moves along the trail as points grow', () => {
   A.SCENES.forEach((sc, i) => {
     const pts = [0, 0.25, 0.5, 0.75, 1].map(p => A.trackPoint(sc, p));
-    for (let k = 1; k < pts.length; k++) { assert.ok(pts[k].x > pts[k - 1].x, `${sc.place} moves on`); assert.ok(pts[k].k < pts[k - 1].k, `${sc.place} gets further away`); }
-    const end = pts[4]; assert.ok(end.x > 195 && end.y > 75 && end.y < 135, `${sc.place} ends near the place: ${end.x},${end.y}`);
+    for (let k = 1; k < pts.length; k++) { assert.ok(pts[k].x > pts[k - 1].x, `${sc.place} moves on`); assert.equal(pts[k].k, pts[0].k, `${sc.place} stays the same size on a flat path`); }
+    const end = pts[4]; assert.ok(end.x > 230 && end.y > 40 && end.y < 175, `${sc.place} ends near the place: ${end.x},${end.y}`);
     const a = A.move(i + 1, 0), b = A.move(i + 1, 1); assert.notEqual(a.css, b.css); assert.ok(b.dash > a.dash);
   });
   assert.deepEqual(A.move(3, 7), A.move(3, 1)); assert.deepEqual(A.move(3, -2), A.move(3, 0)); assert.deepEqual(A.move(3, NaN), A.move(3, 0));
@@ -166,4 +166,22 @@ test('the scene draws the way travelled as a trail line and says how far along y
   assert.match(at(0.5), /<title>[^<]*50% of the way to level 4/);
   assert.doesNotMatch(A.avatarSvg({ level: 3 }), /of the way/, 'no progress, no claim');
   assert.match(A.avatarSvg({ level: 3, progress: 1 }), /<title>[^<]*100% of the way to level 4/);
+});
+
+test('the path runs horizontally across the picture and the sky has no colour', () => {
+  A.SCENES.forEach(sc => {
+    const a = A.trackPoint(sc, 0), b = A.trackPoint(sc, 1);
+    assert.ok(b.x - a.x > 170, `${sc.place}: crosses the screen (${a.x} to ${b.x})`);
+    assert.ok(Math.abs(b.y - a.y) < 25, `${sc.place}: stays level (${a.y} to ${b.y})`);
+    assert.ok(a.x < 90, `${sc.place}: starts on the left`);
+  });
+  [6, 12, 18, 22].forEach(hour => { const svg = A.avatarSvg({ level: 4, hour }); assert.doesNotMatch(svg, /id="sky/, 'no sky gradient'); assert.match(svg, /<rect width="320" height="190" fill="#ffffff"/, 'plain paper sky'); });
+});
+
+test('vehicles are drawn by hand: a loose wash and wobbly double ink lines, not flat vector shapes', () => {
+  A.SCENES.forEach((sc, i) => {
+    const svg = A.avatarSvg({ level: i + 1 });
+    assert.match(svg, /class="wash"/, `${sc.place}: wash`); assert.equal((svg.match(/class="ink"/g) || []).length, 2, `${sc.place}: two ink passes`);
+    assert.match(svg, /<filter id="hand\d+"/);
+  });
 });
