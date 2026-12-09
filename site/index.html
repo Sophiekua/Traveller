@@ -453,8 +453,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 /* Avatar, coins and shop */
 .avcard{display:grid;gap:10px;margin-bottom:16px}
 .avpic{position:relative}.avcard .avpic svg{border:0;border-radius:0}.avcard .avmeta{margin-top:2px}#avCoins{margin:10px 0 4px}.avpic svg,.shopprev svg{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
-.avmeta{display:flex;justify-content:space-between;align-items:center;gap:10px}.avwhere{font:700 15px 'Plus Jakarta Sans',sans-serif;text-transform:capitalize}
-.pips{display:flex;gap:6px;align-items:center;min-height:16px}.pips i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--act)}.pips .done{background:var(--act)}.pips .here{width:11px;height:11px;background:var(--sun);border-color:var(--sun)}
+.avcard{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center}.avcard .avpic{grid-column:2}.avmeta{display:contents}.avwhere{grid-column:1;grid-row:2;font:700 15px 'Plus Jakarta Sans',sans-serif;text-transform:capitalize}
+.pips{grid-column:2;grid-row:2;display:flex;justify-content:space-between;align-items:center;min-height:16px}.pips i{width:8px;height:8px;border-radius:50%;background:var(--line);transition:background-color .35s ease calc(var(--i) * .22s)}.pips .on{background:var(--sun)}
 .coinbar{display:flex;align-items:center;gap:8px}.coinbar .coinrow{margin:0 auto 0 0;font-size:18px}.coin{width:22px;height:22px;flex:none}.btn .coin{width:18px;height:18px;margin-right:4px}
 .coinbar .btn.go{display:inline-flex;align-items:center;gap:6px}
 .earn ul{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px}.earn li{display:flex;justify-content:space-between;gap:10px;font-size:14px}.earn li b{color:#8a5a00}.earn[hidden]{display:none}

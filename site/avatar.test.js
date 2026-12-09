@@ -126,19 +126,22 @@ test('every trip is a journey on foot: one small traveller standing on the circl
   });
 });
 
-test('tripDots shows where you are along the 20 trips: done, here, to come', () => {
-  assert.deepEqual(A.tripDots(1), ['here', ...Array(19).fill('next')]);
-  assert.deepEqual(A.tripDots(3), ['done', 'done', 'here', ...Array(17).fill('next')]);
-  assert.deepEqual(A.tripDots(20), [...Array(19).fill('done'), 'here']);
-  assert.deepEqual(A.tripDots(40), A.tripDots(20));
-  assert.deepEqual(A.tripDots(NaN), A.tripDots(1));
+test('the ten circles under the picture fill orange as far as the traveller has walked', () => {
+  assert.equal(A.PIPS, 10); assert.ok(A.pipX(0) < 10 && A.pipX(9) > 310, 'they span the picture');
+  A.SCENES.forEach((sc, i) => {
+    const n = p => A.litCount(i + 1, p);
+    assert.ok(n(0) <= n(0.25) && n(0.25) <= n(0.5) && n(0.5) <= n(0.75) && n(0.75) <= n(1), 'never goes backwards');
+    assert.ok(n(0) <= 1 && n(1) >= 5 && n(1) <= 8, `${sc.place}: ends before the last few circles under the landmark (${n(1)})`);
+    for (let k = 0; k < n(0.6); k++) assert.ok(A.pipX(k) <= A.trackPoint(sc, 0.6).x, 'only circles behind the traveller light up');
+  });
+  assert.equal(A.litCount(3, NaN), A.litCount(3, 0)); assert.equal(A.litCount(3, 9), A.litCount(3, 1));
 });
 
 test('the progress bar is the journey: the traveller moves along the trail as points grow', () => {
   A.SCENES.forEach((sc, i) => {
     const pts = [0, 0.25, 0.5, 0.75, 1].map(p => A.trackPoint(sc, p));
     for (let k = 1; k < pts.length; k++) { assert.ok(pts[k].x > pts[k - 1].x, `${sc.place} moves on`); assert.equal(pts[k].k, pts[0].k, `${sc.place} stays the same size on a flat path`); }
-    const end = pts[4]; assert.ok(end.x > 150 && end.x < 195, `${sc.place} ends by the building: ${end.x},${end.y}`);
+    const end = pts[4]; assert.ok(end.x > 180 && end.x < 225, `${sc.place} ends by the building: ${end.x},${end.y}`);
     const a = A.move(i + 1, 0), b = A.move(i + 1, 1); assert.notEqual(a.css, b.css); assert.ok(b.dash > a.dash);
   });
   assert.deepEqual(A.move(3, 7), A.move(3, 1)); assert.deepEqual(A.move(3, -2), A.move(3, 0)); assert.deepEqual(A.move(3, NaN), A.move(3, 0));
@@ -177,7 +180,7 @@ test('each place has its own country\'s landmark, detailed, sitting on top of th
     const svg = A.avatarSvg({ level: i + 1 });
     const m = svg.match(/class="end" transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"/);
     assert.ok(m && +m[3] === 0.75, `${sc.place}: 25% smaller than full size`); assert.ok(+m[2] >= 150 && +m[2] <= 154, 'its base is the bottom edge');
-    assert.ok(+m[1] >= A.DOTS[5] && +m[1] <= A.DOTS[9], `${sc.place}: over the last few circles`);
+    assert.ok(+m[1] >= 245 && +m[1] <= 280, `${sc.place}: over the last few trip dots, at the right end`);
     assert.match(svg, new RegExp(`trip to ${sc.landmark} in ${sc.place}, ${sc.country}`));
   });
 });

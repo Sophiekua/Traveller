@@ -1854,16 +1854,17 @@ const AVSEEN = {};
 function paintAvatar(level, mine, h, name, progress = 0) { const box = $('#avCard'); if (!box) return; if (mine) { AVLV = level; AVPROG = progress; }
   // The progress bar is the trip itself: show where the traveller was last time, then let them walk on to where they are now.
   const key = (mine ? '~' : h) + ':' + level, from = key in AVSEEN ? AVSEEN[key] : progress; AVSEEN[key] = progress;
-  const sc = AV.sceneFor(level), look = mine ? (COINS ? COINS.look : {}) : (LOOKS[h] || {}), dots = AV.tripDots(level);
+  const sc = AV.sceneFor(level), look = mine ? (COINS ? COINS.look : {}) : (LOOKS[h] || {});
+  const pips = n => Array.from({length: AV.PIPS}, (_, i) => `<i${i < n ? ' class="on"' : ''} style="--i:${i}"></i>`).join('');
   const coins = !mine ? '' : !LIVE ? '<p class="meta">Sign in to earn coins and dress up your traveller.</p>' : !COINS ? '<p class="meta">Counting your coins…</p>' :
     `<div class="coinbar"><p class="coinrow" aria-label="${coinsN(COINS.coins)}">${COIN}<b>${COINS.coins.toLocaleString()}</b></p>
       <button class="btn icon" type="button" id="earnBtn" aria-expanded="${earnOpen}" aria-controls="earnList" aria-label="How to earn coins">${ICON_INFO}</button>
       <button class="btn go" type="button" id="shopOpen" aria-haspopup="dialog" aria-label="Shop for your traveller">${ICON_BAG}<span>Shop</span></button></div>
     <div class="earn" id="earnList"${earnOpen ? '' : ' hidden'}><ul>${Object.values(AV.COIN_RULES).map(r => `<li><span>${E(r.label)}</span><b>+${r.coins}</b></li>`).join('')}</ul><p class="hint">Each place earns once. Up to ${AV.DAILY_CAP} coins a day (${COINS.today} so far).</p></div>`;
   box.innerHTML = `<div class="avpic">${AV.avatarSvg({level, look, name: mine ? 'You' : name, hour: hourNow(), progress: from})}</div>` +
-    `<div class="avmeta"><span class="avwhere">${E(sc.place)}</span><div class="pips" role="img" aria-label="Trip ${Math.min(level, dots.length)} of ${dots.length}">${dots.map(d => `<i class="${d}"></i>`).join('')}</div></div>`;
+    `<div class="avmeta"><span class="avwhere">${E(sc.place)}</span><div class="pips" role="img" aria-label="${Math.round(from * 100)}% of the way to level ${level + 1}">${pips(AV.litCount(level, from))}</div></div>`;
   const cb = $('#avCoins'); if (cb) cb.innerHTML = coins;
-  if (from !== progress) requestAnimationFrame(() => requestAnimationFrame(() => { const m = AV.move(level, progress), g = box.querySelector('.mover'); if (g) g.style.transform = m.css; })); }
+  if (from !== progress) requestAnimationFrame(() => requestAnimationFrame(() => { const m = AV.move(level, progress), g = box.querySelector('.mover'), n = AV.litCount(level, progress); if (g) g.style.transform = m.css; box.querySelectorAll('.pips i').forEach((d, i) => d.classList.toggle('on', i < n)); })); }
 document.addEventListener('click', e => { const b = e.target.closest('#earnBtn'); if (!b) return; earnOpen = !earnOpen; b.setAttribute('aria-expanded', earnOpen); $('#earnList').hidden = !earnOpen; });
 // Ask the database for your coins; if they went up since last time, say so.
 async function coinCheck() { if (!LIVE || !window.DB || !DB.myCoins) return; const before = COINS ? COINS.coins : null;
