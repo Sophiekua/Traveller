@@ -126,16 +126,6 @@ test('every trip is a journey on foot: one small traveller standing on the circl
   });
 });
 
-test('the scene follows the time of day: sun, low sun at dusk, moon at night', () => {
-  const at = hour => A.avatarSvg({ level: 3, hour });
-  assert.match(at(12), /data-phase="day"[\s\S]*class="sun"/); assert.doesNotMatch(at(12), /class="moon"/);
-  assert.match(at(18), /data-phase="dusk"/); assert.match(at(18), /class="sun"/);
-  assert.match(at(23), /data-phase="night"[\s\S]*class="moon"/); assert.doesNotMatch(at(23), /class="sun"/);
-  assert.match(at(3), /data-phase="night"/);
-  assert.match(A.avatarSvg({ level: 3 }), /data-phase="day"/, 'daytime when no hour is given');
-  assert.match(at('x'), /data-phase="day"/); assert.match(at(-5), /data-phase="day"/);
-});
-
 test('tripDots shows where you are along the 10 trips: done, here, to come', () => {
   assert.deepEqual(A.tripDots(1), ['here', ...Array(9).fill('next')]);
   assert.deepEqual(A.tripDots(3), ['done', 'done', 'here', ...Array(7).fill('next')]);
@@ -148,7 +138,7 @@ test('the progress bar is the journey: the traveller moves along the trail as po
   A.SCENES.forEach((sc, i) => {
     const pts = [0, 0.25, 0.5, 0.75, 1].map(p => A.trackPoint(sc, p));
     for (let k = 1; k < pts.length; k++) { assert.ok(pts[k].x > pts[k - 1].x, `${sc.place} moves on`); assert.equal(pts[k].k, pts[0].k, `${sc.place} stays the same size on a flat path`); }
-    const end = pts[4]; assert.ok(end.x > 190 && end.x < 235, `${sc.place} ends by the building: ${end.x},${end.y}`);
+    const end = pts[4]; assert.ok(end.x > 150 && end.x < 195, `${sc.place} ends by the building: ${end.x},${end.y}`);
     const a = A.move(i + 1, 0), b = A.move(i + 1, 1); assert.notEqual(a.css, b.css); assert.ok(b.dash > a.dash);
   });
   assert.deepEqual(A.move(3, 7), A.move(3, 1)); assert.deepEqual(A.move(3, -2), A.move(3, 0)); assert.deepEqual(A.move(3, NaN), A.move(3, 0));
@@ -163,33 +153,25 @@ test('the scene draws the way travelled as a trail line and says how far along y
   assert.match(A.avatarSvg({ level: 3, progress: 1 }), /<title>[^<]*100% of the way to level 4/);
 });
 
-test('the path runs horizontally across the picture and the sky has no colour', () => {
+test('the progress runs level across the picture, left to right', () => {
   A.SCENES.forEach(sc => {
     const a = A.trackPoint(sc, 0), b = A.trackPoint(sc, 1);
-    assert.ok(b.x - a.x > 170, `${sc.place}: crosses the screen (${a.x} to ${b.x})`);
-    assert.ok(Math.abs(b.y - a.y) < 25, `${sc.place}: stays level (${a.y} to ${b.y})`);
-    assert.ok(a.x < 90, `${sc.place}: starts on the left`);
+    assert.ok(b.x - a.x > 120, `${sc.place}: crosses the screen (${a.x} to ${b.x})`);
+    assert.equal(a.y, b.y, `${sc.place}: stays level`);
+    assert.ok(a.x < 40, `${sc.place}: starts on the left`);
   });
-  [6, 12, 18, 22].forEach(hour => { const svg = A.avatarSvg({ level: 4, hour }); assert.doesNotMatch(svg, /id="sky/, 'no sky gradient'); assert.match(svg, /<rect width="320" height="190" fill="#ffffff"/, 'plain paper sky'); });
 });
-
-test('clean flat shapes: no outlines on the scenery or vehicles, no wobble, no branch', () => {
+test('no background at all: just the traveller, the circles and the place\'s structure', () => {
   A.SCENES.forEach((sc, i) => {
-    const svg = A.avatarSvg({ level: i + 1 });
-    assert.match(svg, /<g fill="none" stroke="none"/, `${sc.place}: scenery has no outlines`);
-    assert.doesNotMatch(svg, /class="(ink|wash)"|feDisplacementMap|feTurbulence|stroke-dasharray/, `${sc.place}: shapes, not lines`);
-    assert.doesNotMatch(svg, /M-8 15C20 19/, `${sc.place}: no tree branch`);
+    const svg = A.avatarSvg({ level: i + 1, hour: 22 });
+    assert.doesNotMatch(svg, /class="(sun|moon|cloud|peaks|mist|stars)"|linearGradient|feGaussianBlur|<rect width="320" height="190"/, `${sc.place}: no sky, hills, mist or ground`);
+    assert.match(svg, /class="end"[^>]*stroke="#1e2b2f"/, `${sc.place}: structure in the app's icon style (tint fills, ink outline)`);
   });
 });
 
-test('it reads as a Chinese ink painting: misty mountains, with no seal', () => {
-  A.SCENES.forEach((sc, i) => {
-    const svg = A.avatarSvg({ level: i + 1 });
-    assert.match(svg, /class="peaks"/, `${sc.place}: mountains in ink wash`);
-    assert.doesNotMatch(svg, /class="seal"/, `${sc.place}: no seal`);
-  });
+test('the structure is big: at least a third of the picture high', () => {
+  A.SCENES.forEach((sc, i) => { const m = A.avatarSvg({ level: i + 1 }).match(/class="end" transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"/); assert.ok(m && +m[3] >= 1, sc.place); });
 });
-
 test('the progress bar is ten small circles; the traveller stands on top and the ones behind them fill in', () => {
   const at = p => A.avatarSvg({ level: 3, progress: p });
   const clip = p => +at(p).match(/class="roadclip"[^>]*style="width:([\d.]+)px/)[1];

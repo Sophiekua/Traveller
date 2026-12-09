@@ -1,5 +1,5 @@
 // Traveller avatar, coins and shop. Each level is a little traveller on a trip somewhere new, by a new way of travelling.
-// Drawings are plain SVG shapes in the site's own colours: flat, clean pastel shapes with no outlines and one orange accent.
+// Drawings are plain SVG shapes in the site's own colours: tinted shapes with a thin ink outline, like the app's icons, and one orange accent.
 // Coins are awarded and spent only by the database (see 20261209010000_coins_and_shop.sql); this file draws and explains.
 (function (root) {
   const K = '#1e2b2f', T = '#d4efe9', Y = '#fbefc6', L = '#e9e4fb', P = '#ffe4cc', S = '#f2994a', W = '#ffffff', SKY = '#e2f2ef', TINT = '#f1f6f5', ACT = '#0b7a7c', MIST = '#b8c2c4';
@@ -20,10 +20,10 @@
   const wheel = (x, y, r = 8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#56676c"/><circle cx="${x}" cy="${y}" r="${r / 2.6}" fill="${Y}"/>`;
   const SCENES = [
     { place: 'the Lake District', 
-      land: `<path d="M0 170c30-40 70-52 112-30 34-34 92-46 128-12 30-22 60-20 80-6" fill="#d6ecd0"/><path d="M196 150c12-8 30-8 42 0" stroke="#7fb3c9"/><path d="M262 165v-22l14-12 14 12v22z" fill="${W}"/><path d="M270 165v-10h12v10M276 131v-8" />`,
+      land: `<path d="M222 165v-34h62v34z" fill="${W}"/><path d="M214 131l39-30 39 30z" fill="${L}"/><path d="M270 118v-14h9v22" fill="${P}"/><path d="M244 165v-20h16v20z" fill="${Y}"/><rect x="230" y="140" width="10" height="10" rx="2" fill="${Y}"/><rect x="266" y="140" width="10" height="10" rx="2" fill="${Y}"/><path d="M300 165v-22"/><circle cx="300" cy="134" r="13" fill="${T}"/>`,
     },
     { place: 'Amsterdam', 
-      land: `<path d="M236 165V96l12-14 12 14v69z" fill="${P}"/><path d="M260 165V88l14-16 14 16v77z" fill="#f6c9b8"/><path d="M288 165v-62l11-12 11 12v62z" fill="${Y}"/>${win(242, 104)}${win(242, 124)}${win(267, 98)}${win(277, 98)}${win(267, 120)}${win(277, 120)}${win(293, 112)}<path d="M244 165v-14h8v14M270 165v-16h8v16" fill="#8a6a52"/><path d="M226 172c14-4 28 4 42 0s28 4 42 0" stroke="#7fb3c9"/>`,
+      land: `<path d="M236 165V96l12-14 12 14v69z" fill="${P}"/><path d="M260 165V88l14-16 14 16v77z" fill="#f6c9b8"/><path d="M288 165v-62l11-12 11 12v62z" fill="${Y}"/>${win(242, 104)}${win(242, 124)}${win(267, 98)}${win(277, 98)}${win(267, 120)}${win(277, 120)}${win(293, 112)}<path d="M244 165v-14h8v14M270 165v-16h8v16" fill="#8a6a52"/>`,
     },
     { place: 'Edinburgh', 
       land: `<path d="M220 165c6-26 24-40 50-42 22 2 40 18 46 42z" fill="#b9c4bf"/><path d="M236 124v-26h10v6h6v-6h10v6h6v-6h10v26z" fill="${L}"/><path d="M276 124V88h8v-6h4v6h8v36" fill="${L}"/><path d="M246 124v-10h8v10M286 102h4" /><path d="M292 82l4-10 4 10" fill="${S}"/>`,
@@ -41,10 +41,10 @@
       land: `<path d="M262 165v-34h36v34z" fill="${W}"/><path d="M256 131l24-14 24 14z" fill="#e07a5f"/><path d="M262 117l18-12 18 12z" fill="#2a9d8f"/><path d="M270 105l10-8 10 8z" fill="#e07a5f"/><path d="M280 97V80" stroke-width="2.2"/><path d="M226 165v-24h18v24z" fill="${Y}"/><path d="M222 141l13-10 13 10z" fill="#2a9d8f"/><path d="M235 131v-10"/><path d="M274 165v-16h12v16" fill="#8a6a52"/>`,
     },
     { place: 'Iceland', 
-      land: `<path d="M0 46c60-22 110 10 170-10s110-6 150-24" stroke="#7fd1a6" stroke-width="6" opacity=".55"/><path d="M196 165l26-56h40l24 34 20-16 14 38z" fill="#a9b4b8"/><path d="M226 109h36l-8 10h-20z" fill="${W}"/><path d="M262 143c-4 8-4 16 0 22" stroke="#9fd3ea" stroke-width="5"/><path d="M262 143v22" stroke="${W}" stroke-width="1.4"/>`,
+      land: `<path d="M196 165l26-56h40l24 34 20-16 14 38z" fill="#a9b4b8"/><path d="M226 109h36l-8 10h-20z" fill="${W}"/><path d="M262 143c-4 8-4 16 0 22" stroke="#9fd3ea" stroke-width="5"/><path d="M262 143v22" stroke="${W}" stroke-width="1.4"/>`,
     },
     { place: 'Cappadocia', 
-      land: `<path d="M206 165c2-30 8-46 16-50 8 4 12 22 14 50z" fill="#e7c9a2"/><path d="M216 117c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M242 165c2-38 8-58 18-62 10 4 14 26 16 62z" fill="#e7c9a2"/><path d="M254 105c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M282 165c1-24 6-36 12-38 6 2 10 14 12 38z" fill="#e7c9a2"/>${win(256, 130)}${win(222, 140)}<circle cx="270" cy="40" r="10" fill="#9d8df1"/><path d="M265 50l3 8h4l3-8" />`,
+      land: `<path d="M206 165c2-30 8-46 16-50 8 4 12 22 14 50z" fill="#e7c9a2"/><path d="M216 117c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M242 165c2-38 8-58 18-62 10 4 14 26 16 62z" fill="#e7c9a2"/><path d="M254 105c-2-8 14-8 12 0z" fill="#a77b5a"/><path d="M282 165c1-24 6-36 12-38 6 2 10 14 12 38z" fill="#e7c9a2"/>${win(256, 130)}${win(222, 140)}`,
     },
     { place: 'Mount Fuji', 
       land: `<path d="M176 165l52-70h28l52 70z" fill="#a9b8d6"/><path d="M228 95h28l12 16-9-4-7 6-8-6-7 6-8-6-9 4z" fill="${W}"/><path d="M286 165v-46" /><path d="M276 127h20l-4-6h-12zM276 143h20l-4-6h-12zM278 157h16l-3-6h-10z" fill="#e07a5f"/><circle cx="210" cy="152" r="6" fill="#f4b6c2" stroke="none"/><circle cx="200" cy="156" r="5" fill="#f4b6c2" stroke="none"/>`,
@@ -54,16 +54,16 @@
 
   // How each trip is staged: the traveller always walks, standing on the circles of the progress bar.
   const STAGE = [
-    { walk: { s: 0.36 }, hills: 0, ground: Y },
-    { walk: { s: 0.36 }, hills: 0, ground: SKY },
-    { walk: { s: 0.36 }, hills: 1, ground: TINT },
-    { walk: { s: 0.36 }, hills: 0, ground: Y },
-    { walk: { s: 0.36 }, hills: 2, ground: TINT },
-    { walk: { s: 0.36 }, hills: 0, ground: T },
-    { walk: { s: 0.36 }, hills: 0, ground: Y },
-    { walk: { s: 0.36 }, hills: 2, ground: TINT },
-    { walk: { s: 0.36 }, hills: 1, ground: P },
-    { walk: { s: 0.36 }, hills: 2, ground: TINT },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
+    { walk: { s: 0.3 } },
   ];
   SCENES.forEach((sc, i) => Object.assign(sc, STAGE[i]));
   const tripDots = lv => { const n = Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)); return SCENES.map((_, i) => i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'); };
@@ -163,12 +163,7 @@
   }
 
   // Scene pieces. Horizon at y 121 in a 320 x 190 picture.
-  const RIDGES = [['M-10 124C14 104 34 74 58 70C78 68 92 98 118 92C142 70 160 62 184 84C204 100 224 104 262 96C288 90 304 98 330 124Z', 'M-10 124C40 106 80 116 130 108C190 100 240 114 330 124Z'],
-    ['M-10 124C10 96 30 84 46 56C60 40 74 78 96 98C118 86 132 62 152 54C170 72 180 96 204 104C236 108 262 100 330 124Z', 'M-10 124C50 104 100 118 160 104C220 96 270 112 330 124Z'],
-    ['M-10 124C16 90 34 62 58 40C74 62 84 96 110 92C130 60 150 50 168 30C184 56 196 92 220 108C260 112 290 104 330 124Z', 'M-10 124C60 98 120 116 180 100C240 92 290 108 330 124Z']];
-  // Dry brush strokes down the hillsides, in the manner of ink landscape painting.
-  const TEX = 'M70 112l6 8M78 110l5 9M86 113l4 7M120 112l5 8M170 104l6 9M179 103l5 8M240 108l6 8M248 109l5 8M290 106l5 8';
-  const GROUND_TRACK = [[0, 152], [80, 152], [160, 152], [240, 152]];
+  const GROUND_TRACK = [[0, 152], [66, 152], [133, 152], [200, 152]];
   const bez = (c, t) => { const u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1].map(j => c.reduce((a, q, i) => a + w[i] * q[j], 0)); };
   const clamp01 = p => (typeof p === 'number' && p > 0 ? Math.min(1, p) : 0);
   const r2 = n => Math.round(n * 100) / 100;
@@ -187,39 +182,23 @@
   const dotsArt = (n, reach) => `<g>${DOTS.map(x => `<circle class="dot" cx="${x}" cy="156.5" r="4.5" fill="${L}"/>`).join('')}</g>` +
     `<clipPath id="prog${n}"><rect class="roadclip" x="0" y="0" height="190" style="width:${reach}px"/></clipPath><g clip-path="url(#prog${n})">${DOTS.map(x => `<circle class="dotfill" cx="${x}" cy="156.5" r="4.5" fill="${S}" opacity=".7"/>`).join('')}</g>`;
   // Hand-drawn look for the vehicles: a loose colour wash laid slightly off the lines, then two wobbly ink passes.
-  const flat = art => art.replace(/ stroke(?:-width|-dasharray)?="[^"]*"/g, '').replace(/fill="#ffffff"/g, `fill="${L}"`);
   let uid = 0;
-  const phaseOf = h => { const x = typeof h === 'number' && h >= 0 && h < 24 ? Math.floor(h) : 12; return x < 6 || x >= 20 ? 'night' : x >= 17 ? 'dusk' : 'day'; };
 
   // A trip scene with the traveller in it, as one picture with a text description for screen readers.
-  // hour (0 to 23) picks the time of day; progress (0 to 1) is how far along towards the next level, shown as the traveller's way along the trail.
+  // (hour is accepted for older callers and ignored: there is no sky any more.) progress (0 to 1) is how far along towards the next level, shown as the traveller's way along the trail.
   function avatarSvg({ level = 1, look = {}, name = '', hour, progress } = {}) {
-    const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {}, ph = phaseOf(hour), n = ++uid;
+    const lv = Math.max(1, Math.floor(level) || 1), sc = sceneFor(lv), l = look && typeof look === 'object' ? look : {}, n = ++uid;
     const worn = SLOTS.map(s => itemIn(s, l[s])).filter(Boolean), pet = itemIn('pet', l.pet), pose = itemIn('pose', l.pose), has = typeof progress === 'number';
     const desc = `${name ? name + ', ' : ''}level ${lv} traveller on a trip to ${sc.place}${worn.length ? ', with ' + worn.map(i => i.name.toLowerCase()).join(', ') : ''}${has ? `, ${Math.round(clamp01(progress) * 100)}% of the way to level ${lv + 1}` : ''}`;
-    const far = L, mid = T, [ridge, ridge2] = RIDGES[sc.hills];
     const fig = `<g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g>`;
     const mv = move(lv, progress);
-    const ride = `<g class="mover" style="transform:${mv.css}" stroke="${K}" stroke-opacity=".45" stroke-width="2.4"><ellipse cx="50" cy="134" rx="22" ry="3" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
-    const sun = ph === 'night' ? `<g class="moon"><circle cx="262" cy="34" r="7" fill="${Y}"/><circle cx="265.5" cy="31.5" r="6" fill="${W}" stroke="none"/></g><g fill="${Y}"><circle cx="40" cy="30" r="1.4"/><circle cx="96" cy="52" r="1.4"/><circle cx="180" cy="26" r="1.4"/><circle cx="300" cy="70" r="1.4"/><circle cx="220" cy="58" r="1.4"/></g>`
-      : `<circle cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="17" fill="${S}" stroke="none" opacity=".2" filter="url(#soft${n})"/><circle class="sun" cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="${ph === 'dusk' ? 9 : 6.5}" fill="${S}" stroke="none"/>`;
-    const defs = `<defs>` +
-      `<filter id="soft${n}" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>` +
-      `<linearGradient id="gr${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sc.ground}"/><stop offset="1" stop-color="${TINT}"/></linearGradient></defs>`;
-    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" data-phase="${ph}" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>${defs}` +
+    const ride = `<g class="mover" style="transform:${mv.css}" stroke="${K}" stroke-opacity=".7" stroke-width="2.4"><ellipse cx="50" cy="134" rx="22" ry="3" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
+    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
       `<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">` +
-      `<rect width="320" height="190" fill="${W}" stroke="none"/>${sun}` +
-      `<g class="cloud" fill="${L}" opacity=".7"><ellipse cx="52" cy="60" rx="22" ry="6"/><ellipse cx="64" cy="53" rx="12" ry="6"/><ellipse cx="206" cy="50" rx="20" ry="5.5"/><ellipse cx="216" cy="44" rx="11" ry="5.5"/></g>` +
-      `<g class="peaks" filter="url(#soft${n})" opacity=".8"><path d="${ridge}" fill="${far}" stroke="none"/></g>` +
-      `<ellipse class="mist" cx="90" cy="106" rx="90" ry="5" fill="${W}" stroke="none" opacity=".7" filter="url(#soft${n})"/>` +
-      `<g><path d="${ridge2}" fill="${mid}" stroke="none"/>` +
-      `</g>` +
-      `<path d="M-10 124C80 117 240 119 330 124V190H-10Z" fill="url(#gr${n})" stroke="none"/>` +
-      `<ellipse cx="276" cy="153" rx="42" ry="4" fill="${K}" stroke="none" opacity=".1"/><g class="end" transform="translate(86.4 33.2) scale(.72)">${flat(sc.land)}</g>` + dotsArt(n, trackPoint(sc, progress).x) +
-      `<ellipse class="mist" cx="170" cy="123" rx="170" ry="6" fill="${W}" stroke="none" opacity=".8" filter="url(#soft${n})"/>` + ride +
-      (pet ? `<g transform="translate(214 176) scale(.5)" stroke="${K}" stroke-opacity=".45" stroke-width="2" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
+      `<ellipse cx="255" cy="153" rx="52" ry="4" fill="${K}" stroke="none" opacity=".1"/>` +
+      `<g class="end" transform="translate(-33.2 -29.5) scale(1.1)" stroke="${K}" stroke-width="1.3">${sc.land}</g>` + dotsArt(n, trackPoint(sc, progress).x) + ride +
+      (pet ? `<g transform="translate(214 176) scale(.5)" stroke="${K}" stroke-opacity=".6" stroke-width="2" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
       (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(70, 46)}${sparkle(140, 60)}${sparkle(196, 40)}${sparkle(112, 30)}</g>` : '') +
-      `<g transform="translate(298 168)"><rect width="12" height="12" rx="2" fill="${S}" stroke="none"/><path d="M3.5 3.5h5M6 3.5v5.5M3.5 9h5" stroke="${W}" stroke-width="1.1"/></g>` +
       `</g></svg>`);
   }
 
