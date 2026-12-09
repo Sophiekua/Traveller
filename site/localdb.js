@@ -161,6 +161,9 @@
         s.tripPhotos = s.tripPhotos.filter(x => x !== r); save(); },
       async leave(tripId) { const u = me().id; s.votes = s.votes.filter(v => !(v.trip_id === tripId && v.user_id === u)); s.attendance = (s.attendance || []).filter(a => !(a.trip_id === tripId && a.user_id === u));
         s.removals = (s.removals || []).filter(r => !(r.trip_id === tripId && r.requested_by === u)); s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === u)); save(); },
+      // Site updates come from admins on the full site; this browser-only version has none.
+      async myUpdates() { return { seen_at: null, updates: [] }; },
+      async seenUpdates() {},
       async notices() { return copy((s.notices || []).filter(n => n.user_id === me().id && !n.read_at).reverse().slice(0, 20)); },
       async clearNotices() { const at = new Date().toISOString(); (s.notices || []).forEach(n => { if (n.user_id === me().id && !n.read_at) n.read_at = at; }); save(); },
       async readNotices(ids) { (s.notices || []).forEach(n => { if (ids.includes(n.id) && n.user_id === me().id) n.read_at = new Date().toISOString(); }); save(); },

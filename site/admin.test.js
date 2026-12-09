@@ -92,3 +92,15 @@ test('admin.html has a Reports tab with a status filter, and loads report.js for
   assert.match(html, /<label for="repShow">/);
   assert.ok(html.indexOf('src="report.js"') > -1 && html.indexOf('src="report.js"') < html.indexOf('src="admin.js"'));
 });
+
+test('updateProblem: a site update needs a type, a short title and details', () => {
+  const ok = { level: 'minor', title: 'Faster maps', body: 'Maps now load twice as fast.' };
+  assert.equal(K.updateProblem(ok), null);
+  assert.equal(K.updateProblem({ ...ok, level: 'huge' }), 'Choose major or minor.');
+  assert.equal(K.updateProblem({ ...ok, title: '  ' }), 'Add a title.');
+  assert.equal(K.updateProblem({ ...ok, title: 'x'.repeat(81) }), 'Keep the title to 80 characters.');
+  assert.equal(K.updateProblem({ ...ok, body: 'Hi' }), 'Add a few words about what changed.');
+  assert.equal(K.updateProblem({ ...ok, body: 'x'.repeat(601) }), 'Keep the details to 600 characters.');
+  assert.equal(K.updateProblem({ ...ok, version: '1.2.0' }), null);
+  assert.equal(K.updateProblem({ ...ok, version: 'v1 <b>' }), 'Use a version like 1.4 or 1.4.2, or leave it blank.');
+});

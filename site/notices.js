@@ -1,4 +1,4 @@
-/* Alerts under "Waiting on you": collapse repeats and say when each was sent. Plain functions, tested in notices.test.js. */
+/* Alerts under "Waiting on you" (collapse repeats, say when each was sent) and site updates from admins (pop-up and What's new). Plain functions, tested in notices.test.js. */
 (function (root) {
   // One line per person, trip and kind of change, newest first, carrying every id so dismissing it clears them all.
   function collapseNotices(list) { const seen = new Map();
@@ -9,6 +9,12 @@
   function agoText(iso, now = Date.now()) { const t = Date.parse(iso); if (isNaN(t)) return '';
     const m = Math.floor(Math.max(0, now - t) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
     return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : h < 24 ? `${h} hr ago` : d < 2 ? 'Yesterday' : `${d} days ago`; }
-  const api = { collapseNotices, agoText };
+  // Site updates from admins. A major one pops up once: the newest major update published after the account last looked.
+  const after = (u, seenAt) => !seenAt || Date.parse(u.published_at) > Date.parse(seenAt);
+  function updatePopup(list, seenAt) { const unseen = whatsNew(list, seenAt).filter(u => u.fresh), top = unseen.find(u => u.level === 'major');
+    return top ? { update: list.find(u => u.id === top.id), more: unseen.length - 1 } : null; }
+  // Every update for "What's new", newest first, marking the ones since the last look.
+  function whatsNew(list, seenAt) { return [...(list || [])].sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).map(u => ({ ...u, fresh: after(u, seenAt) })); }
+  const api = { collapseNotices, agoText, updatePopup, whatsNew };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TN = api;
 })(this);
