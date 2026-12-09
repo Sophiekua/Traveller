@@ -178,11 +178,14 @@ test('the path runs horizontally across the picture and the sky has no colour', 
   [6, 12, 18, 22].forEach(hour => { const svg = A.avatarSvg({ level: 4, hour }); assert.doesNotMatch(svg, /id="sky/, 'no sky gradient'); assert.match(svg, /<rect width="320" height="190" fill="#ffffff"/, 'plain paper sky'); });
 });
 
-test('vehicles are drawn by hand: a loose wash and wobbly double ink lines, not flat vector shapes', () => {
+test('soft pastel shapes: colour washes with light outlines, no wobble filters, no harsh dry-brush lines, no tree branch', () => {
   A.SCENES.forEach((sc, i) => {
     const svg = A.avatarSvg({ level: i + 1 });
-    assert.match(svg, /class="wash"/, `${sc.place}: wash`); assert.equal((svg.match(/class="ink"/g) || []).length, 1, `${sc.place}: a firm ink pass`); assert.equal((svg.match(/class="ink dry"/g) || []).length, 1, `${sc.place}: and a broken dry-brush pass`);
-    assert.match(svg, /<filter id="hand\d+"/);
+    assert.match(svg, /class="wash"/, `${sc.place}: pastel fill`); assert.match(svg, /class="ink"/, `${sc.place}: light outline`);
+    assert.doesNotMatch(svg, /feDisplacementMap|feTurbulence/, `${sc.place}: smooth, not wobbly`);
+    assert.doesNotMatch(svg, /class="ink dry"|stroke-dasharray="30 4/, `${sc.place}: no harsh dry-brush`);
+    assert.match(svg, /stroke-opacity="\.55"/, `${sc.place}: softened lines`);
+    assert.doesNotMatch(svg, /M-8 15C20 19/, `${sc.place}: no tree branch`);
   });
 });
 

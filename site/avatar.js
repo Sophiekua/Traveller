@@ -208,9 +208,8 @@
     `<path d="${centre}" stroke="${MIST}" stroke-dasharray="1.5 5"/>` + (r === 'road' ? '' : `<path class="trail" d="${centre}" pathLength="100" stroke="${S}" stroke-width="2" style="stroke-dasharray:${dash} 200"/>`);
   const curve = c => `M${c[0][0]} ${c[0][1]}C${c[1][0]} ${c[1][1]} ${c[2][0]} ${c[2][1]} ${c[3][0]} ${c[3][1]}`;
   // Hand-drawn look for the vehicles: a loose colour wash laid slightly off the lines, then two wobbly ink passes.
-  const hand = (art, n) => `<g class="wash" stroke="none" transform="translate(1.4 1)" filter="url(#hand${n})">${art.replace(/ stroke(?:-width|-dasharray)?="[^"]*"/g, '')}</g>` +
-    `<g class="ink" fill="none" stroke-width="1.7" filter="url(#hand${n})">${art.replace(/ fill="[^"]*"/g, ' fill="none"')}</g>` +
-    `<g class="ink dry" fill="none" opacity=".6" stroke-width="1" stroke-dasharray="16 3 7 2 22 4" transform="translate(-.7 -.5)" filter="url(#handb${n})">${art.replace(/ fill="[^"]*"/g, ' fill="none"')}</g>`;
+  // Vehicles as soft pastel shapes: the colour, with a light outline over it.
+  const hand = art => `<g class="wash" stroke="none">${art.replace(/ stroke(?:-width|-dasharray)?="[^"]*"/g, '')}</g><g class="ink" fill="none" stroke-width="1.2">${art.replace(/ fill="[^"]*"/g, ' fill="none"')}</g>`;
   let uid = 0;
   const phaseOf = h => { const x = typeof h === 'number' && h >= 0 && h < 24 ? Math.floor(h) : 12; return x < 6 || x >= 20 ? 'night' : x >= 17 ? 'dusk' : 'day'; };
 
@@ -226,32 +225,27 @@
     const mv = move(lv, progress), centre = curve(sc.track || GROUND_TRACK);
     let ride;
     if (sc.seat) { const st = sc.seat, [cx, cy, cw, ch] = st.clip || [0, 0, 0, 0], who = place(st.x, st.y, st.s), [ax, ay] = sc.anchor || [78, 163];
-      ride = `<g class="mover" style="transform:${mv.css}"><ellipse cx="${ax}" cy="${ay}" rx="62" ry="5" fill="${K}" stroke="none" opacity=".14"/>` + (st.m === 'behind' ? who + hand(sc.ride, n)
-        : hand(sc.ride, n) + `<clipPath id="clip${n}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath><g clip-path="url(#clip${n})">${who}</g>` + (st.round ? '' : `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="2"/>`)) + '</g>'; }
-    else ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">${hand(sc.ride, n)}</g><g class="mover" style="transform:${mv.css}" stroke-width="2.4"><ellipse cx="50" cy="134" rx="30" ry="4" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
+      ride = `<g class="mover" style="transform:${mv.css}"><ellipse cx="${ax}" cy="${ay}" rx="62" ry="5" fill="${K}" stroke="none" opacity=".14"/>` + (st.m === 'behind' ? who + hand(sc.ride)
+        : hand(sc.ride) + `<clipPath id="clip${n}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath><g clip-path="url(#clip${n})">${who}</g>` + (st.round ? '' : `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="2"/>`)) + '</g>'; }
+    else ride = `<g transform="translate(${sc.rideAt[0]} ${sc.rideAt[1]}) scale(${sc.rideAt[2]})">${hand(sc.ride)}</g><g class="mover" style="transform:${mv.css}" stroke-width="2.4"><ellipse cx="50" cy="134" rx="30" ry="4" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
     const sun = ph === 'night' ? `<g class="moon"><circle cx="262" cy="34" r="7" fill="${Y}"/><circle cx="265.5" cy="31.5" r="6" fill="${W}" stroke="none"/></g><path d="M40 30h.01M96 52h.01M180 26h.01M300 70h.01M220 58h.01" stroke-width="1.6"/>`
       : `<circle cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="17" fill="${S}" stroke="none" opacity=".2" filter="url(#soft${n})"/><circle class="sun" cx="262" cy="${ph === 'dusk' ? 98 : 34}" r="${ph === 'dusk' ? 9 : 6.5}" fill="${S}" stroke="none"/>`;
-    const needles = [[18, 20, 60], [40, 22, 40], [62, 26, 30], [80, 30, 20]].map(([x, y, a]) => [-50, -15, 20, 55].map(d => `M${x} ${y}l${r2(9 * Math.cos((a + d) * Math.PI / 180))} ${r2(9 * Math.sin((a + d) * Math.PI / 180))}`).join('')).join('');
-    const defs = `<defs><filter id="hand${n}" x="-6%" y="-6%" width="112%" height="112%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="${n % 7 + 2}" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="4"/></filter><filter id="handb${n}" x="-6%" y="-6%" width="112%" height="112%"><feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="${n % 7 + 9}" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="4.4"/></filter><filter id="rough${n}" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="${n % 9}" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="2.6"/></filter>` +
+    const defs = `<defs>` +
       `<filter id="soft${n}" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>` +
-      `<filter id="paper${n}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feColorMatrix type="matrix" values="0 0 0 0 .12 0 0 0 0 .17 0 0 0 0 .18 0 0 0 .1 -.02"/></filter>` +
       `<linearGradient id="gr${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sc.ground}"/><stop offset="1" stop-color="${TINT}"/></linearGradient></defs>`;
     return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" data-phase="${ph}" data-route="${sc.route}" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>${defs}` +
-      `<g fill="none" stroke="${K}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">` +
+      `<g fill="none" stroke="${K}" stroke-width="1.2" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round">` +
       `<rect width="320" height="190" fill="${W}" stroke="none"/>${sun}` +
       `<path class="cloud" d="M36 56c6-9 18-8 20 0c5-5 14-3 14 4c6-1 10 3 8 7M196 46c6-8 16-7 18 0c5-4 13-2 13 4c5-1 8 3 6 6" stroke="${MIST}"/>` +
       `<g class="peaks" filter="url(#soft${n})" opacity=".8"><path d="${ridge}" fill="${far}" stroke="none"/></g>` +
       `<ellipse class="mist" cx="90" cy="106" rx="90" ry="5" fill="${W}" stroke="none" opacity=".7" filter="url(#soft${n})"/>` +
-      `<g filter="url(#rough${n})"><path d="${ridge2}" fill="${mid}" stroke="none"/><path d="${ridge2.replace(/Z$/, '')}" stroke="${K}" stroke-width="1" stroke-dasharray="30 4 12 6 40 5" opacity=".5"/><path d="${TEX}" stroke="${K}" opacity=".28"/>` +
+      `<g><path d="${ridge2}" fill="${mid}" stroke="none"/>` +
       `<g transform="translate(106 36.5) scale(.5)">${sc.land}</g><g class="extra" stroke-width="1">${sc.extra}</g>` +
       `<ellipse cx="236" cy="121" rx="26" ry="3" fill="${K}" stroke="none" opacity=".12"/>` +
       `<path d="M-10 124C80 117 240 119 330 124V190H-10Z" fill="url(#gr${n})" stroke="none"/>` + routeArt(sc.route, sc.track || GROUND_TRACK, centre, mv.dash, n, trackPoint(sc, progress).x) + `</g>` +
       `<ellipse class="mist" cx="170" cy="123" rx="170" ry="6" fill="${W}" stroke="none" opacity=".8" filter="url(#soft${n})"/>` + ride +
       (pet ? `<g transform="translate(214 176) scale(.5)" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
       (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(70, 46)}${sparkle(140, 60)}${sparkle(196, 40)}${sparkle(112, 30)}</g>` : '') +
-      `<g stroke="none" fill="${K}" opacity=".85"><path d="M-8 15C20 19 50 11 92 26L91 28.5C50 18 20 22-8 20.5Z"/></g><path d="M34 17C38 26 44 31 50 34M60 21C62 28 68 32 74 34" stroke="${K}" opacity=".8"/><path d="${needles}" stroke="${K}" stroke-width="1" opacity=".7"/>` +
-      `<path d="M-10 190C-8 176 2 168 14 160M2 190C4 178 14 170 22 166M14 190C14 180 22 174 28 172" stroke="${K}" opacity=".4"/>` +
-      `<rect width="320" height="190" fill="${W}" fill-opacity=".01" stroke="none" filter="url(#paper${n})"/>` +
       `<g transform="translate(298 168)"><rect width="12" height="12" rx="2" fill="${S}" stroke="none"/><path d="M3.5 3.5h5M6 3.5v5.5M3.5 9h5" stroke="${W}" stroke-width="1.1"/></g>` +
       `</g></svg>`);
   }
