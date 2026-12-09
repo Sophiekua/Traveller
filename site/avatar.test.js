@@ -1,0 +1,105 @@
+// Traveller avatar, coins and shop: the level scenes, the shop catalogue and the rules for wearing items.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path');
+const A = require('./avatar.js');
+
+const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261209010000_coins_and_shop.sql'), 'utf8');
+
+test('every level has a trip: a different place and a different way of travelling', () => {
+  const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(A.sceneFor);
+  assert.equal(new Set(s.map(x => x.place)).size, 10);
+  assert.equal(new Set(s.map(x => x.mode)).size, 10);
+  s.forEach(x => { assert.ok(x.land && x.ride, `${x.place} needs drawings`); assert.match(x.sky, /^#[0-9a-f]{6}$/); });
+});
+
+test('levels past the last trip keep the last trip; bad levels start at the first', () => {
+  assert.equal(A.sceneFor(25).place, A.sceneFor(10).place);
+  assert.equal(A.sceneFor(0).place, A.sceneFor(1).place);
+  assert.equal(A.sceneFor(NaN).place, A.sceneFor(1).place);
+});
+
+test('the shop sells every kind of item asked for, from 10 coins up, in every rarity', () => {
+  const cats = new Set(A.ITEMS.map(i => i.cat));
+  ['accessories', 'clothes', 'pets', 'tools', 'weapons', 'poses'].forEach(c => assert.ok(cats.has(c), c));
+  A.ITEMS.forEach(i => { assert.ok(i.price >= 10, i.id); assert.ok(A.RARITIES.includes(i.rarity), i.id); assert.ok(A.SLOTS.includes(i.slot), i.id); });
+  assert.equal(Math.min(...A.ITEMS.map(i => i.price)), 10);
+  assert.deepEqual([...new Set(A.ITEMS.map(i => i.rarity))].sort(), [...A.RARITIES].sort());
+  assert.equal(new Set(A.ITEMS.map(i => i.id)).size, A.ITEMS.length);
+});
+
+test('rarer items cost more within a category', () => {
+  const rank = r => A.RARITIES.indexOf(r);
+  A.ITEMS.forEach(a => A.ITEMS.forEach(b => { if (a.cat === b.cat && rank(a.rarity) < rank(b.rarity)) assert.ok(a.price < b.price, `${a.id} vs ${b.id}`); }));
+});
+
+test('the database sells the same items at the same prices as the page shows', () => {
+  const rows = [...sql.matchAll(/\('([a-z_]+)', '([a-z]+)', (\d+), '([a-z]+)'\)/g)].map(m => ({ id: m[1], slot: m[2], price: +m[3], rarity: m[4] }));
+  assert.equal(rows.length, A.ITEMS.length);
+  A.ITEMS.forEach(i => assert.deepEqual(rows.find(r => r.id === i.id), { id: i.id, slot: i.slot, price: i.price, rarity: i.rarity }, i.id));
+});
+
+test('coins the page promises match what the database awards', () => {
+  Object.entries(A.COIN_RULES).forEach(([k, r]) => assert.match(sql, new RegExp(`'${k}', ${r.coins}\\b`), k));
+  assert.match(sql, new RegExp(`daily_cap constant int := ${A.DAILY_CAP}\\b`));
+});
+
+test('cleanLook keeps only items you own, each in its own slot', () => {
+  const owned = ['sunnies', 'bucket', 'beret', 'map', 'pug'];
+  assert.deepEqual(A.cleanLook({ face: 'sunnies', head: 'beret', hand: 'map', pet: 'pug' }, owned), { face: 'sunnies', head: 'beret', hand: 'map', pet: 'pug' });
+  assert.deepEqual(A.cleanLook({ head: 'crown', face: 'map', pet: 'pug', x: 'pug' }, owned), { pet: 'pug' }, 'unowned, wrong slot and unknown slot dropped');
+  assert.deepEqual(A.cleanLook(null, owned), {});
+  assert.deepEqual(A.cleanLook('nope', owned), {});
+  assert.deepEqual(A.cleanLook({ head: 'beret' }), {}, 'nothing owned');
+});
+
+test('wear puts an item on, swaps out what was in that slot, and takes it off again', () => {
+  let l = A.wear({}, 'bucket'); assert.deepEqual(l, { head: 'bucket' });
+  l = A.wear(l, 'beret'); assert.deepEqual(l, { head: 'beret' });
+  l = A.wear(l, 'map'); assert.deepEqual(l, { head: 'beret', hand: 'map' });
+  l = A.wear(l, 'beret'); assert.deepEqual(l, { hand: 'map' });
+  assert.deepEqual(A.wear({ hand: 'map' }, 'nothing'), { hand: 'map' });
+});
+
+test('shopView: owned, worn, affordable or short, with the cheapest first in each group', () => {
+  const v = A.shopView({ coins: 30, owned: ['sunnies'], look: { face: 'sunnies' } });
+  const by = id => v.find(x => x.id === id);
+  assert.equal(by('sunnies').state, 'worn');
+  assert.equal(by('bucket').state, 'buy');
+  assert.equal(by('crown').state, 'short'); assert.equal(by('crown').need, by('crown').price - 30);
+  assert.equal(A.shopView({ coins: 0, owned: ['map'], look: {} }).find(x => x.id === 'map').state, 'owned');
+  const cats = A.shopView({ coins: 0, cat: 'pets' }); assert.ok(cats.length && cats.every(x => x.cat === 'pets'));
+  for (let i = 1; i < cats.length; i++) assert.ok(cats[i - 1].price <= cats[i].price);
+});
+
+test('the avatar is one labelled picture with the trip and what is worn, and no markup from outside gets in', () => {
+  const s = A.avatarSvg({ level: 2, look: { head: 'beret', pet: 'pug', pose: 'wave' }, name: '<b>Sam</b>' });
+  assert.match(s, /^<svg [^>]*role="img"/);
+  assert.match(s, /<title>[^<]*&lt;b&gt;Sam&lt;\/b&gt;[^<]*Amsterdam[^<]*bicycle[^<]*beret[^<]*pug/i);
+  assert.match(s, /class="[^"]*pose-wave/);
+  assert.doesNotMatch(s, /<b>Sam/);
+  assert.doesNotMatch(s, /\son[a-z]+=/i);
+  assert.doesNotMatch(A.avatarSvg({ level: 1, look: { head: '"><script>' } }), /script/);
+});
+
+test('every item has a drawing and each draws on the avatar', () => {
+  A.ITEMS.forEach(i => {
+    assert.ok(i.art || i.slot === 'pose', i.id);
+    const s = A.avatarSvg({ level: 1, look: { [i.slot]: i.id } });
+    assert.ok(s.includes(`data-item="${i.id}"`), i.id);
+  });
+});
+
+test('coinGain says what was earned, and nothing for no change or a spend', () => {
+  assert.equal(A.coinGain(10, 15), '+5 coins');
+  assert.equal(A.coinGain(10, 11), '+1 coin');
+  assert.equal(A.coinGain(10, 10), '');
+  assert.equal(A.coinGain(10, 5), '');
+  assert.equal(A.coinGain(null, 5), '');
+});
+
+test('every shop item has a small picture for its card, hidden from screen readers (the card names it)', () => {
+  A.ITEMS.forEach(i => { const s = A.itemThumb(i.id); assert.match(s, /^<svg [^>]*aria-hidden="true"/, i.id); assert.ok(s.includes(`data-item="${i.id}"`), i.id); });
+  assert.equal(A.itemThumb('nope'), '');
+  assert.equal(A.itemThumb('__proto__'), '');
+});

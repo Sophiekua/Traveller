@@ -401,3 +401,28 @@ test('watchTrip returns a promise, like the live database, so callers can chain 
   const db = makeLocalDB(memStore()); await db.signUp(ACCT);
   const r = db.watchTrip('x', () => {}); assert.ok(r && typeof r.catch === 'function'); await r;
 });
+
+test('coins: earned once per place for ratings, shared photos and new places, then spent in the shop', async () => {
+  const db = makeLocalDB(memStore()); await db.signUp(ACCT);
+  assert.deepEqual(await db.myCoins(), { coins: 0, today: 0, owned: [], look: {} });
+  const { id } = await db.contributePlace({ city_id: 'rome', name: 'Café', name_key: 'cafe', kind: 'food', lat: 1, lon: 1 });
+  await db.contributePlace({ city_id: 'rome', name: 'Café', name_key: 'cafe', kind: 'food', lat: 1, lon: 1 }); // already there: nothing more
+  await db.ratePlace(id, 4); await db.ratePlace(id, 5);
+  await db.addPlacePhoto(id, 'a', 'data:,'); await db.addPlacePhoto(id, 'b', 'data:,');
+  await db.sharePlaces([{ city_id: 'rome', name: 'Bar', name_key: 'bar', kind: 'food', lat: 1, lon: 1 }]);
+  await db.sharePlaces([{ city_id: 'rome', name: 'Bar', name_key: 'bar', kind: 'food', lat: 1, lon: 1 }]);
+  assert.equal((await db.myCoins()).coins, 10 + 2 + 5 + 3);
+  await assert.rejects(db.buyItem('fox'), /more coins/);
+  await assert.rejects(db.buyItem('nope'), /isn’t in the shop/);
+  const after = await db.buyItem('sunnies');
+  assert.equal(after.coins, 10); assert.deepEqual(after.owned, ['sunnies']);
+  await assert.rejects(db.buyItem('sunnies'), /already have/);
+  assert.deepEqual(await db.setLook({ face: 'sunnies', head: 'crown' }), { face: 'sunnies' });
+  assert.deepEqual((await db.myCoins()).look, { face: 'sunnies' });
+});
+
+test('coins: a day’s awards stop at the cap', async () => {
+  const db = makeLocalDB(memStore()); await db.signUp(ACCT);
+  for (let i = 0; i < 15; i++) await db.contributePlace({ city_id: 'rome', name: 'P' + i, name_key: 'p' + i, kind: 'food', lat: 1, lon: 1 });
+  assert.equal((await db.myCoins()).coins, 100);
+});
