@@ -88,7 +88,6 @@
   // How each trip is staged: the traveller always walks, standing on the circles of the progress bar.
   const STAGE = Array.from({ length: 20 }, () => ({ walk: { s: 0.3 } }));
   SCENES.forEach((sc, i) => Object.assign(sc, STAGE[i]));
-  const tripDots = lv => { const n = Math.min(SCENES.length, Math.max(1, Math.floor(lv) || 1)); return SCENES.map((_, i) => i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'); };
 
   // The shop. Every item here is also a row in shop_items (same id, slot, price and rarity); a test checks they match.
   const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -185,7 +184,7 @@
   }
 
   // Scene pieces. Horizon at y 121 in a 320 x 190 picture.
-  const GROUND_TRACK = [[0, 152], [66, 152], [133, 152], [200, 152]];
+  const GROUND_TRACK = [[0, 152], [78, 152], [157, 152], [235, 152]];
   const bez = (c, t) => { const u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1].map(j => c.reduce((a, q, i) => a + w[i] * q[j], 0)); };
   const clamp01 = p => (typeof p === 'number' && p > 0 ? Math.min(1, p) : 0);
   const r2 = n => Math.round(n * 100) / 100;
@@ -200,9 +199,9 @@
     return { x: r2(q.x - ax * s), y: r2(q.y - ay * s), s: r2(s), css: `translate(${r2(q.x - ax * s)}px,${r2(q.y - ay * s)}px) scale(${r2(s)})`, dash: r2(q.t * 100) };
   }
   // The progress bar: ten small circles in a row. The traveller stands on top and the circles up to them fill in orange.
-  const DOTS = Array.from({ length: 10 }, (_, i) => r2(bez(GROUND_TRACK, 0.1 + 0.78 * i / 9)[0]));
-  const dotsArt = (n, reach) => `<g>${DOTS.map(x => `<circle class="dot" cx="${x}" cy="156.5" r="4.5" fill="${L}"/>`).join('')}</g>` +
-    `<clipPath id="prog${n}"><rect class="roadclip" x="0" y="0" height="190" style="width:${reach}px"/></clipPath><g clip-path="url(#prog${n})">${DOTS.map(x => `<circle class="dotfill" cx="${x}" cy="156.5" r="4.5" fill="${S}" opacity=".7"/>`).join('')}</g>`;
+  // The progress bar under the picture is ten small circles spread across its width; the ones the traveller has walked past fill orange.
+  const PIPS = 10, pipX = i => r2(4 + i * 312 / (PIPS - 1));
+  const litCount = (level, p) => { const x = trackPoint(sceneFor(level), p).x; let n = 0; while (n < PIPS && pipX(n) <= x) n++; return n; };
   // Hand-drawn look for the vehicles: a loose colour wash laid slightly off the lines, then two wobbly ink passes.
   let uid = 0;
 
@@ -215,11 +214,11 @@
     const fig = `<g class="av${pose ? ' pose-' + pose.id : ''}"${pose ? ` data-item="${pose.id}"` : ''}>${body(l)}</g>`;
     const mv = move(lv, progress);
     const ride = `<g class="mover" style="transform:${mv.css}" stroke="${K}" stroke-opacity=".7" stroke-width="2.4"><ellipse cx="50" cy="134" rx="22" ry="3" fill="${K}" stroke="none" opacity=".16"/>${fig}</g>`;
-    return tone(`<svg viewBox="0 0 320 190" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
+    return tone(`<svg viewBox="0 0 320 154" role="img" aria-label="${esc(desc)}" class="avscene" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>` +
       `<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">` +
       `` +
-      `<g class="end" transform="translate(150 152) scale(.75)" stroke="${K}" stroke-width="1.3">${sc.land}</g>` + dotsArt(n, trackPoint(sc, progress).x) + ride +
-      (pet ? `<g transform="translate(214 176) scale(.5)" stroke="${K}" stroke-opacity=".6" stroke-width="2" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
+      `<g class="end" transform="translate(262 152) scale(.75)" stroke="${K}" stroke-width="1.3">${sc.land}</g>` + ride +
+      (pet ? `<g transform="translate(214 152) scale(.5)" stroke="${K}" stroke-opacity=".6" stroke-width="2" data-item="${pet.id}"><g class="pet">${pet.art}</g></g>` : '') +
       (pose && pose.id === 'stardust' ? `<g class="stars">${sparkle(70, 46)}${sparkle(140, 60)}${sparkle(196, 40)}${sparkle(112, 30)}</g>` : '') +
       `</g></svg>`);
   }
@@ -313,6 +312,6 @@
     return open(CROP[i.slot]) + G(body({ [i.slot]: i.id })) + '</svg>';
   }
 
-  const api = { INK, ACCENT, PALETTE, DOTS, ACTS, levelUpScene, tripDots, trackPoint, move, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
+  const api = { INK, ACCENT, PALETTE, PIPS, pipX, litCount, ACTS, levelUpScene, trackPoint, move, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AV = api;
 })(this);
