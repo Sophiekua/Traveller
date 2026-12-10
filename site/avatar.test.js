@@ -223,8 +223,8 @@ test('the footprints have a text version, so progress is never only colour', () 
 
 test('chibi look: a big round head with two shiny eyes and blushing cheeks, and the picture keeps its text description', () => {
   const s = A.avatarSvg({ level: 1, name: 'Sam' });
-  assert.match(s, /<circle cx="50" cy="46" r="11\.5"/, 'big head');
-  assert.equal((s.match(/<ellipse cx="(?:44\.5|55\.5)" cy="49\.5"/g) || []).length, 2, 'two eyes');
+  assert.match(s, /<circle cx="50" cy="45" r="9\.5"/, 'big head');
+  assert.equal((s.match(/<ellipse cx="(?:45\.5|54\.5)" cy="47\.5"/g) || []).length, 2, 'two eyes');
   assert.match(s, /class="face"/);
   assert.match(s, /aria-label="Sam, level 1 traveller/);
 });
