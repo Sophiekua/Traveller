@@ -201,6 +201,8 @@
   // The progress bar: ten small circles in a row. The traveller stands on top and the circles up to them fill in orange.
   // The progress bar under the picture is ten small circles spread across its width; the ones the traveller has walked past fill orange.
   const PIPS = 10, pipX = i => r2(4 + i * 312 / (PIPS - 1));
+  // Footprints as words for screen readers: steps taken and the percentage to the next level.
+  const stepsText = (level, p) => { const q = Math.round(Math.min(1, Math.max(0, +p || 0)) * 100); return `${litCount(level, p)} of ${PIPS} footsteps taken. ${q}% of the way to level ${level + 1}.`; };
   const litCount = (level, p) => { const x = trackPoint(sceneFor(level), p).x; let n = 0; while (n < PIPS && pipX(n) <= x) n++; return n; };
   // Hand-drawn look for the vehicles: a loose colour wash laid slightly off the lines, then two wobbly ink passes.
   let uid = 0;
@@ -312,6 +314,6 @@
     return open(CROP[i.slot]) + G(body({ [i.slot]: i.id })) + '</svg>';
   }
 
-  const api = { INK, ACCENT, PALETTE, PIPS, pipX, litCount, ACTS, levelUpScene, trackPoint, move, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
+  const api = { INK, ACCENT, PALETTE, PIPS, pipX, litCount, stepsText, ACTS, levelUpScene, trackPoint, move, itemThumb, COIN_RULES, DAILY_CAP, SCENES, sceneFor, RARITIES, RARITY_NAME, SLOTS, CATS, ITEMS, ITEM, cleanLook, wear, shopView, coinGain, avatarSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AV = api;
 })(this);

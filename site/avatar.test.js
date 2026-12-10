@@ -213,3 +213,10 @@ test('the level-up card is a little cut scene of a touristy activity at the land
   assert.match(A.levelUpScene({ level: 99 }), /class="lvscene"/, 'past the last level keeps the last scene');
   assert.match(A.levelUpScene({ level: NaN, name: '<b>x</b>' }), /&lt;b&gt;x/);
 });
+
+test('the footprints have a text version, so progress is never only colour', () => {
+  assert.equal(A.stepsText(3, 0), `${A.litCount(3, 0)} of 10 footsteps taken. 0% of the way to level 4.`);
+  assert.match(A.stepsText(3, 0.5), /^\d+ of 10 footsteps taken\. 50% of the way to level 4\.$/);
+  assert.match(A.stepsText(3, NaN), /^\d+ of 10 footsteps taken\. 0% /, 'bad progress counts as the start');
+  assert.match(A.stepsText(3, 9), / 100% /, 'progress is capped at 100%');
+});
