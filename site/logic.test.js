@@ -1706,3 +1706,60 @@ test('wheelFactor zooms in on scroll up and out on scroll down, bounded per even
   assert.equal(L.wheelFactor(0), 1);
   assert.equal(L.wheelFactor('x'), 1);
 });
+
+// ---- each traveller's own flights (added after the itinerary exists) ----
+test('cleanTripFlight accepts a valid flight and tidies it', () => {
+  const r = L.cleanTripFlight({ flight: 'ba 548', from: 'lhr', to: 'fco', depDate: '2027-03-12', depTime: '09:15', arrDate: '2027-03-12', arrTime: '12:40', x: 1 });
+  assert.deepEqual(r, { ok: true, row: { flight_no: 'BA 548', from_code: 'LHR', to_code: 'FCO', dep_date: '2027-03-12', dep_time: '09:15', arr_date: '2027-03-12', arr_time: '12:40' } });
+});
+test('cleanTripFlight needs airports and a leaving date, and times are optional', () => {
+  assert.deepEqual(L.cleanTripFlight({ from: 'LHR', to: 'FCO', depDate: '2027-03-12' }).row, { flight_no: null, from_code: 'LHR', to_code: 'FCO', dep_date: '2027-03-12', dep_time: null, arr_date: null, arr_time: null });
+  assert.match(L.cleanTripFlight({ to: 'FCO', depDate: '2027-03-12' }).error, /leaving from/i);
+  assert.match(L.cleanTripFlight({ from: 'LHR', depDate: '2027-03-12' }).error, /going to/i);
+  assert.match(L.cleanTripFlight({ from: 'LHR', to: 'FCO' }).error, /date/i);
+});
+test('cleanTripFlight rejects bad input instead of storing it', () => {
+  const base = { from: 'LHR', to: 'FCO', depDate: '2027-03-12' };
+  assert.equal(L.cleanTripFlight({ ...base, from: '<b>' }).ok, false);
+  assert.equal(L.cleanTripFlight({ ...base, to: 'LHR' }).ok, false, 'same airport both ends');
+  assert.equal(L.cleanTripFlight({ ...base, depDate: '2027-02-30' }).ok, false);
+  assert.equal(L.cleanTripFlight({ ...base, depTime: '25:00' }).ok, false);
+  assert.equal(L.cleanTripFlight({ ...base, flight: '<script>' }).ok, false);
+  assert.equal(L.cleanTripFlight({ ...base, arrDate: '2027-03-11' }).ok, false, 'landing before leaving');
+  assert.equal(L.cleanTripFlight({ ...base, depTime: '10:00', arrDate: '2027-03-12', arrTime: '09:00' }).ok, false, 'same day, lands before leaving');
+  assert.equal(L.cleanTripFlight(null).ok, false);
+});
+test('sortTripFlights orders by leaving date then time, undated times last that day', () => {
+  const a = { dep_date: '2027-03-12', dep_time: null }, b = { dep_date: '2027-03-12', dep_time: '08:00' }, c = { dep_date: '2027-03-10', dep_time: '23:00' };
+  assert.deepEqual(L.sortTripFlights([a, b, c]), [c, b, a]);
+});
+test('flightLine reads naturally', () => {
+  assert.equal(L.flightLine({ flight_no: 'BA 548', from_code: 'LHR', to_code: 'FCO', dep_date: '2027-03-12', dep_time: '09:15' }), 'BA 548 · LHR to FCO · 12 Mar 2027, 09:15');
+  assert.equal(L.flightLine({ from_code: 'LHR', to_code: 'FCO', dep_date: '2027-03-12' }), 'LHR to FCO · 12 Mar 2027');
+});
+test('flightsByPerson groups, and puts you first', () => {
+  const rows = [{ user_id: 'b', dep_date: '2027-03-12' }, { user_id: 'a', dep_date: '2027-03-13' }, { user_id: 'a', dep_date: '2027-03-11' }];
+  const g = L.flightsByPerson(rows, ['a', 'b', 'c'], 'b');
+  assert.deepEqual(g.map(x => x.who), ['b', 'a', 'c']);
+  assert.deepEqual(g[1].list.map(x => x.dep_date), ['2027-03-11', '2027-03-13']);
+  assert.deepEqual(g[2].list, []);
+});
+
+test('flightProgress: how far through a flight, with each airport’s UTC offset', () => {
+  const f = { dep_date: '2027-03-12', dep_time: '10:00', arr_date: '2027-03-12', arr_time: '14:00' }; // 4h on the clock
+  const at = h => Date.UTC(2027, 2, 12, h, 0);
+  assert.deepEqual(L.flightProgress(f, at(9), { from: 0, to: 0 }), { state: 'before' });
+  assert.deepEqual(L.flightProgress(f, at(12), { from: 0, to: 0 }), { state: 'flying', pct: 50, minsLeft: 120 });
+  assert.deepEqual(L.flightProgress(f, at(15), { from: 0, to: 0 }), { state: 'landed' });
+  // 2h flight in real time: leaves UTC+0 at 10:00, lands UTC+2 at 14:00 (= 12:00 UTC)
+  assert.deepEqual(L.flightProgress(f, at(11), { from: 0, to: 2 }), { state: 'flying', pct: 50, minsLeft: 60 });
+});
+test('flightProgress needs both times, and rolls an overnight landing to the next day', () => {
+  assert.equal(L.flightProgress({ dep_date: '2027-03-12', dep_time: '10:00' }, 0, {}), null);
+  assert.equal(L.flightProgress({ dep_date: '2027-03-12', arr_time: '10:00' }, 0, {}), null);
+  const night = { dep_date: '2027-03-12', dep_time: '22:00', arr_date: null, arr_time: '06:00' };
+  assert.equal(L.flightProgress(night, Date.UTC(2027, 2, 13, 2, 0), { from: 0, to: 0 }).pct, 50);
+});
+test('utcOffsetGuess estimates an airport’s time zone from its longitude, in half hours', () => {
+  assert.equal(L.utcOffsetGuess(-0.45), 0); assert.equal(L.utcOffsetGuess(139.78), 9.5); assert.equal(L.utcOffsetGuess(undefined), 0);
+});

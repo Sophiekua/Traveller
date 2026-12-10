@@ -825,6 +825,40 @@
   }
 
   const STAY_KINDS = ['address', 'area', 'none'];
+  // One traveller's own flight, added any time after the itinerary exists. Returns {ok, row} or {ok:false, error}.
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function cleanTripFlight(f) {
+    const bad = error => ({ ok: false, error });
+    if (!f || typeof f !== 'object') return bad('Add the flight details.');
+    const s = v => (v === undefined || v === null ? '' : String(v)).trim(), date = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && isoDay(...v.split('-')) ? v : null, time = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null;
+    const from = s(f.from).toUpperCase(), to = s(f.to).toUpperCase(), no = s(f.flight).toUpperCase();
+    if (!/^[A-Z]{3}$/.test(from)) return bad('Choose the airport you’re leaving from (3 letters, like LHR).');
+    if (!/^[A-Z]{3}$/.test(to)) return bad('Choose the airport you’re going to (3 letters, like FCO).');
+    if (from === to) return bad('The two airports can’t be the same.');
+    if (no && !/^[A-Z0-9]{2}\s?\d{1,4}$/.test(no)) return bad('The flight number looks like BA 548.');
+    const dd = date(s(f.depDate)); if (!dd) return bad('Add a valid leaving date.');
+    const dt = s(f.depTime) ? time(s(f.depTime)) : null; if (s(f.depTime) && !dt) return bad('Use a time like 09:15.');
+    const ad = s(f.arrDate) ? date(s(f.arrDate)) : null; if (s(f.arrDate) && !ad) return bad('Add a valid landing date.');
+    const at = s(f.arrTime) ? time(s(f.arrTime)) : null; if (s(f.arrTime) && !at) return bad('Use a time like 12:40.');
+    if (ad && ad < dd) return bad('You can’t land before you leave. Check the dates.');
+    if (ad === dd && dt && at && at < dt) return bad('You can’t land before you leave. Check the times.');
+    return { ok: true, row: { flight_no: no ? no.replace(/^([A-Z0-9]{2})(\d)/, '$1 $2') : null, from_code: from, to_code: to, dep_date: dd, dep_time: dt, arr_date: ad, arr_time: at } };
+  }
+  const sortTripFlights = list => (list || []).slice().sort((a, b) => (a.dep_date + (a.dep_time || '99:99')).localeCompare(b.dep_date + (b.dep_time || '99:99')));
+  const flightLine = f => { const [y, m, d] = f.dep_date.split('-'); return `${f.flight_no ? f.flight_no + ' · ' : ''}${f.from_code} to ${f.to_code} · ${+d} ${MON[+m - 1]} ${y}${f.dep_time ? ', ' + f.dep_time : ''}`; };
+  // Everyone in the trip with their own flights, you first.
+  const flightsByPerson = (rows, people, me) => [...people].sort((a, b) => (b === me) - (a === me)).map(who => ({ who, list: sortTripFlights((rows || []).filter(r => r.user_id === who)) }));
+  // How far through a flight someone is. Airline times are local, so each airport's UTC offset (hours) is needed; null without both times.
+  function flightProgress(f, now, off) {
+    if (!f || !f.dep_time || !f.arr_time) return null; off = off || {};
+    const utc = (d, t, o) => { const [y, m, dd] = d.split('-'), [h, mi] = t.split(':'); return Date.UTC(+y, +m - 1, +dd, +h, +mi) - (o || 0) * 36e5; };
+    const dep = utc(f.dep_date, f.dep_time, off.from); let arr = utc(f.arr_date || f.dep_date, f.arr_time, off.to);
+    if (!f.arr_date && arr <= dep) arr += 864e5; if (arr <= dep) return null;
+    if (now < dep) return { state: 'before' }; if (now >= arr) return { state: 'landed' };
+    return { state: 'flying', pct: Math.round((now - dep) / (arr - dep) * 100), minsLeft: Math.ceil((arr - now) / 6e4) };
+  }
+  // A rough time zone from longitude (no zone data is bundled), to the nearest half hour. Shown as an estimate.
+  const utcOffsetGuess = lon => typeof lon === 'number' ? Math.round(lon / 7.5) / 2 + 0 : 0;
   function cleanStays(raw, ids) {
     const out = {};
     if (!raw || typeof raw !== 'object') return out;
@@ -1383,6 +1417,6 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  const api = { needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

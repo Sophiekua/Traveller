@@ -426,3 +426,27 @@ test('coins: a day’s awards stop at the cap', async () => {
   for (let i = 0; i < 15; i++) await db.contributePlace({ city_id: 'rome', name: 'P' + i, name_key: 'p' + i, kind: 'food', lat: 1, lon: 1 });
   assert.equal((await db.myCoins()).coins, 100);
 });
+
+test('each member adds their own flights, everyone in the trip sees them, outsiders see none', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp({ ...ACCT, email: 'c@example.com', username: 'outsider.c' }); await db.signOut();
+  await db.signUp(ACCT); const ownerId = db.user.id;
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: [[{ id: 'a', name: 'A' }]], guests: [], saved: false });
+  await db.invite(t.id, [memberId]);
+  const mine = await db.addFlight(t.id, { flight: 'ba 548', from: 'lhr', to: 'fco', depDate: '2030-01-01', depTime: '09:15' });
+  assert.equal(mine.user_id, ownerId); assert.equal(mine.flight_no, 'BA 548');
+  await assert.rejects(db.addFlight(t.id, { from: 'LHR', to: 'LHR', depDate: '2030-01-01' }), /can’t be the same/);
+  await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); await db.join(t.id);
+  const theirs = await db.addFlight(t.id, { from: 'MAN', to: 'FCO', depDate: '2030-01-02' });
+  assert.equal((await db.flights(t.id)).length, 2, 'members see each other’s flights');
+  await assert.rejects(db.removeFlight(t.id, mine.id), /your own/, 'cannot remove someone else’s flight');
+  for (let i = 0; i < 7; i++) await db.addFlight(t.id, { from: 'MAN', to: 'FCO', depDate: '2030-01-02' });
+  await assert.rejects(db.addFlight(t.id, { from: 'MAN', to: 'FCO', depDate: '2030-01-02' }), /up to 8/);
+  await db.removeFlight(t.id, theirs.id); assert.equal((await db.flights(t.id)).length, 8);
+  await db.signOut();
+  await db.signIn('c@example.com', ACCT.password);
+  assert.deepEqual(await db.flights(t.id), []);
+  await assert.rejects(db.addFlight(t.id, { from: 'MAN', to: 'FCO', depDate: '2030-01-02' }), /Only people/);
+});
