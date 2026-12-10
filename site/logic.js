@@ -847,7 +847,7 @@
   const sortTripFlights = list => (list || []).slice().sort((a, b) => (a.dep_date + (a.dep_time || '99:99')).localeCompare(b.dep_date + (b.dep_time || '99:99')));
   const flightLine = f => { const [y, m, d] = f.dep_date.split('-'); return `${f.flight_no ? f.flight_no + ' · ' : ''}${f.from_code} to ${f.to_code} · ${+d} ${MON[+m - 1]} ${y}${f.dep_time ? ', ' + f.dep_time : ''}`; };
   // Everyone in the trip with their own flights, you first.
-  const flightsByPerson = (rows, people, me) => [...people].sort((a, b) => (b === me) - (a === me)).map(who => ({ who, list: sortTripFlights((rows || []).filter(r => r.user_id === who)) }));
+  const flightsByPerson = (rows, people, me, keyOf) => [...people].sort((a, b) => (b === me) - (a === me)).map(who => ({ who, list: sortTripFlights((rows || []).filter(r => (keyOf ? keyOf(r.user_id) : r.user_id) === who)) }));
   // How far through a flight someone is. Airline times are local, so each airport's UTC offset (hours) is needed; null without both times.
   function flightProgress(f, now, off) {
     if (!f || !f.dep_time || !f.arr_time) return null; off = off || {};
