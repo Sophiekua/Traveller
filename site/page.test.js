@@ -146,3 +146,12 @@ test('installed app: the CSP allows only our own service worker and manifest, an
 test('What\'s new items are native details elements, so each can be minimised and expanded with the keyboard', () => {
   assert.match(read('app.js'), /<details\$\{x\.fresh \? ' open' : ''\}><summary>/);
 });
+
+test('accessibility: darker text/border tokens, errors link to fields, error toasts are alerts', () => {
+  const app = read('app.js');
+  assert.match(html, /--bd:#76898a/);
+  assert.match(html, /\.stars label\.lit\{color:var\(--sun-ink\)\}/);
+  assert.doesNotMatch(html, /font-size:1[01]px/);
+  assert.match(app, /aria-invalid/);
+  assert.match(app, /setAttribute\('role', \/couldn/);
+});

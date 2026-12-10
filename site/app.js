@@ -223,7 +223,7 @@ function seedTokyo() {
 }
 
 /* ---------- toast ---------- */
-let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('on'), 2600); };
+let tt; const toast = m => { const t = $('#toast'); t.setAttribute('role', /couldn.t|didn.t|can.t|failed|went wrong|try again/i.test(m) ? 'alert' : 'status'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('on'), 5000); };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ---------- routing ---------- */
@@ -2217,3 +2217,15 @@ paintMe(); paintUpdates();
 
 if (window.TRAVELLER_CONFIG) startLive(); else show();
 }
+
+/* ---------- form errors: tie each .err message to its fields (WCAG 3.3.1) ---------- */
+$$('form p.err[id]').forEach(p => {
+  const f = p.closest('form'); if (!f) return;
+  new MutationObserver(() => {
+    const fields = [...f.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea')];
+    if (!p.textContent.trim()) { fields.forEach(x => x.removeAttribute('aria-invalid')); return; }
+    let bad = fields.filter(x => !x.checkValidity()); if (!bad.length) bad = fields.filter(x => x.type !== 'search');
+    bad.forEach(x => { x.setAttribute('aria-invalid', 'true'); const ids = new Set((x.getAttribute('aria-describedby') || '').split(' ').filter(Boolean)); ids.add(p.id); x.setAttribute('aria-describedby', [...ids].join(' ')); });
+    if (bad[0] && (!f.contains(document.activeElement) || document.activeElement.matches('button'))) bad[0].focus();
+  }).observe(p, { childList: true, characterData: true, subtree: true });
+});
