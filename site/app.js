@@ -979,6 +979,35 @@ $('#submitVotes').onclick = async () => { const t = trip;
   build(); if (LIVE) { await liveRegister(t); const ids = t.friends.filter(f => f.h && f.st !== 'guest').map(f => idOf(f.h)).filter(Boolean); try { await DB.notify(t.dbId, ids, 'built'); } catch (x) { /* members still see it when they open the trip */ } }
   else registerIt(); go('itinerary'); toast(t.friends.some(f => f.h) && LIVE ? 'Itinerary ready. Your group has been told.' : 'Itinerary ready'); };
 
+/* ---------- everyone's flights: each person adds their own, all of the trip can see them ---------- */
+const FL_MAX = 8; let flOpenForm = false, flTick = 0;
+const offOf = code => { const a = code && airOf(code); return a ? TL.utcOffsetGuess(a.lon) : 0; };
+function flightRow(f) { const p = TL.flightProgress(f, Date.now(), {from:offOf(f.from_code), to:offOf(f.to_code)}), mine = keyOf(f.user_id) === SELF;
+  const bar = p && p.state === 'flying' ? `<div class="flbar"><progress max="100" value="${p.pct}" aria-label="Flight progress">${p.pct}%</progress><span class="meta">${p.minsLeft >= 60 ? Math.floor(p.minsLeft / 60) + ' h ' : ''}${p.minsLeft % 60} min until arrival (estimate), ${p.pct}% of the way</span></div>` : p && p.state === 'landed' ? '<span class="meta">Landed</span>' : '';
+  return `<li><span class="flt">${E(TL.flightLine(f))}</span>${mine ? `<button class="link" type="button" data-fldel="${E(f.id)}">Remove<span class="sr"> ${E(TL.flightLine(f))}</span></button>` : ''}${bar}</li>`; }
+function renderFlightBox() { const box = $('#flightBox'), t = trip; if (!box) return; box.hidden = !t || !t.dbId; if (box.hidden) return;
+  const g = TL.flightsByPerson(t.mflights || [], members(), SELF), mineN = ((g[0] && g[0].list) || []).length;
+  box.innerHTML = `<h3 id="flH" class="eyebrow">Flights</h3>` + g.map(x => `<div class="flwho"><p><b>${E(whoName(x.who))}</b></p>${x.list.length ? `<ul class="fllist">${x.list.map(flightRow).join('')}</ul>` : '<p class="meta">No flights added</p>'}</div>`).join('') +
+   (flOpenForm ? `<form id="flForm" class="flform" novalidate><p class="meta">Only people in this trip can see your flights. Times are local to each airport.</p>
+    <div class="tsrow"><div><label for="ffFrom">Leaving from (airport code)</label><input id="ffFrom" required maxlength="3" autocapitalize="characters" autocomplete="off" placeholder="LHR" list="ffAirs"></div><div><label for="ffTo">Going to (airport code)</label><input id="ffTo" required maxlength="3" autocapitalize="characters" autocomplete="off" placeholder="FCO" list="ffAirs"></div></div>
+    <datalist id="ffAirs">${Object.values(AIRS).flat().map(a => `<option value="${E(a[0])}">${E(a[1])}</option>`).join('')}</datalist>
+    <div><label for="ffNo">Flight number (optional)</label><input id="ffNo" maxlength="7" autocomplete="off" placeholder="BA 548"></div>
+    <div class="tsrow"><div><label for="ffDD">Leaves on</label><input id="ffDD" type="date" required></div><div><label for="ffDT">Leaves at (optional)</label><input id="ffDT" type="time"></div></div>
+    <div class="tsrow"><div><label for="ffAD">Lands on (optional)</label><input id="ffAD" type="date"></div><div><label for="ffAT">Lands at (optional)</label><input id="ffAT" type="time"></div></div>
+    <p class="hint" id="ffMsg" role="status">Add both times to show a progress bar while you fly.</p>
+    <div class="row"><button class="btn go" type="submit" style="margin:0">Save flight</button><button class="btn sm" type="button" id="ffCancel" style="margin:0">Cancel</button></div></form>`
+   : mineN >= FL_MAX ? `<p class="meta">You’ve added the most flights (${FL_MAX}).</p>` : `<button class="btn sm" type="button" id="flAdd">Add flight</button>`);
+  clearTimeout(flTick); if ((t.mflights || []).some(f => { const p = TL.flightProgress(f, Date.now(), {from:offOf(f.from_code), to:offOf(f.to_code)}); return p && p.state === 'flying'; })) flTick = setTimeout(() => { if (trip === t && !flOpenForm && location.hash === '#itinerary') renderFlightBox(); }, 60000); }
+$('#flightBox').addEventListener('click', async e => { const t = trip;
+  if (e.target.closest('#flAdd')) { flOpenForm = true; renderFlightBox(); $('#ffFrom').focus(); return; }
+  if (e.target.closest('#ffCancel')) { flOpenForm = false; renderFlightBox(); $('#flAdd') && $('#flAdd').focus(); return; }
+  const d = e.target.closest('[data-fldel]'); if (!d) return;
+  try { await DB.removeFlight(t.dbId, isNaN(+d.dataset.fldel) ? d.dataset.fldel : +d.dataset.fldel); t.mflights = (t.mflights || []).filter(f => String(f.id) !== d.dataset.fldel); renderFlightBox(); toast('Flight removed.'); } catch (x) { toast('Couldn’t remove that flight. Try again.'); } });
+$('#flightBox').addEventListener('submit', async e => { if (e.target.id !== 'flForm') return; e.preventDefault(); const t = trip, v = id => $('#' + id).value.trim(), msg = $('#ffMsg');
+  const r = TL.cleanTripFlight({from:v('ffFrom'), to:v('ffTo'), flight:v('ffNo'), depDate:v('ffDD'), depTime:v('ffDT'), arrDate:v('ffAD'), arrTime:v('ffAT')});
+  if (!r.ok) { msg.textContent = r.error; return; }
+  try { const row = await DB.addFlight(t.dbId, {from:v('ffFrom'), to:v('ffTo'), flight:v('ffNo'), depDate:v('ffDD'), depTime:v('ffDT'), arrDate:v('ffAD'), arrTime:v('ffAT')}); (t.mflights = t.mflights || []).push(row); flOpenForm = false; renderFlightBox(); $('#flAdd') && $('#flAdd').focus(); toast('Flight added.'); }
+  catch (x) { msg.textContent = x.message || 'Couldn’t save that flight. Try again.'; } });
 /* ---------- where you're staying ---------- */
 const STAY_OPTS = [['address','I have an address'],['area','I know the area'],['none','Not booked yet']];
 const stayName = st => st.text && !/^https?:/i.test(st.text) ? st.text : 'where you’re staying';
@@ -1197,7 +1226,7 @@ const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
-function renderDays() { steps(); itBanner(); paintDueCheckins(); trip.stops.forEach(s => { loadPlaceInfo(s.id); loadFoodPrices(s.id); }); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
+function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins(); trip.stops.forEach(s => { loadPlaceInfo(s.id); loadFoodPrices(s.id); }); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
@@ -2097,6 +2126,7 @@ async function openTrip(id, view, quiet) {
     t.votes = {}; (await DB.votes(t.dbId)).forEach(v => (t.votes[v.option_id] = t.votes[v.option_id] || []).push(keyOf(v.user_id)));
     t.removals = {}; if (t.days) try { (await DB.removals(t.dbId)).forEach(r => (t.removals[r.item_id] = t.removals[r.item_id] || []).push(keyOf(r.requested_by))); } catch (x) { /* requests show once they load */ }
     t.mstays = {}; try { (await DB.stays(t.dbId)).forEach(r => { (t.mstays[r.stop_id] = t.mstays[r.stop_id] || {})[keyOf(r.user_id)] = r; }); } catch (x) { /* stays show once they load */ }
+    t.mflights = []; try { t.mflights = await DB.flights(t.dbId); } catch (x) { /* flights show once they load */ }
     t.going = {}; if (t.days) try { (await DB.attendance(t.dbId)).forEach(a => { (t.going[a.item_id] = t.going[a.item_id] || {})[keyOf(a.user_id)] = !!a.going; }); } catch (x) { /* answers show once they load */ } } catch (x) { if (!quiet) toast('Couldn’t load that trip. Try again.'); return; }
   trip = t; loadedAt = Date.now(); if (!(await regenerate(t))) syncMajority(t); watchTrip(t);
   if (!quiet) go(view || (t.days ? 'itinerary' : 'options'));

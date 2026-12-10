@@ -74,3 +74,12 @@ test('the daily reminder run needs Vercel’s cron secret', async () => {
 test('other methods are refused', async () => {
   assert.equal((await call({ method: 'DELETE' })).r.code, 405);
 });
+
+test('message: flight reminder uses only a validated flight number, airport and time', () => {
+  const m = P.message({ kind: 'flight', flight: 'BA 548', to: 'FCO', time: '09:15' });
+  assert.equal(m.body, 'Your flight BA 548 to FCO leaves tomorrow at 09:15. Safe travels!');
+  assert.equal(m.url, '/#home'); assert.equal(m.tag, 'flight');
+  assert.equal(P.message({ kind: 'flight', to: 'FCO' }).body, 'Your flight to FCO leaves tomorrow. Safe travels!');
+  const bad = P.message({ kind: 'flight', flight: '<b>x', to: 'F<>', time: 'soon' });
+  assert.equal(bad.body, 'Your flight leaves tomorrow. Safe travels!');
+});

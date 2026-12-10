@@ -25,6 +25,10 @@ function message(m) {
     invite: `${who} invited you on a trip to ${c}`,
     remind: `Your ${c} trip starts tomorrow. Have a great time!`,
   }[m.kind];
+  if (m.kind === 'flight') {
+    const no = /^[A-Z0-9]{2} ?\d{1,4}$/.test(m.flight || '') ? m.flight : '', to = /^[A-Z]{3}$/.test(m.to || '') ? m.to : '', at = /^([01]\d|2[0-3]):[0-5]\d$/.test(m.time || '') ? m.time : '';
+    return { title: 'Traveller', body: `Your flight${no ? ' ' + no : ''}${to ? ' to ' + to : ''} leaves tomorrow${at ? ' at ' + at : ''}. Safe travels!`, tag: 'flight', url: '/#home' };
+  }
   if (!body) return null;
   return { title: 'Traveller', body: body.slice(0, 120), tag: m.kind, url: m.kind === 'friend' ? '/#friends' : '/#home' };
 }
@@ -36,7 +40,7 @@ async function send(list, env, wp) {
   const gone = [], jobs = [];
   for (const item of Array.isArray(list) ? list.slice(0, 200) : []) {
     const msg = message(item && item.msg); if (!msg) continue;
-    const payload = JSON.stringify(msg), TTL = item.msg.kind === 'remind' ? 43200 : 86400;
+    const payload = JSON.stringify(msg), TTL = item.msg.kind === 'remind' || item.msg.kind === 'flight' ? 43200 : 86400;
     for (const s of (item.subs || []).slice(0, 10)) {
       if (!s || !PUSH_HOST.test(s.endpoint || '')) continue;
       jobs.push(wp.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL, urgency: 'normal', timeout: 5000 })

@@ -27,6 +27,7 @@
     const feedback = placeId => { const u = me().id; s.placeRatings = s.placeRatings || []; let r = s.placeRatings.find(x => x.place_id === placeId && x.user_id === u);
       if (!r) { r = { place_id: placeId, user_id: u, rating: null, paid: null }; s.placeRatings.push(r); } return r; };
     // Coins, as the database gives them: once per action, up to the day's cap. Prices and rules come from avatar.js.
+    const TLG = () => root.TL || require('./logic.js');
     const AVL = () => root.AV || require('./avatar.js');
     const award = (why, ref) => { const u = me().id, A = AVL(); s.coins = s.coins || []; if (s.coins.some(c => c.user_id === u && c.why === why && c.ref === String(ref))) return;
       const today = s.coins.filter(c => c.user_id === u && c.at > Date.now() - 864e5).reduce((a, c) => a + c.n, 0);
@@ -112,7 +113,7 @@
       async updateTrip(id, patch) { const t = s.trips.find(x => x.id === id && x.owner === me().id) || fail('Trip not found'); Object.assign(t, copy(patch), { updated_at: new Date().toISOString() }); save(); return copy(t); },
       async deleteTrips(ids) {
         const mine = s.trips.filter(t => ids.includes(t.id) && t.owner === me().id).map(t => t.id);
-        s.trips = s.trips.filter(t => !mine.includes(t.id)); s.members = s.members.filter(m => !mine.includes(m.trip_id)); s.votes = s.votes.filter(v => !mine.includes(v.trip_id)); s.attendance = (s.attendance || []).filter(a => !mine.includes(a.trip_id)); save();
+        s.trips = s.trips.filter(t => !mine.includes(t.id)); s.members = s.members.filter(m => !mine.includes(m.trip_id)); s.votes = s.votes.filter(v => !mine.includes(v.trip_id)); s.attendance = (s.attendance || []).filter(a => !mine.includes(a.trip_id)); s.flights = (s.flights || []).filter(f => !mine.includes(f.trip_id)); save();
       },
       async invite(tripId, userIds) { userIds.forEach(user_id => { if (!s.members.some(m => m.trip_id === tripId && m.user_id === user_id)) s.members.push({ trip_id: tripId, user_id, status: 'invited' }); }); save(); },
       async uninvite(tripId, userId) { s.members = s.members.filter(m => !(m.trip_id === tripId && m.user_id === userId)); save(); },
@@ -143,6 +144,15 @@
         const row = { trip_id: tripId, user_id: me().id, stop_id: stopId, text, lat: ok ? v.lat : null, lon: ok ? v.lon : null, label: v.label ? String(v.label).slice(0, 120) : null };
         s.stays = (s.stays || []).filter(x => !(x.trip_id === tripId && x.user_id === row.user_id && x.stop_id === stopId)).concat([row]); save(); return copy(row); },
       async clearStay(tripId, stopId) { const u = me().id; s.stays = (s.stays || []).filter(x => !(x.trip_id === tripId && x.user_id === u && x.stop_id === stopId)); save(); },
+      // Each person's own flights in a trip: everyone in the trip can read them, only the owner of a flight changes it.
+      async flights(tripId) { const u = me().id, t = s.trips.find(x => x.id === tripId);
+        if (!t || (t.owner !== u && !s.members.some(m => m.trip_id === tripId && m.user_id === u))) return [];
+        return copy((s.flights || []).filter(x => x.trip_id === tripId)); },
+      async addFlight(tripId, v) { inTrip(tripId, false); const r = TLG().cleanTripFlight(v); if (!r.ok) fail(r.error);
+        if ((s.flights || []).filter(x => x.trip_id === tripId && x.user_id === me().id).length >= 8) fail('You can add up to 8 flights to a trip.');
+        const row = { id: nextId('flight'), trip_id: tripId, user_id: me().id, ...r.row }; (s.flights = s.flights || []).push(row); save(); return copy(row); },
+      async removeFlight(tripId, id) { const f = (s.flights || []).find(x => x.id === id && x.trip_id === tripId); if (!f) return;
+        if (f.user_id !== me().id) fail('You can only remove your own flights.'); s.flights = s.flights.filter(x => x !== f); save(); },
       async checkins(userIds) { const u = me().id, ids = new Set(userIds || []);
         return copy((s.checkins || []).filter(c => ids.has(c.user_id) && (c.user_id === u || s.trips.some(t => t.id === c.trip_id && (t.owner === u || s.members.some(m => m.trip_id === t.id && m.user_id === u)))
           || s.friendships.some(f => f.status === 'accepted' && ((f.requester === u && f.addressee === c.user_id) || (f.addressee === u && f.requester === c.user_id)))))); },
