@@ -385,13 +385,22 @@ $('#gBack').onclick = () => { allCountries(); cv.focus(); };
 function startGlobe() { cancelAnimationFrame(raf); sel = null; spin = true; country = null; zoom = 1; $('#gBack').hidden = true; $('#gTip').textContent = 'Drag to spin · tap a country'; renderKinds(); renderCityList(''); loop(); }
 function stopGlobe() { cancelAnimationFrame(raf); }
 const hit = (x,y) => pins().find(c => c._q && c._q.z > .05 && Math.hypot(c._q.x-x, c._q.y-6-y) < 16);
-cv.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, moved:0}; cv.setPointerCapture(e.pointerId); });
+const ptrs = new Map(); let pinch = null;
+const zoomTo = f => { tween = null; spin = false; zoom = TL.zoomBy(zoom, f); };
+const gap = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x-b.x, a.y-b.y) || 1; };
+cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); cv.setPointerCapture(e.pointerId);
+  if (ptrs.size === 2) { drag = null; pinch = {d:gap(), z:zoom}; } else drag = {x:e.clientX, y:e.clientY, moved:0}; });
+cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = drag = null; });
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomTo(TL.wheelFactor(e.deltaY * (e.deltaMode === 1 ? 16 : 1))); }, {passive:false});
+$('#zIn').onclick = () => zoomTo(TL.ZOOM.step); $('#zOut').onclick = () => zoomTo(1/TL.ZOOM.step);
 cv.addEventListener('pointermove', e => { const b = cv.getBoundingClientRect();
-  if (drag) { const dx = e.clientX-drag.x, dy = e.clientY-drag.y; drag.moved += Math.abs(dx)+Math.abs(dy); rot.lon += dx*.35/zoom; rot.lat = Math.max(-80,Math.min(80,rot.lat+dy*.35/zoom)); drag.x = e.clientX; drag.y = e.clientY; spin = false; }
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pinch && ptrs.size === 2) { tween = null; spin = false; zoom = TL.zoomBy(pinch.z, gap()/pinch.d); }
+  else if (drag) { const dx = e.clientX-drag.x, dy = e.clientY-drag.y; drag.moved += Math.abs(dx)+Math.abs(dy); rot.lon += dx*.35/zoom; rot.lat = Math.max(-80,Math.min(80,rot.lat+dy*.35/zoom)); drag.x = e.clientX; drag.y = e.clientY; spin = false; }
   else { hover = hit(e.clientX-b.left, e.clientY-b.top) || null; cv.style.cursor = hover ? 'pointer' : 'grab'; } });
-cv.addEventListener('pointerup', e => { const b = cv.getBoundingClientRect(), wasClick = drag && drag.moved < 6; drag = null;
+cv.addEventListener('pointerup', e => { const b = cv.getBoundingClientRect(), wasClick = drag && drag.moved < 6; drag = null; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
   if (wasClick) { const c = hit(e.clientX-b.left, e.clientY-b.top); if (c) c.cities ? openCountry(c) : pick(c); } });
-cv.addEventListener('keydown', e => { if (e.key === 'Escape' && country) { e.preventDefault(); allCountries(); return; } const m = {ArrowLeft:[8,0],ArrowRight:[-8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key]; if (!m) return; e.preventDefault(); spin = false; rot.lon += m[0]; rot.lat = Math.max(-80,Math.min(80,rot.lat+m[1])); });
+cv.addEventListener('keydown', e => { if (e.key === 'Escape' && country) { e.preventDefault(); allCountries(); return; } if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomTo(TL.ZOOM.step); return; } if (e.key === '-') { e.preventDefault(); zoomTo(1/TL.ZOOM.step); return; } const m = {ArrowLeft:[8,0],ArrowRight:[-8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key]; if (!m) return; e.preventDefault(); spin = false; rot.lon += m[0]; rot.lat = Math.max(-80,Math.min(80,rot.lat+m[1])); });
 function pick(c) { if (!country || country.name !== c.country) { country = countryOf(c); $('#gBack').hidden = false; $('#gTip').textContent = `Tap a city in ${c.country}`; }
   sel = c; flyTo(c, () => {
   $('#cTitle').textContent = `${c.name}, ${c.country}?`;

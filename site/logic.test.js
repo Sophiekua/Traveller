@@ -1688,3 +1688,21 @@ test('listNeedsClaude: only a list we can’t place ourselves goes to Claude', (
   assert.equal(L.listNeedsClaude([{ name: 'A', url: 'https://a.com' }, { name: 'B', where: 'Soho' }, { name: 'C' }]), false);
   assert.equal(L.listNeedsClaude([{ name: 'A' }, { name: 'B' }, { name: 'C', where: 'Soho' }]), true);
 });
+
+test('zoomBy clamps globe zoom and ignores bad input', () => {
+  assert.equal(L.zoomBy(1, 1.5), 1.5);
+  assert.equal(L.zoomBy(1, 0.5), L.ZOOM.min);
+  assert.equal(L.zoomBy(3.9, 2), L.ZOOM.max);
+  assert.equal(L.zoomBy(NaN, 1.2), 1.2);
+  assert.equal(L.zoomBy(2, Infinity), 2);
+  assert.equal(L.zoomBy(2, -1), 2);
+});
+
+test('wheelFactor zooms in on scroll up and out on scroll down, bounded per event', () => {
+  assert.ok(L.wheelFactor(-100) > 1);
+  assert.ok(L.wheelFactor(100) < 1);
+  assert.ok(L.wheelFactor(-100000) <= 1.25);
+  assert.ok(L.wheelFactor(100000) >= 0.8);
+  assert.equal(L.wheelFactor(0), 1);
+  assert.equal(L.wheelFactor('x'), 1);
+});
