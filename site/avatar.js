@@ -178,7 +178,7 @@
       `<g class="armL"><path d="M34 62c-6 10-10 22-10 32l6 1c1-9 5-20 11-28z" fill="${cloak}"/></g>` +
       `<circle cx="75" cy="97" r="2.6" fill="${W}"/>` +
       `<circle cx="50" cy="45" r="9.5" fill="${W}"/>` +
-      `<path d="M48.4 52c1 1 2.2 1 3.2 0" stroke-width="1"/>` +
+      `<path d="M48.4 52c1 .5 2.2 .5 3.2 0" stroke-width="1"/>` +
       (hat ? '' : `<path d="M24 45c9-3 17-12 26-23 9 11 17 20 26 23-16-4-36-4-52 0z" fill="${Y}"/><path d="M34 40c11-2 21-2 32 0" stroke-width="1"/><circle cx="50" cy="22" r="2" fill="${S}" stroke="none"/>`) +
       ['neck', 'head', 'face'].map(sl => { const i = itemIn(sl, look[sl]); return i ? `<g transform="${sl === 'face' ? FACEFIT : HEADFIT}" data-item="${i.id}">${i.art}</g>` : ''; }).join('') +
       (hand ? `<g class="staff"><g transform="translate(75 97)" data-item="${hand.id}">${hand.art}</g></g>` : '');
