@@ -2,6 +2,7 @@
 // GET                 the public VAPID key, so the app can subscribe a device.
 // POST (signed in)    sends any new alerts. The app calls it after it notifies trip members, sends a friend request or
 //                     invites someone. Who gets what comes only from the database (push_claim), never from the request.
+//                     A What's new post from an admin is sent to everyone with alerts on, once each (admin.js calls this after posting).
 // GET ?do=remind      Vercel's daily cron (Authorization: Bearer CRON_SECRET): the day-before trip reminders.
 // VAPID_PRIVATE_KEY and CRON_SECRET live only in the server's environment.
 const crypto = require('crypto');
@@ -29,6 +30,7 @@ function message(m) {
     const no = /^[A-Z0-9]{2} ?\d{1,4}$/.test(m.flight || '') ? m.flight : '', to = /^[A-Z]{3}$/.test(m.to || '') ? m.to : '', at = /^([01]\d|2[0-3]):[0-5]\d$/.test(m.time || '') ? m.time : '';
     return { title: 'Traveller', body: `Your flight${no ? ' ' + no : ''}${to ? ' to ' + to : ''} leaves tomorrow${at ? ' at ' + at : ''}. Safe travels!`, tag: 'flight', url: '/#home' };
   }
+  if (m.kind === 'update') return { title: 'Traveller', body: `New on Traveller: ${clean(m.title, 80) || 'there is something new to see'}`.slice(0, 120), tag: 'update', url: '/#home' };
   if (!body) return null;
   return { title: 'Traveller', body: body.slice(0, 120), tag: m.kind, url: m.kind === 'friend' ? '/#friends' : '/#home' };
 }

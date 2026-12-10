@@ -208,13 +208,15 @@ function start(K) {
           <button class="btn small" type="button" data-upd-rm="${E(u.id)}" aria-label="Delete update: ${E(u.title)}">Delete</button></li>`).join('') : '<li class="meta">No updates posted yet.</li>';
     } catch (e) { ul.innerHTML = ''; say($('#updMsg'), K.friendly(e)); }
   }
+  // Asks the server to send alerts for the post just saved; who gets it comes from the database, and a failure never blocks posting.
+  const sendAlerts = () => sb.auth.getSession().then(({ data }) => data.session && fetch('/api/push', { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token } })).catch(() => {});
   $('#updForm').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.currentTarget, u = { level: (f.querySelector('[name=updLevel]:checked') || {}).value, title: $('#updTitle').value, body: $('#updBody').value, version: $('#updVer').value, days: $('#updDays').value };
     const p = K.updateProblem(u);
     if (p) { say($('#updMsg'), p); ($('#updTitle').value.trim() ? (/version/.test(p) ? $('#updVer') : $('#updBody')) : $('#updTitle')).focus(); return; }
     busy(f, true);
-    try { await rpc('admin_add_update', { l: u.level, t: u.title.trim(), b: u.body.trim(), v: u.version.trim() || null, days: u.days === '' ? null : Number(u.days) }); f.reset();
+    try { await rpc('admin_add_update', { l: u.level, t: u.title.trim(), b: u.body.trim(), v: u.version.trim() || null, days: u.days === '' ? null : Number(u.days) }); f.reset(); sendAlerts();
       say($('#updMsg'), u.level === 'major' ? 'Posted. Travellers will see it pop up next time they open Traveller.' : 'Posted to What’s new.', true); await updates(); }
     catch (x) { say($('#updMsg'), K.friendly(x)); } finally { busy(f, false); }
   });
