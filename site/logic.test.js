@@ -1763,3 +1763,8 @@ test('flightProgress needs both times, and rolls an overnight landing to the nex
 test('utcOffsetGuess estimates an airport’s time zone from its longitude, in half hours', () => {
   assert.equal(L.utcOffsetGuess(-0.45), 0); assert.equal(L.utcOffsetGuess(139.78), 9.5); assert.equal(L.utcOffsetGuess(undefined), 0);
 });
+test('flightsByPerson can map stored user ids to the keys used for people in the app', () => {
+  const rows = [{ id: 1, user_id: 'uuid-1', dep_date: '2027-03-12' }];
+  const g = L.flightsByPerson(rows, ['~me', 'bob'], '~me', id => id === 'uuid-1' ? '~me' : id);
+  assert.equal(g[0].who, '~me'); assert.equal(g[0].list.length, 1); assert.equal(g[1].list.length, 0);
+});
