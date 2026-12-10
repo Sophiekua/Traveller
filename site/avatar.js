@@ -165,7 +165,7 @@
     .replace(/stroke-width="([\d.]+)"/g, (m, w) => `stroke-width="${Math.min(2.2, Math.max(0.8, Math.round(w * 80) / 100))}"`);
   const sparkle = (x, y) => `<path d="M${x} ${y - 5}l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z" fill="${Y}"/>`;
 
-  // The traveller: a small chibi wanderer (rounder head, shiny eyes) in a long cloak and a wide bamboo hat, with a walking staff. About 100 x 140
+  // The traveller: a small chibi wanderer (rounder head, tiny smile) in a long cloak and a wide bamboo hat, with a walking staff. About 100 x 140
   // (hat tip y 22, shoulders y 62, hem y 134). Head items are drawn for a bigger head, so they are scaled to fit.
   const HEADFIT = 'translate(50 44) scale(.5) translate(-50 -48)', FACEFIT = 'translate(50 47) scale(.5) translate(-50 -48)'; // face items sit over the bigger eyes
   function body(look) {
@@ -178,7 +178,7 @@
       `<g class="armL"><path d="M34 62c-6 10-10 22-10 32l6 1c1-9 5-20 11-28z" fill="${cloak}"/></g>` +
       `<circle cx="75" cy="97" r="2.6" fill="${W}"/>` +
       `<circle cx="50" cy="45" r="9.5" fill="${W}"/>` +
-      `<g class="face" stroke="none"><ellipse cx="45.5" cy="47.5" rx="2.1" ry="2.6" fill="${K}"/><ellipse cx="54.5" cy="47.5" rx="2.1" ry="2.6" fill="${K}"/><circle cx="46.2" cy="46.6" r=".9" fill="${W}"/><circle cx="55.2" cy="46.6" r=".9" fill="${W}"/><circle cx="41.5" cy="51" r="1.6" fill="${P}" opacity=".8"/><circle cx="58.5" cy="51" r="1.6" fill="${P}" opacity=".8"/></g><path d="M48.4 52c1 1 2.2 1 3.2 0" stroke-width="1"/>` +
+      `<path d="M48.4 52c1 1 2.2 1 3.2 0" stroke-width="1"/>` +
       (hat ? '' : `<path d="M24 45c9-3 17-12 26-23 9 11 17 20 26 23-16-4-36-4-52 0z" fill="${Y}"/><path d="M34 40c11-2 21-2 32 0" stroke-width="1"/><circle cx="50" cy="22" r="2" fill="${S}" stroke="none"/>`) +
       ['neck', 'head', 'face'].map(sl => { const i = itemIn(sl, look[sl]); return i ? `<g transform="${sl === 'face' ? FACEFIT : HEADFIT}" data-item="${i.id}">${i.art}</g>` : ''; }).join('') +
       (hand ? `<g class="staff"><g transform="translate(75 97)" data-item="${hand.id}">${hand.art}</g></g>` : '');
