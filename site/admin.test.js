@@ -119,3 +119,10 @@ test('expiryText says how long an update stays on the main page', () => {
   assert.equal(K.expiryText('2026-12-20T10:00:00Z', now), 'Shown until 20 Dec');
   assert.equal(K.expiryText('2026-12-08T10:00:00Z', now), 'No longer shown');
 });
+
+test('page: posting an update asks the server to send alerts, but only after it was saved', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, 'admin.js'), 'utf8');
+  const i = src.indexOf("rpc('admin_add_update'");
+  assert.ok(i > 0 && src.slice(i, i + 300).includes('sendAlerts()'), 'sendAlerts runs right after the post is saved');
+  assert.match(src, /sendAlerts = [^\n]*fetch\('\/api\/push', \{ method: 'POST', headers: \{ Authorization: 'Bearer '/);
+});
