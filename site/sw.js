@@ -4,7 +4,7 @@
    VERSION is filled in by deploy/build.js on every deploy; a new version waits until the traveller taps Refresh. */
 const VERSION = '__VERSION__';
 const CACHE = 'traveller-' + VERSION;
-const SHELL = ['/', '/land.js', '/places.js', '/config.js', '/airports.js', '/logic.js', '/styleicons.js', '/notices.js', '/report.js', '/avatar.js', '/pwa.js', '/app.js', '/db.js',
+const SHELL = ['/', '/land.js', '/places.js', '/config.js', '/airports.js', '/logic.js', '/styleicons.js', '/notices.js', '/report.js', '/avatar.js', '/pwa.js', '/offline.js', '/app.js', '/db.js',
   '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge-96.png'];
 const STATIC = /^\/(?:(?!admin|sw)[a-z]+\.js|manifest\.webmanifest|icons\/[a-z0-9-]+\.png)$/;
 

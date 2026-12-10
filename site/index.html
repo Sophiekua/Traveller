@@ -434,6 +434,7 @@ dialog::backdrop{background:#1e2b2f66}
 dialog[open]{animation:rise .3s ease}
 .updbar{position:fixed;top:calc(72px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px;box-shadow:0 8px 24px rgba(30,43,47,.14);font-weight:600}
 .updbar .btn{margin:0}
+.offbar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--tint);border-bottom:1px solid var(--line);color:var(--ink)}.offbar[hidden]{display:none}.offbar p{margin:0;max-width:60ch}.offbar .btn{margin:0}
 @media (prefers-reduced-motion:no-preference){.updbar:not([hidden]){animation:updIn .3s ease-out}@keyframes updIn{from{opacity:0;transform:translate(-50%,-8px)}}}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:800;max-width:90vw;transition:opacity .3s;opacity:0;pointer-events:none}
 .toast.on{opacity:1}
@@ -554,6 +555,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
   <nav aria-label="Main" class="mainnav"><a class="btn sm nt" href="#home" data-nav="home"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 13h16"/></svg><span class="nl dsk">My trips</span><span class="nl mob">Trips</span></a><a class="btn sm nt" href="#friends" data-nav="friends"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2c2.8.3 5 2.3 5 5.8"/></svg><span class="nl dsk">My friends</span><span class="nl mob">Friends</span></a><button class="btn sm go nt nnew" type="button" data-new data-nav="new"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span class="nl">New trip</span></button>
   <a class="me btn sm nt" href="#profile" data-nav="profile" aria-label="My profile, signed in as sk"><span id="navHandle">@sk</span><span class="av" id="navAv" style="background:var(--peach)" aria-hidden="true">SK</span><span class="nl mob">Profile</span></a></nav>
 </div></header>
+<div class="offbar" id="offBar" role="status" aria-live="polite" hidden><p></p><button class="btn sm go" type="button" hidden>Reload</button></div>
 
 <main id="main">
 <!-- SIGN IN -->
@@ -960,6 +962,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 <script src="report.js"></script>
 <script src="avatar.js"></script>
 <script src="pwa.js"></script>
+<script src="offline.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

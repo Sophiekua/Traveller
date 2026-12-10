@@ -1134,14 +1134,14 @@ const isMember = t => !!(LIVE && t.dbId && !t.isOwner);
 // Group trips: when anyone has changed the options or votes since the itinerary was made, rebuild it from the latest picks,
 // save it for everyone (members through member_set_days), and tell the rest of the group.
 const otherMemberIds = t => [t.ownerId, ...t.friends.filter(f => f.st === 'in' && f.h).map(f => idOf(f.h))].filter(id => id && id !== (DB.user || {}).id);
-async function regenerate(t) { if (!t || !t.days || !t.days.length || !t.dbId || members().length < 2) return false;
+async function regenerate(t) { if (window.DB && DB.offline) return false; if (!t || !t.days || !t.days.length || !t.dbId || members().length < 2) return false;
   if (TL.voteSig(t.options, t.votes) === t.sig) return false;
   build(true);
   try { if (isMember(t)) await DB.setDays(t.dbId, TL.packDays(t.days), t.sig); else await saveNow(t); await DB.notify(t.dbId, otherMemberIds(t), 'updated'); }
   catch (x) { toast('The itinerary was rebuilt here but didn’t save. Try again.'); return true; }
   toast('Itinerary rebuilt with the group’s latest picks. Everyone has been told.'); return true; }
 // Group trips: anything at least half the group voted for joins the itinerary (unless the owner took it out).
-function syncMajority(t, quiet) { if (!t.days || !t.days.length || isMember(t)) return false; const size = members().length; if (size < 2) return false;
+function syncMajority(t, quiet) { if (window.DB && DB.offline) return false; if (!t.days || !t.days.length || isMember(t)) return false; const size = members().length; if (size < 2) return false;
   const must = TL.tally(t.options.filter(o => !o.extra).map(o => o.id), t.votes).filter(r => TL.majority(r.count, size)).map(r => t.options.find(o => o.id === r.id)).filter(Boolean);
   const r = TL.addMissing(t.days, must, t.removed); if (!r.added.length) return false;
   t.hist = t.hist || []; t.hist.push(t.days); t.days = r.days; if (LIVE) queueSave(t);
@@ -2223,23 +2223,28 @@ $('#f-up').addEventListener('submit', async e => { e.preventDefault(); const f =
 $('#f-new').addEventListener('submit', async e => { e.preventDefault(); const pw = $('#newPass').value;
   if (pw.length < 8) { $('#newErr').textContent = 'Use at least 8 characters.'; return; }
   try { await DB.setPassword(pw); toast('Password updated'); $('#f-new').hidden = true; go('home'); } catch (x) { $('#newErr').textContent = 'Couldn’t update your password. Try again.'; } });
-document.addEventListener('click', async e => { if (!e.target.closest('#signOut')) return; await DB.signOut(); trip = null; TRIPS = []; location.hash = 'auth'; show(); });
+document.addEventListener('click', async e => { if (!e.target.closest('#signOut')) return; await DB.signOut(); window.OFFLINE && OFFLINE.clear(localStorage); trip = null; TRIPS = []; location.hash = 'auth'; show(); });
 function loadScript(src, sri) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; if (sri) { s.integrity = sri; s.crossOrigin = 'anonymous'; } s.onload = res; s.onerror = rej; document.head.append(s); }); }
 const SUPA_JS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js', 'sha384-2DeuFKyqIlpZfFmj+jl/+IbM3DwDM4vGKsvK0fI32E0ZDt24W33hB6pka4RAdbz2'];
 async function startLive() {
   const local = !!window.TRAVELLER_CONFIG.local;
-  try { if (local) await loadScript('localdb.js'); else { await loadScript(...SUPA_JS); await loadScript('db.js'); } } catch (x) { show(); return; }
+  // No signal and a saved copy of this traveller's trips: open read-only from it (offline.js), without the sign-in library.
+  const snap = !local && window.OFFLINE && OFFLINE.boot(localStorage, navigator.onLine, Date.now());
+  if (snap) { window.DB = OFFLINE.makeDB(snap, localStorage); OFFLINE.start(snap); OFFLINE.paint(); }
+  else try { if (local) await loadScript('localdb.js'); else { await loadScript(...SUPA_JS); await loadScript('db.js'); } } catch (x) { show(); return; }
   if (!window.DB) { show(); return; }
+  if (!snap && !local && window.OFFLINE) OFFLINE.record(DB, localStorage, Date.now);
   LIVE = true; $('#demoNote').textContent = local ? 'This version keeps your account and trips in this browser only. Use the full site to share plans with real friends.' : '';
   // clear demo data
   [HIST, FRPH, LOCS, STY, INFO].forEach(o => Object.keys(o).forEach(k => delete o[k])); ITS = []; LIS = null; USERS.length = 0; paintUpdates();
   FR.friends.length = FR.incoming.length = FR.sent.length = 0;
   let loaded = false;
+  if (snap) { try { await loadAll(); } catch (x) { toast('Couldn’t open your saved trips.'); } if (location.hash === '#auth' || !location.hash) location.hash = 'home'; show(); return; }
   DB.onAuth(async ev => {
     if (ev === 'PASSWORD_RECOVERY') { $$('#auth form').forEach(f => f.hidden = true); $('#f-new').hidden = false; location.hash = 'auth'; return; }
     if (ev === 'SIGNED_IN' && !loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } coinCheck(); if (location.hash === '#auth' || !location.hash) location.hash = 'home'; show(); setupIfNew(); }
     if (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED') paintAdminLink();
-    if (ev === 'SIGNED_OUT') { loaded = false; }
+    if (ev === 'SIGNED_OUT') { loaded = false; window.OFFLINE && OFFLINE.clear(localStorage); }
   });
   if (local) await DB.start();
   else if (await DB.session()) { if (!loaded) { loaded = true; try { await loadAll(); } catch (x) { toast('Couldn’t load your data. Refresh to try again.'); } coinCheck(); } }
