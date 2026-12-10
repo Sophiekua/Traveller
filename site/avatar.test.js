@@ -220,3 +220,11 @@ test('the footprints have a text version, so progress is never only colour', () 
   assert.match(A.stepsText(3, NaN), /^\d+ of 10 footsteps taken\. 0% /, 'bad progress counts as the start');
   assert.match(A.stepsText(3, 9), / 100% /, 'progress is capped at 100%');
 });
+
+test('chibi look: a big round head with two shiny eyes and blushing cheeks, and the picture keeps its text description', () => {
+  const s = A.avatarSvg({ level: 1, name: 'Sam' });
+  assert.match(s, /<circle cx="50" cy="46" r="11\.5"/, 'big head');
+  assert.equal((s.match(/<ellipse cx="(?:44\.5|55\.5)" cy="49\.5"/g) || []).length, 2, 'two eyes');
+  assert.match(s, /class="face"/);
+  assert.match(s, /aria-label="Sam, level 1 traveller/);
+});
