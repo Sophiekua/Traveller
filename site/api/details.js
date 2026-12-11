@@ -13,7 +13,7 @@ function fromDetails(json, name) {
   if (!want.length || !want.some(w => have.has(w))) return {};
   const out = {};
   if (typeof p.website === 'string' && /^https:\/\/[^\s]{4,300}$/.test(p.website)) out.website = p.website;
-  if (typeof p.opening_hours === 'string' && p.opening_hours.length <= 120) out.hours = p.opening_hours;
+  if (typeof p.opening_hours === 'string' && p.opening_hours.length <= 300) out.hours = p.opening_hours;
   const phone = p.contact && p.contact.phone;
   if (typeof phone === 'string' && /^[+\d ()-]{5,25}$/.test(phone)) out.phone = phone;
   return out;
@@ -23,7 +23,7 @@ function fromDetails(json, name) {
 // Rows read back are checked the same way as fresh ones. Without the server key, the database is skipped.
 const clean = d => { const o = {}; if (!d || typeof d !== 'object') return o;
   if (typeof d.website === 'string' && /^https:\/\/[^\s<>"']{4,300}$/.test(d.website)) o.website = d.website;
-  if (typeof d.hours === 'string' && d.hours.length <= 120 && !/[<>]/.test(d.hours) && d.hours) o.hours = d.hours;
+  if (typeof d.hours === 'string' && d.hours.length <= 300 && !/[<>]/.test(d.hours) && d.hours) o.hours = d.hours;
   if (typeof d.phone === 'string' && /^[+\d ()-]{5,25}$/.test(d.phone)) o.phone = d.phone;
   return o; };
 async function dbGet(c, k) { if (!process.env.PLACES_KEY) return null; const S = require('./stripe.js'), rows = await S.rpc('place_details_get', { c, k }); return Array.isArray(rows) ? rows[0] || null : null; }

@@ -1768,3 +1768,52 @@ test('flightsByPerson can map stored user ids to the keys used for people in the
   const g = L.flightsByPerson(rows, ['~me', 'bob'], '~me', id => id === 'uuid-1' ? '~me' : id);
   assert.equal(g[0].who, '~me'); assert.equal(g[0].list.length, 1); assert.equal(g[1].list.length, 0);
 });
+
+// ---- meals: lunch and dinner in every day, at sensible times ----
+const food = (id, over) => ({ id, name: id, kind: 'food', lat: 1, lon: 1, ...over }), sight = id => ({ id, name: id, kind: 'sight', lat: 1, lon: 1 });
+
+test('mealOf names lunch and dinner for a day’s food stops, by order and by opening hours', () => {
+  assert.deepEqual(L.mealOf([sight('a'), food('f1'), sight('b'), food('f2')]), [null, 'lunch', null, 'dinner']);
+  assert.deepEqual(L.mealOf([food('f1'), sight('a'), sight('b')]), ['lunch', null, null], 'a lone food stop early in the day is lunch');
+  assert.deepEqual(L.mealOf([sight('a'), sight('b'), food('f1')]), [null, null, 'dinner'], 'a lone food stop at the end is dinner');
+  const eveningOnly = food('e', { open: [[18 * 60, 23 * 60]] }), lunchOnly = food('l', { open: [[11 * 60, 15 * 60]] });
+  assert.deepEqual(L.mealOf([eveningOnly, sight('a'), lunchOnly]), ['dinner', null, 'lunch'], 'opening hours beat order');
+  assert.deepEqual(L.mealOf([]), []);
+});
+
+test('dayTimes holds lunch until midday and dinner until evening', () => {
+  const r = L.dayTimes([0, 0, 0, 0], [{ dur: 60 }, { meal: 'lunch', dur: 60 }, { dur: 60 }, { meal: 'dinner', dur: 90 }], 9 * 60, 22 * 60);
+  assert.equal(r.slots[0].start, 9 * 60);
+  assert.equal(r.slots[1].start, 12 * 60, 'lunch not at 10:00');
+  assert.equal(r.slots[3].start, 18 * 60 + 30, 'dinner not at 15:00');
+  const late = L.dayTimes([0, 0], [{ dur: 240 }, { meal: 'lunch', dur: 60 }], 11 * 60, 22 * 60);
+  assert.equal(late.slots[1].start, 15 * 60, 'a busy morning pushes lunch back rather than skipping it');
+  const hours = L.dayTimes([0], [{ meal: 'dinner', open: [[19 * 60, 23 * 60]], dur: 60 }], 9 * 60, 22 * 60);
+  assert.equal(hours.slots[0].start, 19 * 60, 'waits for the kitchen to open');
+});
+
+test('ensureMeals gives every busy day a lunch and a dinner, nearest unused food first', () => {
+  const near = food('near', { lat: 1.001 }), far = food('far', { lat: 1.5 }), near2 = food('near2', { lat: 1.002 });
+  const days = [[sight('a'), sight('b')], [], [sight('c')]];
+  const r = L.ensureMeals(days, [far, near, near2, food('far2', { lat: 1.6 })]);
+  assert.equal(r.days[1].length, 0, 'a free day stays free');
+  [0, 2].forEach(i => assert.deepEqual(L.mealOf(r.days[i]).filter(Boolean), ['lunch', 'dinner']));
+  assert.equal(r.days[0].at(-1).kind, 'food', 'dinner is last');
+  const ids = r.days.flat().map(x => x.id); assert.equal(new Set(ids).size, ids.length, 'no place used twice');
+  assert.equal(r.missing, 0);
+});
+
+test('ensureMeals keeps food people already chose and reports what it could not fill', () => {
+  const days = [[sight('a'), food('mine'), sight('b')]];
+  const r = L.ensureMeals(days, []);
+  assert.deepEqual(r.days[0].map(x => x.id).sort(), ['a', 'b', 'mine']);
+  assert.equal(r.missing, 1, 'dinner still missing');
+  assert.equal(days[0].length, 3, 'input not changed');
+  assert.deepEqual(L.ensureMeals([[sight('a')]], [food('x'), food('y')], { openOf: x => x.id === 'x' ? [[11 * 60, 15 * 60]] : [[18 * 60, 23 * 60]] }).days[0].map(x => x.id), ['a', 'x', 'y'], 'lunch place before dinner place by hours');
+});
+
+test('parseHours reads long split-service week rules and ignores holiday notes', () => {
+  const w = L.parseHours('Mo off; Tu-Fr 11:30-14:30,17:30-22:30; Sa,Su 12:00-23:00; PH off; SH off');
+  assert.deepEqual(w[1], []); assert.deepEqual(w[2], [[690, 870], [1050, 1350]]); assert.deepEqual(w[0], [[720, 1380]]);
+  assert.ok(L.parseHours('Mo off; ' + 'Tu-Fr 11:30-14:30,17:30-22:30; '.repeat(7) + 'Sa 12:00-23:00'), 'up to 300 characters');
+});

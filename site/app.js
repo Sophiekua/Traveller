@@ -636,6 +636,7 @@ function renderOptions() { steps(); const t = trip; t.stops.forEach(s => { loadP
   $('#rankNote').hidden = !view.limited && !view.shown.some(r => r.top);
   $('#rankNote').textContent = view.limited ? `Your top ${TL.TOP_RECS}: the best fit for everyone’s vibes, interests and budget. Pick a category to see more.` : 'Sorted so the best fit for everyone’s vibes, interests and budget comes first.';
   $('#optList').innerHTML = view.shown.length ? view.shown.map(r => optCard(r.o, r, size)).join('') : q ? `<p class="meta">None of your trip’s options match “${E(actQuery)}”. Press Search to look further, or add it yourself.</p>` : '<p class="meta">Nothing here yet. Try another filter or add your own list.</p>';
+  warmHours(view.shown.map(r => r.o));
   const more = $('#moreKinds'); more.hidden = !view.limited;
   more.innerHTML = view.limited ? `<h3 id="mkH">More by category <span class="meta">${view.hidden} more place${view.hidden === 1 ? '' : 's'}</span></h3><div class="mkgrid">${Object.entries(KINDS).filter(([k]) => view.counts[k]).map(([k, l]) =>
     `<button type="button" class="mk" data-kind="${k}" data-jump="1" style="--kc:${KCOL[k] || KCOL.activity}"><span class="kicon">${ico(k)}</span><span class="mkl">${l}</span><span class="meta">${view.counts[k]} place${view.counts[k] === 1 ? '' : 's'}</span></button>`).join('')}</div>` : '';
@@ -660,7 +661,7 @@ function optCard(o, r, size) { const v = votesOf(o), mine = v.includes(SELF);
   r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; OPT_R[o.id] = r;
   const badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}" data-ocard="${E(o.id)}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
-   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${(h => h ? `<p class="hrs">${ico('clock')}<span class="sr">Opening hours: </span>${E(h)}</p>` : '')(knownHours(o))}${priceChip(o)}
+   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${hoursLine(knownHours(o))}${priceChip(o)}
    <footer><span class="avs">${avsOf(v)}</span><span class="oact"><button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
 // The details pop-up: everything about one option. A native modal dialog: Esc closes it, the page behind can't be reached, and focus goes back to the card.
 let optDlgId = null, optDlgFrom = null; const OPT_R = {};
@@ -1124,7 +1125,10 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
 /* ---------- itinerary ---------- */
 function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), removed = keepRemoved ? (t.removed || []) : [];
   const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id));
-  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = routeDays(t, openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t)))); }
+  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = withMeals(t, routeDays(t, openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))))); }
+// Every day with stops gets a lunch and a dinner: food from the trip's options that nobody picked fills any gap, nearest first, using hours already loaded.
+function withMeals(t, days) { const used = new Set(days.flat().map(x => x.id)), removed = t.removed || [], wds = weekdaysOf({ days, start: t.start }), plan = TL.planStops(t.stops);
+  return TL.ensureMeals(days, t.options.filter(o => o.kind === 'food' && !used.has(o.id) && !removed.includes(o.id)), { openOf: (x, di) => { const w = realSpot(x) && isFinite(x.lat) ? weekOf(x, plan[di] || t.stops[0].id) : null; return w ? w[wds[di]] : undefined; } }).days; }
 // Stops closed on their planned day move to the nearest day they're open (only within the same city), using hours already loaded.
 function openOnly(t, days) { const plan = TL.planStops(t.stops), wds = days.map((_, di) => addDays(parseDate(t.start), di).getDay());
   return t.stops.reduce((acc, s) => { const idx = days.map((_, di) => (plan[di] || t.stops[0].id) === s.id ? di : -1).filter(di => di >= 0);
@@ -1178,14 +1182,19 @@ function faresFor(cid) { if (FARES_CITY[cid]) return FARES_CITY[cid];
 // Details (website, opening hours) from Geoapify / OpenStreetMap, for places with real coordinates and no website yet.
 // Places people usually book ahead: their own site is read for a Book link.
 const BOOKABLE = new Set(['workshop', 'activity', 'sight', 'beauty', 'food']);
-const realSpot = o => o.exact || (o.source && /Foursquare|OpenStreetMap/.test(o.source[0]));
+const realSpot = o => o.exact || o.src === 'db' || (o.source && /Foursquare|OpenStreetMap/.test(o.source[0]));
 const detKey = (o, cid) => `${cid}|${o.name}|${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
 // Opening hours we already have for a place, without asking the server (cards on the options page).
+// Cards ask for their hours as they appear (a few at a time), then show them in place when they arrive.
+const hoursLine = h => h ? `<p class="hrs">${ico('clock')}<span class="sr">Opening hours: </span>${E(h)}</p>` : '';
+function paintCardHours(o) { const c = document.querySelector(`[data-ocard="${CSS.escape(o.id)}"]`), h = knownHours(o); if (!c || !h || c.querySelector('.hrs')) return;
+  const at = c.querySelector('.oblurb'); if (at) at.insertAdjacentHTML('afterend', hoursLine(h)); }
+function warmHours(list) { list.filter(o => realSpot(o) && isFinite(o.lat) && isFinite(o.lon)).slice(0, 12).forEach(o => detailsFor(o, cityOf(o).id)); }
 const knownHours = o => { if (!realSpot(o) || !isFinite(o.lat) || !isFinite(o.lon)) return ''; const d = DETAILS[detKey(o, cityOf(o).id)]; return d && d.hours ? TL.hoursShort(TL.parseHours(d.hours)) : ''; };
 function detailsFor(o, cid) { if (!apiSite() || !realSpot(o)) return null; const k = detKey(o, cid);
   if (DETAILS[k] === undefined) { DETAILS[k] = null;
     fetch(`/api/details?c=${encodeURIComponent(cid)}&lat=${o.lat.toFixed(4)}&lon=${o.lon.toFixed(4)}&n=${encodeURIComponent(o.name)}${BOOKABLE.has(o.kind) ? '&b=1' : ''}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
-      .then(j => { DETAILS[k] = j || {}; if (j && (j.website || j.hours || j.book)) { if (j.website && !(o.source && /^(Official site|Website|Your link)/.test(o.source[0]))) o.web = j.website; if (j.book && !o.book) o.book = j.book; if (j.hours) hoursArrived(); redrawDays(); paintOptDlg(); } }); }
+      .then(j => { DETAILS[k] = j || {}; if (j && (j.website || j.hours || j.book)) { if (j.website && !(o.source && /^(Official site|Website|Your link)/.test(o.source[0]))) o.web = j.website; if (j.book && !o.book) o.book = j.book; if (j.hours) hoursArrived(); paintCardHours(o); redrawDays(); paintOptDlg(); } }); }
 // Hours that arrive after the plan was made: a stop that's closed on its day moves to the nearest day it's open,
 // unless you've already rearranged the days yourself (then the clash note offers the move instead).
 function hoursArrived() { const t = trip; if (!t || !t.days || isMember(t) || (t.hist && t.hist.length) || t.phase === 'past') return;
@@ -1241,7 +1250,7 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
       return {...l, km: r.km, mins: r.mins, cost, real: r.real, via: TL.viaText(r.via), over: r.km > t.maxKm && !/(^|>)air/.test(l.key)}; });
     const tl = tail ? lg.pop() : null, legRow = (l, to) => `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(to)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)}${l.over ? ` · ${l.km.toFixed(1)} km, over your limit` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>`;
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
-    const wds = weekdaysOf(t), weeks = d.map(x => weekOf(x, cid)), tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map((x, i) => ({...((t.times && t.times.i[x.id]) || {}), ...(weeks[i] ? {open: weeks[i][wds[di]]} : {})})), mins, win[1], tl ? tl.mins : 0, landed != null), canT = canTime(t);
+    const wds = weekdaysOf(t), weeks = d.map(x => weekOf(x, cid)), meals = TL.mealOf(d, (x, i) => weeks[i] ? weeks[i][wds[di]] : undefined), tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map((x, i) => ({...((t.times && t.times.i[x.id]) || {}), ...(weeks[i] ? {open: weeks[i][wds[di]]} : {}), ...(meals[i] ? {meal: meals[i]} : {})})), mins, win[1], tl ? tl.mins : 0, landed != null), canT = canTime(t);
     return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 class="dh" id="dh${di}"><span class="dn">Day ${di+1}</span> <span class="dd">${dayStr(addDays(start,di))}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''}</span></h3>` +
      `<div class="dtools">${canT ? `<button class="chipb dr" type="button" data-dr="${di}" aria-label="Day ${di+1} hours, ${hm(win[0])} to ${hm(win[1])}. Change">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? 'Edit check-in' : 'Check in'}<span class="sr"> for day ${di+1}</span></button>` : ''}` +
      ((sp => { spendAll += sp; return `<p class="dsum">${d.length > 1 || base ? `<span>${ico('route')}${tMins} min<span class="sr"> travelling</span></span>` : ''}<span>${ico('coin')}~${M(sp)}<span class="sr"> each</span></span></p></div>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
@@ -1389,7 +1398,7 @@ $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); i
   const items = [...d.querySelectorAll('.item')].filter(x => x.dataset.id !== dragId); let idx = items.findIndex(x => e.clientY < x.getBoundingClientRect().top + x.offsetHeight/2); if (idx < 0) idx = items.length;
   moveStop(dragId, trip.days.findIndex(x => x.some(y => y.id === dragId)), +d.dataset.day, idx); });
 $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (isMember(trip)) memberMove(trip); else if (LIVE) queueSave(trip); toast('Undone'); };
-$('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(routeDays(trip, openOnly(trip, TL.buildStops(all, trip.stops)))); toast('Re-planned by distance'); };
+$('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(withMeals(trip, routeDays(trip, openOnly(trip, TL.buildStops(all, trip.stops))))); toast('Re-planned by distance'); };
 // Claude's ideas (Traveller Plus): up to 6 extra places that fit the finished plan, shown under the days.
 // Asked for only when the traveller presses the button (one Claude request), then kept on this device for the trip.
 let ideasFresh = false;
