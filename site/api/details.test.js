@@ -16,7 +16,7 @@ test('fromDetails keeps a safe website, short hours and phone when the name matc
   const j = { features: [{ properties: { feature_type: 'details', name: 'Musée du Louvre', website: 'https://www.louvre.fr/', opening_hours: 'Mo,Th,Sa,Su 09:00-18:00; We,Fr 09:00-21:00', contact: { phone: '+33 1 40 20 50 50' } } }] };
   assert.deepEqual(D.fromDetails(j, 'Louvre Museum'), { website: 'https://www.louvre.fr/', hours: 'Mo,Th,Sa,Su 09:00-18:00; We,Fr 09:00-21:00', phone: '+33 1 40 20 50 50' });
   assert.deepEqual(D.fromDetails(j, 'Eiffel Tower'), {}, 'a different place is ignored');
-  const bad = { features: [{ properties: { name: 'Louvre', website: 'http://x.com', opening_hours: 'x'.repeat(300) } }] };
+  const bad = { features: [{ properties: { name: 'Louvre', website: 'http://x.com', opening_hours: 'x'.repeat(301) } }] };
   assert.deepEqual(D.fromDetails(bad, 'Louvre'), {});
 });
 
@@ -67,4 +67,13 @@ test('details come from our database first, so Geoapify is only asked once per p
   assert.deepEqual(none.puts, [['paris', 'louvre', {}]], '“nothing found” is saved too');
   const bad = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { row: { website: 'javascript:alert(1)', hours: '<b>' } });
   assert.deepEqual(bad.r.body, {}, 'cached rows are checked again before use');
+});
+
+test('fromDetails keeps long opening hours (split lunch and dinner services) up to 300 characters', () => {
+  const h = 'Mo ' + 'off; ' + ['Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(d => `${d} 11:30-14:30,17:30-22:30`).join('; ');
+  assert.ok(h.length > 120 && h.length < 300);
+  const j = { features: [{ properties: { name: 'Trattoria Roma', opening_hours: h } }] };
+  assert.equal(D.fromDetails(j, 'Trattoria Roma').hours, h);
+  const j2 = { features: [{ properties: { name: 'Trattoria Roma', opening_hours: 'x'.repeat(301) } }] };
+  assert.equal(D.fromDetails(j2, 'Trattoria Roma').hours, undefined);
 });
