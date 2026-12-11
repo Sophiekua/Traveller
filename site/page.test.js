@@ -86,7 +86,7 @@ test('the main nav works as a bottom tab bar on phones: labelled icons, big tap 
   const items = nav.match(/<(a|button)\b[^>]*class="[^"]*\bnt\b[^>]*>[\s\S]*?<\/\1>/g);
   assert.equal(items.length, 4);
   for (const it of items) {
-    assert.ok(/class="nl(?: mob)?">\w+/.test(it) || /aria-label="[^"]+"/.test(it), 'every tab has a visible text label: ' + it.slice(0, 60));
+    assert.ok(/class="nl(?: mob)?"[^>]*>\w+/.test(it) || /aria-label="[^"]+"/.test(it), 'every tab has a visible text label: ' + it.slice(0, 60));
     for (const svg of it.match(/<svg\b[^>]*>/g) || []) assert.match(svg, /aria-hidden="true"/);
   }
   assert.match(html, /\.top nav \.nt\{[^}]*min-height:56px/);
