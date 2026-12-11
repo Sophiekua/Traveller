@@ -77,7 +77,7 @@
   }
   // Add places that aren't in the plan yet (and weren't removed) to the emptiest day. Returns new days and what was added.
   function addMissing(days, items, removed) {
-    const out = (days || []).map(d => d.slice()), have = new Set(out.flat().map(x => x.id)), gone = new Set(removed || []), added = [];
+    const out = (days || []).map(d => d.slice()), have = new Set(out.flat().map(x => x.base || x.id)), gone = new Set(removed || []), added = [];
     if (!out.length) return { days: out, added };
     items.forEach(o => { if (!o || have.has(o.id) || gone.has(o.id)) return;
       let best = 0; out.forEach((d, i) => { if (d.length < out[best].length) best = i; }); out[best].push(o); have.add(o.id); added.push(o); });
@@ -350,7 +350,48 @@
     });
     return out;
   }
-  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact', 'spend', 'sig'];
+  // Some places run several workshops. Each place keeps a short list (name plus its own https link); a traveller ticks the ones
+  // they want, and every ticked workshop becomes its own card in the itinerary.
+  const WS_MAX = 12, wsKey = w => placeKey(w.name).slice(0, 40);
+  function cleanWorkshops(list) {
+    const out = [], seen = new Set();
+    (Array.isArray(list) ? list : []).forEach(w => {
+      if (!w || typeof w !== 'object') return;
+      const name = clip(w.name, 80), key = name && placeKey(name);
+      if (!key || /[<>]/.test(name) || seen.has(key)) return; seen.add(key);
+      const url = clip(w.url, 300);
+      out.push(/^https:\/\/[^\s<>"']+$/i.test(url) ? { name, url } : { name });
+    });
+    return out.slice(0, WS_MAX);
+  }
+  const cleanChosen = c => { const out = {};
+    if (c && typeof c === 'object') Object.keys(c).forEach(id => { const ks = Array.isArray(c[id]) ? [...new Set(c[id].filter(k => typeof k === 'string' && /^[a-z0-9]{1,40}$/.test(k)))] : [];
+      if (/^[\w-]{1,80}$/.test(id) && ks.length) out[id] = ks.slice(0, WS_MAX); });
+    return out; };
+  function toggleWorkshop(chosen, id, key, on) {
+    const out = { ...(chosen || {}) }, ks = (out[id] || []).filter(k => k !== key);
+    if (on) ks.push(key); if (ks.length) out[id] = ks; else delete out[id];
+    return out;
+  }
+  // Rebuild the days so each place with ticked workshops shows one card per workshop. Cards already in the plan (even moved to
+  // another day) stay put; unticked ones go; new ones join the place's card. With nothing ticked the place is one card again.
+  function withWorkshops(days, options, chosen, removed) {
+    const by = new Map((options || []).map(o => [o.id, o])), gone = new Set(removed || []), ch = chosen || {};
+    const picked = o => (o.workshops || []).filter(w => (ch[o.id] || []).includes(wsKey(w)));
+    const placed = new Set((days || []).flat().filter(x => x.base).map(x => x.id)), plain = new Set(), done = new Set();
+    const addNew = (o, sel, out) => sel.forEach(w => { const id = `${o.id}~${wsKey(w)}`; if (placed.has(id) || gone.has(id)) return; placed.add(id);
+      out.push({ ...o, id, base: o.id, name: w.name, blurb: `At ${o.name}`, workshops: undefined, ...(w.url ? { source: ['Website', w.url] } : {}) }); });
+    return (days || []).map(d => { const out = [];
+      d.forEach(x => {
+        const o = by.get(x.base || x.id), sel = o && (o.workshops || []).length ? picked(o) : null;
+        if (!sel) { out.push(x); return; }
+        if (!sel.length) { if (!x.base) out.push(x); else if (!plain.has(o.id)) { plain.add(o.id); out.push(o); } return; }
+        if (x.base && sel.some(w => `${o.id}~${wsKey(w)}` === x.id)) out.push(x);
+        if (!done.has(o.id)) { done.add(o.id); addNew(o, sel, out); }
+      });
+      return out; });
+  }
+  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact', 'spend', 'sig', 'base'];
   // Real places from an itinerary, as rows for the places database (at most 60, one per city and name).
   // skip: names of placeholder suggestions that are not real places.
   function placeRows(items, cityOf, skip) {
@@ -1292,6 +1333,7 @@
     const note = t(p.note, 120); if (note && !/[<>]/.test(note)) out.note = note;
     const area = t(p.area, 60); if (area && !/[<>]/.test(area)) out.area = area;
     out.vibes = Array.isArray(p.vibes) ? [...new Set(p.vibes)].filter(v => Object.prototype.hasOwnProperty.call(TASTES, v)).slice(0, 8) : [];
+    const ws = cleanWorkshops(p.workshops); if (ws.length) out.workshops = ws;
     return out;
   }
   // Web Mercator view for a day map (Mapbox static images use 512px tiles): the zoom where every place fits with padding.
@@ -1417,6 +1459,6 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  const api = { flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, cleanWorkshops, cleanChosen, toggleWorkshop, withWorkshops, wsKey, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

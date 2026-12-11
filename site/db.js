@@ -111,7 +111,7 @@
 
     // Places database: average ratings and public photos for everyone signed in (see place_info).
     async findPlace(cityId, key) { return ok(await sb.from('places').select('id,name,kind,listed').eq('city_id', cityId).eq('name_key', key).maybeSingle()); },
-    async listedPlaces(cityId) { return ok(await sb.from('places').select('id,name,name_key,kind,lat,lon,url,cost,note,area,vibes,checked').eq('city_id', cityId).eq('listed', true).limit(200)) || []; },
+    async listedPlaces(cityId) { return ok(await sb.from('places').select('id,name,name_key,kind,lat,lon,url,cost,note,area,vibes,checked,workshops').eq('city_id', cityId).eq('listed', true).limit(200)) || []; },
     // Coins and the avatar shop: the database awards and spends coins (see coins_and_shop.sql); the page only asks.
     async myCoins() { return ok(await sb.rpc('my_coins')); },
     async buyItem(id) { return ok(await sb.rpc('buy_item', { i: id })); },
