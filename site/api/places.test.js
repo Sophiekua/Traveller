@@ -231,3 +231,36 @@ test('placeRowsFor keeps only rows the database accepts', () => {
     { name: '!!!', kind: 'sight', lat: 41.89, lon: 12.49 }, { name: 'Far', kind: 'sight', lat: 'x', lon: 1 }]);
   assert.deepEqual(rows, [{ city_id: 'rome', name: 'Colosseum', name_key: 'colosseum', kind: 'sight', lat: 41.89, lon: 12.49, url: 'https://www.openstreetmap.org/way/1', cost: '18 EUR', note: 'Landmark, on OpenStreetMap' }]);
 });
+
+test('cleanName turns messy Foursquare names into ones Google can find', () => {
+  assert.equal(P.cleanName('Le Bistrot (CLOSED)'), 'Le Bistrot');
+  assert.equal(P.cleanName('Ramen Ichiran | Best ramen in town!'), 'Ramen Ichiran');
+  assert.equal(P.cleanName('🍣 Sushi Dai ✨'), 'Sushi Dai');
+  assert.equal(P.cleanName('CAFÉ DE FLORE'), 'Café De Flore');
+  assert.equal(P.cleanName('Pottery Lab - Temporarily Closed'), 'Pottery Lab');
+  assert.equal(P.cleanName('  Joe’s™   Pizza  '), 'Joe’s Pizza');
+  assert.equal(P.cleanName('Tsukiji - Outer Market'), 'Tsukiji - Outer Market'); // real suffixes stay
+  assert.equal(P.cleanName('MoMA'), 'MoMA'); // short acronyms stay
+  assert.equal(P.cleanName(''), '');
+});
+
+test('isNonActivity drops schools, offices and buildings but keeps real workshops', () => {
+  assert.equal(P.isNonActivity('Berlitz', 'Language School'), true);
+  assert.equal(P.isNonActivity('Central Tower', 'Building'), true);
+  assert.equal(P.isNonActivity('Acme Coworking', 'Coworking Space'), true);
+  assert.equal(P.isNonActivity('City University', 'University'), true);
+  assert.equal(P.isNonActivity('Sunrise Academy', 'High School'), true);
+  assert.equal(P.isNonActivity('Speak Easy English School', 'Cooking School'), true); // name says language school
+  assert.equal(P.isNonActivity('La Cucina', 'Cooking School'), false);
+  assert.equal(P.isNonActivity('Pottery Lab', 'Pottery Studio'), false);
+  assert.equal(P.isNonActivity('Louvre', 'Art Museum'), false);
+  assert.equal(P.isNonActivity('Le Bistrot', 'French Restaurant'), false);
+});
+
+test('fromFoursquare skips non-activities and cleans names', () => {
+  const out = P.fromFoursquare({ results: [
+    { fsq_place_id: 'a1', name: 'Berlitz', latitude: 1, longitude: 1, categories: [{ name: 'Language School' }] },
+    { fsq_place_id: 'a2', name: 'CAFÉ DE FLORE (CLOSED)', latitude: 1, longitude: 1, categories: [{ name: 'Café' }] },
+  ] }, null);
+  assert.deepEqual(out.map(p => p.name), ['Café De Flore']);
+});

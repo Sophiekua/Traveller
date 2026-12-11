@@ -8,11 +8,29 @@ const FSQ = 'https://places-api.foursquare.com/places/search', GEO = 'https://ap
 const cut = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
 
+// Foursquare names often carry emoji, "(CLOSED)", taglines after "|" or SHOUTING, which Google then cannot match.
+// Only obvious clutter is removed; real suffixes such as "- Outer Market" stay.
+function cleanName(raw) {
+  let n = String(raw || '').normalize('NFC')
+    .replace(/[\p{Extended_Pictographic}\u200d\ufe0f™®©]/gu, '')
+    .replace(/\s*[([](?:temporarily\s+)?closed[^)\]]*[)\]]/gi, '')
+    .replace(/\s+[-–—]\s*(?:temporarily\s+|permanently\s+)?closed\s*$/i, '')
+    .replace(/\s+\|.*$/, '').replace(/\s+/g, ' ').trim();
+  const letters = n.replace(/[^\p{L}]/gu, '');
+  if (letters.length > 4 && n === n.toUpperCase()) n = n.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  return n;
+}
+// Schools, offices and buildings are not things to do; real classes (cooking, pottery, dance) are kept.
+const NOT_ACTIVITY_CAT = /language school|high school|elementary|middle school|primary school|preschool|day ?care|driving school|test prep|tutoring|vocational|trade school|university|college|\boffice\b|coworking|co-working|\bbuilding\b|residential|apartment|condo|housing|corporate|business center|\bbank\b|dentist|doctor|hospital|clinic|real estate|government|embassy|law office|insurance/i;
+const NOT_ACTIVITY_NAME = /\b(language|english|spanish|french|german|italian|japanese|chinese|korean)\s+(school|academy|institute|centre|center|classes)\b|\buniversit|\bcollege\b|\bcoworking\b|\bbusiness (centre|center)\b|\bapartments?\b/i;
+const isNonActivity = (name, cat) => NOT_ACTIVITY_CAT.test(cat || '') || NOT_ACTIVITY_NAME.test(name || '');
+
 function fromFoursquare(json, kind) {
   return ((json && json.results) || []).map(p => {
-    const name = cut(p.name, 60), lat = num(p.latitude), lon = num(p.longitude), id = String(p.fsq_place_id || '');
+    const name = cleanName(cut(p.name, 80)).slice(0, 60), lat = num(p.latitude), lon = num(p.longitude), id = String(p.fsq_place_id || '');
     if (!name || lat === null || lon === null || !/^[A-Za-z0-9]{1,40}$/.test(id)) return null;
     const cat = cut(p.categories && p.categories[0] && p.categories[0].name, 40);
+    if (isNonActivity(name, cat)) return null;
     return { name, kind: kind || kindOf(cat), lat, lon, note: (cat ? cat + ', p' : 'P') + 'opular on Foursquare', source: 'Foursquare', url: 'https://foursquare.com/v/' + id };
   }).filter(Boolean);
 }
@@ -124,4 +142,4 @@ async function handler(req, res, deps = {}) {
 }
 
 module.exports = handler;
-Object.assign(module.exports, { handler, placeRowsFor, CITIES, fromFoursquare, fromGeoapify, mix, cleanQuery, cleanInterests, cleanCharge, kindOf });
+Object.assign(module.exports, { handler, placeRowsFor, CITIES, fromFoursquare, fromGeoapify, mix, cleanQuery, cleanInterests, cleanCharge, kindOf, cleanName, isNonActivity });
