@@ -159,7 +159,7 @@ function loadCommunity(t, c) {
   if (!LIVE || !DB.communityPlaces) return;
   dbPlaces(c).then(rows => { if (!rows.length) return; const have = new Set(t.options.map(o => TL.placeKey(o.name))), ids = new Set(t.options.map(o => o.id));
     const add = rows.filter(r => !have.has(TL.placeKey(r.name))).map(r => ({id:dbId(c, r.name_key), name:r.name, kind:r.kind, lat:r.lat, lon:r.lon, blurb:r.note || 'Added by a traveller', src:'db', exact:true,
-      ...(r.url ? {source:['Website', r.url]} : {}), ...(r.cost ? {cost:r.cost} : {}), ...(r.area ? {where:r.area} : {}), ...(r.vibes && r.vibes.length ? {vibes:TL.fromDbVibes(r.vibes)} : {})})).filter(o => !ids.has(o.id));
+      ...(r.url ? {source:['Website', r.url]} : {}), ...(r.cost ? {cost:r.cost} : {}), ...(r.area ? {where:r.area} : {}), ...(r.vibes && r.vibes.length ? {vibes:TL.fromDbVibes(r.vibes)} : {}), ...(r.kind === 'food' && TL.awardView(r.award) ? {award:r.award} : {})})).filter(o => !ids.has(o.id));
     if (!add.length) return; t.options = t.options.concat(add); if (t.dbId) queueSave(t); if (trip === t && location.hash === '#options') renderOptions(); });
   DB.communityPlaces(c.id).then(rows => { const have = new Set(t.options.map(o => TL.placeKey(o.name)));
     const add = TL.communityPicks(rows || []).filter(([n]) => !have.has(TL.placeKey(n))).map(([name,kind,lat,lon,blurb,source], i) => ({id:`${c.id}-${500+i}`, name, kind, lat, lon, blurb, src:'community', ...(source ? {source} : {})}));
@@ -654,13 +654,14 @@ function priceChip(o) { const b = TL.cleanBudget(trip.budget), c = TL.itemCost(w
 const votesOf = o => trip.votes[o.id] || [];
 const avsOf = v => v.map(h => faceOf(h, true)).join('');
 const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button>`; };
+const awardChip = o => { const a = TL.awardFor(o); return a ? `<p class="award"><span class="aw${a.stars ? ' st' : ''}" role="img" aria-label="${E(a.label)}">${a.stars ? '★'.repeat(a.stars) : '🍽'} <span aria-hidden="true">${E(a.short)}</span></span></p>` : ''; };
 const optHead = (o, badge) => `<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>`;
 // Cards keep to the essentials: photo, category, top pick, name, one line about it, price and votes. Everything else is in the details pop-up.
 function optCard(o, r, size) { const v = votesOf(o), mine = v.includes(SELF);
   r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; OPT_R[o.id] = r;
   const badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}" data-ocard="${E(o.id)}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
-   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${(h => h ? `<p class="hrs">${ico('clock')}<span class="sr">Opening hours: </span>${E(h)}</p>` : '')(knownHours(o))}${priceChip(o)}
+   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${awardChip(o)}${(h => h ? `<p class="hrs">${ico('clock')}<span class="sr">Opening hours: </span>${E(h)}</p>` : '')(knownHours(o))}${priceChip(o)}
    <footer><span class="avs">${avsOf(v)}</span><span class="oact"><button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
 // The details pop-up: everything about one option. A native modal dialog: Esc closes it, the page behind can't be reached, and focus goes back to the card.
 let optDlgId = null, optDlgFrom = null; const OPT_R = {};
@@ -685,7 +686,7 @@ function optDetails(o) { const v = votesOf(o), mine = v.includes(SELF), size = m
   return `<div class="odet" style="--kc:${KCOL[o.kind] || KCOL.activity}">
    <div class="ograb" aria-hidden="true"></div><div class="ohero" aria-hidden="true"><span class="hb hb1"></span><span class="hb hb2"></span><span class="hicon">${ico(o.kind)}</span></div>
    <div class="otags"><span class="pill k k-${o.kind}">${ico(o.kind)}${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>
-   <h2 id="odTitle">${E(o.name)}</h2><p class="oblurb2">${E(o.blurb)}</p>
+   <h2 id="odTitle">${E(o.name)}</h2><p class="oblurb2">${E(o.blurb)}</p>${awardChip(o)}
    ${why ? `<p class="owhy">${ico('people')}<span>${why}</span></p>` : ''}
    <ul class="otiles">${tile(pb.icon, 'Price', pb.main, pb.sub, pb.cls)}${place}${info && info.n ? tile('star', 'Rating', info.rating.toFixed(1), `from ${info.n} traveller${info.n > 1 ? 's' : ''}`, 'rated') : ''}${from ? tile(from[0], 'Found on', from[1], '') : ''}</ul>
    ${hoursBlock(o)}
