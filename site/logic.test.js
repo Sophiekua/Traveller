@@ -1768,3 +1768,20 @@ test('flightsByPerson can map stored user ids to the keys used for people in the
   const g = L.flightsByPerson(rows, ['~me', 'bob'], '~me', id => id === 'uuid-1' ? '~me' : id);
   assert.equal(g[0].who, '~me'); assert.equal(g[0].list.length, 1); assert.equal(g[1].list.length, 0);
 });
+
+test('locationKnown: only unplaced traveller places ask to confirm the location', () => {
+  assert.equal(L.locationKnown({ exact: true }), true);
+  assert.equal(L.locationKnown({ source: ['Foursquare', 'https://x'] }), true);
+  assert.equal(L.locationKnown({ src: 'added', where: '12 Rue Cler, Paris' }), true);
+  assert.equal(L.locationKnown({ src: 'added', lat: 48.85, lon: 2.3, exact: false, where: '  ' }), false);
+  assert.equal(L.locationKnown({ src: 'list' }), false);
+  assert.equal(L.locationKnown(null), false);
+});
+
+test('more vibes: extra styles group places by how they feel', () => {
+  ['Artsy', 'Cosy', 'Lively', 'Scenic', 'Quirky', 'Sporty'].forEach(n => {
+    assert.equal(L.styleGroup(n), 'vibes', n);
+    assert.ok(L.TASTES[n].re instanceof RegExp, n);
+  });
+  assert.ok(L.scorePlace({ name: 'Murals and gallery walk', kind: 'sight' }, { trip: ['Artsy'], people: [], diet: [] }) !== undefined);
+});
