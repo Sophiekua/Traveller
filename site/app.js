@@ -3,6 +3,13 @@
 const SELF = '~me'; // internal key for the signed-in user (never a valid username)
 let LIVE = false;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], E = TL.esc;
+// Language: the saved choice (else the browser's) sets the menus and headings, lang and dir; the picker lives in the profile.
+(function () { const L = window.TLang; if (!L) return; let lang; try { lang = L.pickLang(localStorage.getItem('traveller-lang'), navigator.languages); } catch (x) { lang = 'en'; }
+  L.apply(document, lang); const sel = document.getElementById('langSel'); if (!sel) return;
+  L.LANGS.forEach(l => { const o = document.createElement('option'); o.value = l.code; o.lang = l.code; o.textContent = l.name; sel.appendChild(o); });
+  sel.value = lang; sel.removeAttribute('lang');
+  sel.addEventListener('change', () => { try { localStorage.setItem('traveller-lang', sel.value); } catch (x) {} L.apply(document, sel.value); });
+})();
 // No inline handlers (the CSP blocks them): images marked data-drop-broken vanish if they fail to load, and [data-close-dialog] closes its dialog.
 document.addEventListener('error', e => { const t = e.target; if (t && t.matches && t.matches('img[data-drop-broken]')) t.remove(); }, true);
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-close-dialog]'); if (b) b.closest('dialog').close(); });
