@@ -55,14 +55,15 @@ async function geoSite(p) {
 const words = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !/^(class|classes|workshop|workshops|studio|school|tour|tours)$/.test(w));
 const opens = async (get, u) => { try { const w = await get(u); return w && w.status === 200 && /html/i.test((w.headers && w.headers['content-type']) || '') ? w : null; } catch (e) { return null; } };
 // Keep only workshops on the site's own host whose pages open.
-async function keep(list, site, get) {
+// unread: we couldn't open the website ourselves (it may block bots), so Claude's links on that same host are kept unopened.
+async function keep(list, site, get, unread) {
   const out = [], seen = new Set(); let h; try { h = host(site); } catch (e) { return out; }
   for (const c of list) {
     if (out.length >= Math.min(MAX, PAGES)) break;
     let u; try { u = new URL(String(c.url)); } catch (e) { continue; }
     if (u.protocol !== 'https:' || u.username || u.password || u.port || host(u.href) !== h || u.href.length > 290 || seen.has(u.href)) continue;
     const name = String(c.name || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (name.length < 2 || /[<>]/.test(name)) continue;
-    if (await opens(get, u.href)) { seen.add(u.href); out.push({ name, url: u.href }); }
+    if (unread || await opens(get, u.href)) { seen.add(u.href); out.push({ name, url: u.href }); }
   }
   return out;
 }
@@ -84,13 +85,15 @@ async function find(p, deps = {}) {
   if (!ask) return { workshops: [], checked: !down };
   let j; try { j = await ask({ ...p, city: p.city || deps.city || '', url: site || p.url }); } catch (e) { console.error('Workshop search:', e && e.message); return { workshops: [], checked: false }; }
   if (!j || typeof j !== 'object') return { workshops: [], checked: !down };
+  if (down && !Array.isArray(j.workshops)) return { workshops: [], checked: false };
   let base = site;
   if (!base && ownSite(j.site)) { // a website Claude found must open and name the place
     const w = await opens(get, j.site), named = words(p.name), have = new Set(words(String(w && w.body || '').slice(0, 20000)));
     if (w && named.length && named.some(x => have.has(x))) base = j.site;
   }
   if (!base) return { workshops: [], checked: true };
-  return { workshops: await keep(Array.isArray(j.workshops) ? j.workshops.slice(0, MAX) : [], base, get), checked: true };
+  const kept = await keep(Array.isArray(j.workshops) ? j.workshops.slice(0, MAX) : [], base, get, down && base === site);
+  return { workshops: kept, checked: !(down && !kept.length) };
 }
 
 // Look up the given places (by name key) in one city. The database says which still need it (see place_set_workshops).
