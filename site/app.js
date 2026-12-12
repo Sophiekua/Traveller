@@ -3,6 +3,13 @@
 const SELF = '~me'; // internal key for the signed-in user (never a valid username)
 let LIVE = false;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], E = TL.esc;
+// Language: the saved choice (else the browser's) sets the menus and headings, lang and dir; the picker lives in the profile.
+(function () { const L = window.TLang; if (!L) return; let lang; try { lang = L.pickLang(localStorage.getItem('traveller-lang'), navigator.languages); } catch (x) { lang = 'en'; }
+  L.apply(document, lang); const sel = document.getElementById('langSel'); if (!sel) return;
+  L.LANGS.forEach(l => { const o = document.createElement('option'); o.value = l.code; o.lang = l.code; o.textContent = l.name; sel.appendChild(o); });
+  sel.value = lang; sel.removeAttribute('lang');
+  sel.addEventListener('change', () => { try { localStorage.setItem('traveller-lang', sel.value); } catch (x) {} L.apply(document, sel.value); });
+})();
 // No inline handlers (the CSP blocks them): images marked data-drop-broken vanish if they fail to load, and [data-close-dialog] closes its dialog.
 document.addEventListener('error', e => { const t = e.target; if (t && t.matches && t.matches('img[data-drop-broken]')) t.remove(); }, true);
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-close-dialog]'); if (b) b.closest('dialog').close(); });
@@ -682,7 +689,7 @@ function hoursBlock(o) { const d = isFinite(o.lat) && isFinite(o.lon) ? detailsF
 function optDetails(o) { const v = votesOf(o), mine = v.includes(SELF), size = members().length, r = OPT_R[o.id] || TL.scorePlace(o, groupTastes(trip)), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
   const why = E(TL.whyText(r, size)), badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   const from = o.src==='list' ? ['list','Your list'] : o.src==='community' ? ['people','Other travellers'] : o.src==='db' ? ['people','Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
-  const pb = priceBits(o), dist = mid ? TL.km(mid, o) : km, place = from && !o.exact ? tile('pin', 'Where', 'To confirm', o.where ? E(o.where) : 'Check the map') : tile('pin', 'Where', `${dist.toFixed(1)} km`, `from ${mid ? 'your stays' : 'the centre'}${o.where ? ' · ' + E(o.where) : ''}`);
+  const pb = priceBits(o), dist = mid ? TL.km(mid, o) : km, place = from && !TL.locationKnown(o) ? tile('pin', 'Where', 'To confirm', o.where ? E(o.where) : 'Check the map') : tile('pin', 'Where', `${dist.toFixed(1)} km`, `from ${mid ? 'your stays' : 'the centre'}${o.where ? ' · ' + E(o.where) : ''}`);
   return `<div class="odet" style="--kc:${KCOL[o.kind] || KCOL.activity}">
    <div class="ograb" aria-hidden="true"></div><div class="ohero" aria-hidden="true"><span class="hb hb1"></span><span class="hb hb2"></span><span class="hicon">${ico(o.kind)}</span></div>
    <div class="otags"><span class="pill k k-${o.kind}">${ico(o.kind)}${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>

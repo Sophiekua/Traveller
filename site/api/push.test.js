@@ -83,3 +83,12 @@ test('message: flight reminder uses only a validated flight number, airport and 
   const bad = P.message({ kind: 'flight', flight: '<b>x', to: 'F<>', time: 'soon' });
   assert.equal(bad.body, 'Your flight leaves tomorrow. Safe travels!');
 });
+
+test('message: a What\u2019s new post shows its title as plain text and opens home', () => {
+  const m = P.message({ kind: 'update', title: 'Flights are here' });
+  assert.equal(m.body, 'New on Traveller: Flights are here');
+  assert.equal(m.url, '/#home'); assert.equal(m.tag, 'update');
+  const odd = P.message({ kind: 'update', title: '<b>Hi\u0000</b>' + 'x'.repeat(200) });
+  assert.ok(!/[<>\u0000]/.test(odd.body) && odd.body.length <= 120);
+  assert.equal(P.message({ kind: 'update' }).body, 'New on Traveller: there is something new to see');
+});

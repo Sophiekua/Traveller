@@ -1798,3 +1798,20 @@ test('awardView only applies to food places', () => {
   assert.equal(L.awardFor({ kind: 'sight', award: 'bib' }), null);
   assert.equal(L.awardFor({ kind: 'food', award: 'bib' }).short, 'Bib Gourmand');
 });
+
+test('locationKnown: only unplaced traveller places ask to confirm the location', () => {
+  assert.equal(L.locationKnown({ exact: true }), true);
+  assert.equal(L.locationKnown({ source: ['Foursquare', 'https://x'] }), true);
+  assert.equal(L.locationKnown({ src: 'added', where: '12 Rue Cler, Paris' }), true);
+  assert.equal(L.locationKnown({ src: 'added', lat: 48.85, lon: 2.3, exact: false, where: '  ' }), false);
+  assert.equal(L.locationKnown({ src: 'list' }), false);
+  assert.equal(L.locationKnown(null), false);
+});
+
+test('more vibes: extra styles group places by how they feel', () => {
+  ['Artsy', 'Cosy', 'Lively', 'Scenic', 'Quirky', 'Sporty'].forEach(n => {
+    assert.equal(L.styleGroup(n), 'vibes', n);
+    assert.ok(L.TASTES[n].re instanceof RegExp, n);
+  });
+  assert.ok(L.scorePlace({ name: 'Murals and gallery walk', kind: 'sight' }, { trip: ['Artsy'], people: [], diet: [] }) !== undefined);
+});
