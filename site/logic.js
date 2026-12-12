@@ -458,6 +458,43 @@
     const entries = restEntries(days.map((d, di) => locked && locked[di] ? [] : d)).flat(), placed = placeRest(order.map(d => d.map(id => ({ id }))), entries).map(d => d.map(x => x.id));
     return days.map((d, di) => locked && locked[di] ? d.map(x => x.id) : placed[di]);
   }
+  // Overloaded days. dayEnd estimates when a day finishes (straight-line travel from the stay, 90 min a stop, 2 hrs a rest stop, a set
+  // start time kept). shedOverrun moves stops off any day that runs 45+ minutes past its limit onto other days of the same city.
+  const OVERRUN_MINS = 45;
+  function dayEnd(day, base, win, mode, timesI) {
+    const t = timesI || {}, d = day || [];
+    const items = d.map(x => ({ ...(isRest(x) ? { dur: REST_MINS } : {}), ...(t[x.id] || {}) }));
+    const legMins = d.map((x, i) => { const from = i ? d[i - 1] : base; return from && isFinite(from.lat) && isFinite(x.lat) ? travelMins(km(from, x), mode) : 0; });
+    return dayTimes(legMins, items, win[0], win[1], 0).end;
+  }
+  // o: bases, wins and plan (the stop/city id) per day; mode; timesI; locked and frozen (past) days per day, never touched; canGo(x, day).
+  // A rest stop moves with the stop it followed; rest stops alone and stops with a start time you set never move. Returns { days, moved }.
+  function shedOverrun(days, o) {
+    const out = (days || []).map(d => d.slice()), n = out.length, timesI = o.timesI || {}, th = o.threshold || OVERRUN_MINS;
+    const blocked = di => !!((o.locked && o.locked[di]) || (o.frozen && o.frozen[di])), fixed = x => !!(timesI[x.id] && Number.isInteger(timesI[x.id].at));
+    const over = (day, di) => dayEnd(day, o.bases[di], o.wins[di], o.mode, timesI) - o.wins[di][1];
+    let moved = 0, guard = 0;
+    for (let di = 0; di < n; di++) {
+      if (blocked(di)) continue;
+      while (over(out[di], di) >= th && guard++ < 500) {
+        let idx = -1; for (let i = out[di].length - 1; i >= 0; i--) { const x = out[di][i]; if (!isRest(x) && !fixed(x)) { idx = i; break; } }
+        if (idx < 0) break;
+        let j = idx + 1; while (j < out[di].length && isRest(out[di][j])) j++;
+        const block = out[di].slice(idx, j); let best = null;
+        for (let t = 0; t < n; t++) {
+          if (t === di || blocked(t) || o.plan[t] !== o.plan[di] || (o.canGo && !o.canGo(block[0], t))) continue;
+          for (let p = 0; p <= out[t].length; p++) {
+            if (p < out[t].length && isRest(out[t][p])) continue; // never split a stop from the rest stop after it
+            const e = over([...out[t].slice(0, p), ...block, ...out[t].slice(p)], t);
+            if (e < th && (!best || e < best.e)) best = { t, p, e };
+          }
+        }
+        if (!best) break;
+        out[di].splice(idx, j - idx); out[best.t].splice(best.p, 0, ...block); moved++;
+      }
+    }
+    return { days: out, moved };
+  }
   function restStop(type, base, usedIds) {
     if (!Object.prototype.hasOwnProperty.call(REST_NAMES, type) || !base || !isFinite(base.lat) || !isFinite(base.lon) || typeof base.lat !== 'number' || typeof base.lon !== 'number') return null;
     const used = new Set(usedIds || []); let n = 1; while (used.has('rest-' + type + '-' + n)) n++;
@@ -1606,6 +1643,6 @@
   }
   const awardFor = o => o && o.kind === 'food' ? awardView(o.award) : null;
 
-  const api = { placeRest, restEntries, refineOrder, restShare, lockedDays, replanSplit, joinRest, routeKeepRest, endToDur, REST_NAMES, isRest, reviewable, restStop, cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, awardMap, cleanAward, awardView, awardFor, AWARD_HOSTS, flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, locationKnown, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, mealOf, ensureMeals, MEAL_FROM, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { dayEnd, shedOverrun, OVERRUN_MINS, placeRest, restEntries, refineOrder, restShare, lockedDays, replanSplit, joinRest, routeKeepRest, endToDur, REST_NAMES, isRest, reviewable, restStop, cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, awardMap, cleanAward, awardView, awardFor, AWARD_HOSTS, flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, locationKnown, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, mealOf, ensureMeals, MEAL_FROM, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
