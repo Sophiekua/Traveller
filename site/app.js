@@ -21,6 +21,7 @@ const NEWTAB = '<span class="sr"> (opens in a new tab)</span>';
 // Map and website links for a place. Website links are https only; others were checked when they were added.
 // Small line icons (24px grid, drawn with currentColor). Decorative: always next to text that says the same thing.
 const ICON_PATHS = {
+  rest:'<path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/>',
   food:'<path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
   sight:'<path d="M3 21h18M5 21V10M9.5 21V10M14.5 21V10M19 21V10M2.5 10h19L12 3z"/>',
   nature:'<path d="M12 21v-6M12 3l6 8h-3l4 5H5l4-5H6z"/>',
@@ -194,7 +195,7 @@ const tPair = (k, key) => { const a = [k]; Object.defineProperty(a, 1, { get: ()
 const MODES = ['walk','cycle','transit','car'].map(k => tPair(k, 'mode.' + k));
 // Category names follow the chosen language: each is a getter, so Object.entries(KINDS) and KINDS[k] always give the current words.
 const KINDS = {}; ['food','sight','nature','activity','workshop','shopping','beauty'].forEach(k => Object.defineProperty(KINDS, k, { enumerable:true, get: () => T('kind.' + k) }));
-const KCOL = {food:'#f2994a',sight:'#9d8df1',nature:'#2a9d8f',activity:'#e9c46a',workshop:'#e76f8a',shopping:'#5b8def',beauty:'#c06bd6'};
+const KCOL = {food:'#f2994a',sight:'#9d8df1',nature:'#2a9d8f',activity:'#e9c46a',workshop:'#e76f8a',shopping:'#5b8def',beauty:'#c06bd6',rest:'#8aa1b1'};
 const SKIES = {tokyo:'#ffe4cc',reykjavik:'#dcebf5',paris:'#e9e4fb',bali:'#d4efe9',seoul:'#dcebf5',mexico:'#ffe4cc',hanoi:'#d4efe9',marrakech:'#fbefc6'};
 const today = new Date(); today.setHours(0,0,0,0);
 const dayStr = d => d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
@@ -1291,7 +1292,7 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
       return {...l, km: r.km, mins: r.mins, cost, real: r.real, via: TL.viaText(r.via), over: r.km > t.maxKm && !/(^|>)air/.test(l.key)}; });
     const tl = tail ? lg.pop() : null, legRow = (l, to) => `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="${E(T('leg.aria', {from:l.from, to:to}))}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${T('time.min', {n:l.mins})} · ${CT(l.cost)}${l.over ? ` · ${T('leg.over', {km:l.km.toFixed(1)})}` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>`;
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
-    const wds = weekdaysOf(t), weeks = d.map(x => weekOf(x, cid)), meals = TL.mealOf(d, (x, i) => weeks[i] ? weeks[i][wds[di]] : undefined), tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map((x, i) => ({...((t.times && t.times.i[x.id]) || {}), ...(weeks[i] ? {open: weeks[i][wds[di]]} : {}), ...(meals[i] ? {meal: meals[i]} : {})})), mins, win[1], tl ? tl.mins : 0, landed != null), canT = canTime(t);
+    const wds = weekdaysOf(t), weeks = d.map(x => TL.isRest(x) ? null : weekOf(x, cid)), meals = TL.mealOf(d, (x, i) => weeks[i] ? weeks[i][wds[di]] : undefined), tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map((x, i) => ({...(TL.isRest(x) ? {dur:120} : {}), ...((t.times && t.times.i[x.id]) || {}), ...(weeks[i] ? {open: weeks[i][wds[di]]} : {}), ...(meals[i] ? {meal: meals[i]} : {})})), mins, win[1], tl ? tl.mins : 0, landed != null), canT = canTime(t);
     return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 class="dh" id="dh${di}"><span class="dn">${T('day.n', {n:di+1})}</span> <span class="dd">${dayStr(addDays(start,di))}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''}</span></h3>` +
      `<div class="dtools">${canT ? `<button class="chipb dr" type="button" data-dr="${di}" aria-label="${E(T('day.hoursAria', {n:di+1, from:hm(win[0]), to:hm(win[1])}))}">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? T('day.editCheckin') : T('day.checkin')}<span class="sr"> ${T('day.forDay', {n:di+1})}</span></button>` : ''}` +
      ((sp => { spendAll += sp; return `<p class="dsum">${d.length > 1 || base ? `<span>${ico('route')}${T('time.min', {n:tMins})}<span class="sr"> ${T('day.travelling')}</span></span>` : ''}<span>${ico('coin')}~${M(sp)}<span class="sr"> ${T('price.plain')}</span></span></p></div>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
@@ -1302,14 +1303,14 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
       const lr = (l ? `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="${E(T('leg.aria', {from:l.from, to:x.name}))}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${T('time.min', {n:l.mins})} · ${CT(l.cost)}${l.over ? ` · ${T('leg.over', {km:l.km.toFixed(1)})}` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>` : '');
       const open = OPEN.has(x.id), xid = `xp-${di}-${i}`;
       return lr + `<li class="item cmp" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span>
-       <div class="im"><b>${E(x.name)}</b><span class="isub">${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(T('item.timing', {name:x.name, from:hm(sl.start % 1440), to:hm(sl.end % 1440)}) + (sl.set ? ', ' + T('item.setByYou') : '') + (tightTxt ? '. ' + tightTxt : '') + '. ' + T('item.change'))}">${time}${sl.tight ? ` <small>${T('item.tight')}</small>` : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}${priceBit(t, x, di, i, started)}${clash || (weeks[i] ? `<span class="hrs">${TL.dayHours(weeks[i], wds[di])}</span>` : '')}</span></div>
-       <span class="iact"><button type="button" class="xp" data-xp="${E(x.id)}" aria-expanded="${open}" aria-controls="${xid}" aria-label="${E(T('opt.detailsFor', {name:x.name}))}">${ico('chev')}</button><details class="menu"><summary aria-label="${E(T('item.options', {name:x.name}))}">⋯</summary><div>
+       <div class="im"><b>${E(x.name)}</b><span class="isub">${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(T('item.timing', {name:x.name, from:hm(sl.start % 1440), to:hm(sl.end % 1440)}) + (sl.set ? ', ' + T('item.setByYou') : '') + (tightTxt ? '. ' + tightTxt : '') + '. ' + T('item.change'))}">${time}${sl.tight ? ` <small>${T('item.tight')}</small>` : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}${TL.isRest(x) ? '' : priceBit(t, x, di, i, started)}${clash || (weeks[i] ? `<span class="hrs">${TL.dayHours(weeks[i], wds[di])}</span>` : '')}</span></div>
+       <span class="iact">${TL.isRest(x) ? '' : `<button type="button" class="xp" data-xp="${E(x.id)}" aria-expanded="${open}" aria-controls="${xid}" aria-label="${E(T('opt.detailsFor', {name:x.name}))}">${ico('chev')}</button>`}<details class="menu"><summary aria-label="${E(T('item.options', {name:x.name}))}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">${T('menu.up')}</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">${T('menu.down')}</button>`:''}
        ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">${T('menu.toDay', {n:j+1})}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>${T('menu.cancelAsk')}</button>` : `<button type="button" data-ask>${T('menu.ask')}</button>`) : `<button type="button" data-rmv>${T('menu.remove')}</button>`}</div></details></span>${askBits(x, t)}
-       <div class="ixp" id="${xid}"${open ? '' : ' hidden'}>${priceNote(t, x)}<span>${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${goingBits(x)}${started ? rateBits(x) : ''}</div></li>`; }).join('') +
+       ${TL.isRest(x) ? '' : `<div class="ixp" id="${xid}"${open ? '' : ' hidden'}>${priceNote(t, x)}<span>${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${goingBits(x)}${started ? rateBits(x) : ''}</div>`}</li>`; }).join('') +
      (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? E(T('day.leave', {name:depA.name, time:hm(Math.max(0, Math.floor(leaveBy / 15) * 15))})) : E(T('day.fly', {name:depA.name}))} · ${E(T(fl.dep.time ? 'day.flightAt' : 'day.flight', {time:fl.dep.time || ''}))}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
        : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">${E(T('day.baseIn', {name:base.name}))}</span></li>`) : '') +
-     `</ol>${d.length ? '' : inA || outA ? `<p class="meta">${T('day.travelDay')}</p>` : `<p class="meta">${T('day.free')}</p>`}` + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
+     `</ol>${d.length ? '' : inA || outA ? `<p class="meta">${T('day.travelDay')}</p>` : `<p class="meta">${T('day.free')}</p>`}` + (base && !isMember(t) ? `<details class="menu addm"><summary class="addbtn" aria-label="${E(T('rest.add', {n:di+1}))}"><span aria-hidden="true">+</span></summary><div role="group" aria-label="${E(T('rest.add', {n:di+1}))}">${['back','free','family'].map(k => `<button type="button" data-rest="${k},${di}">${T('rest.' + k)}</button>`).join('')}<button type="button" data-rest="more,${di}">${T('rest.more')}</button></div></details>` : '') + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
 // One "Add a stop" for the whole itinerary: back to options and votes, where places are picked.
 $('#itAdd').onclick = () => go('options');
 // The itinerary toolbar sticks below the header; it gets a backdrop once it is stuck so the days scroll under it cleanly.
@@ -1393,6 +1394,8 @@ document.addEventListener('toggle', e => { const m = e.target; if (!(m instanceo
 document.addEventListener('click', e => { if (!e.target.closest('details.menu')) $$('details.menu[open]').forEach(x => { x.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const m = document.activeElement && document.activeElement.closest && document.activeElement.closest('details.menu[open]'); if (m) { m.open = false; m.querySelector('summary').focus(); } });
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
+  if (b.dataset.rest) { const [kind, di] = b.dataset.rest.split(','), d = +di, dm = b.closest('details'); if (dm) dm.open = false; if (kind === 'more') { go('options'); return; } const cid = TL.planStops(trip.stops)[d] || trip.stops[0].id, r = TL.restStop(kind, myBase(trip, cid), trip.days.flat().map(x => x.id)); if (!r || isMember(trip) || !trip.days[d]) return;
+    setDays(trip.days.map((x, j) => j === d ? [...x, r] : x)); toast(T('rest.added', {name:r.name, n:d + 1})); return; }
   if (b.dataset.xp) { const on = b.getAttribute('aria-expanded') !== 'true', panel = document.getElementById(b.getAttribute('aria-controls')); on ? OPEN.add(b.dataset.xp) : OPEN.delete(b.dataset.xp);
     b.setAttribute('aria-expanded', on); if (panel) panel.hidden = !on; return; }
   if (b.dataset.go) { setGoing(b.dataset.go, b.dataset.v === '1'); return; }
@@ -1613,7 +1616,7 @@ function celebrate(g) { if (!g.gained) return; const d = $('#lvDlg'), lv = g.aft
   $('#lvFx').innerHTML = calm.matches ? '' : Array.from({length: 60}, (_, i) => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * .6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${['#f2994a','#2a9d8f','#9d8df1','#ffc2cc','#ffe08a','#0b7a7c'][i % 6]};--w:${6 + Math.round(Math.random() * 6)}px"></i>`).join('');
   d.showModal(); requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ''; bar.style.width = endPct + '%'; })); $('#lvOk').focus();
   d.addEventListener('close', () => { $('#lvFx').innerHTML = ''; back && back.focus && back.focus(); }, {once:true}); }
-function openCheckin(t, di) { const prev = checksOf(t).find(c => c.day === di), day = t.days[di] || [], plan = TL.planStops(t.stops), city = C(plan[di] || t.stops[0].id);
+function openCheckin(t, di) { const prev = checksOf(t).find(c => c.day === di), day = (t.days[di] || []).filter(TL.reviewable), plan = TL.planStops(t.stops), city = C(plan[di] || t.stops[0].id);
   ciNow = {t, di, extra:prev ? [...prev.extra] : []};
   $('#ciTitle').textContent = `How was day ${di + 1} in ${city.name}?`;
   $('#ciList').innerHTML = day.length ? day.map(x => `<label><input type="checkbox" value="${E(x.id)}" ${!prev || prev.went.includes(x.id) ? 'checked' : ''}> <span>${E(x.name)}</span> <span class="meta x">${KINDS[x.kind] || ''}</span></label>`).join('') : '<p class="meta">Nothing was planned for this day.</p>';
@@ -1630,7 +1633,7 @@ $('#ciLater').onclick = () => { if (ciNow && $('#ciStep2').hidden) { try { const
 async function rateItem(t, x, n) { x.rating = n; if (t.isOwner) queueSave(t); try { const id = await placeIdOf(x); await DB.ratePlace(id, n); delete PINFO[cityOfItem(x).id]; coinCheck(); } catch (e) { /* the public average updates next time */ } }
 $('#ciForm').addEventListener('submit', async e => { e.preventDefault(); const {t, di} = ciNow;
   if (!$('#ciStep2').hidden) { $('#ciDlg').close(); { trip = t; go('itinerary'); setTimeout(() => { const d = $(`[data-day="${di}"]`); if (d) { d.scrollIntoView({block:'start'}); d.querySelector('h3').setAttribute('tabindex', '-1'); d.querySelector('h3').focus(); } }, 300); } return; }
-  const day = t.days[di] || [], c = TL.cleanCheckin({went:$$('#ciList input:checked').map(i => i.value), extra:ciNow.extra}, day.map(x => x.id));
+  const day = (t.days[di] || []).filter(TL.reviewable), c = TL.cleanCheckin({went:$$('#ciList input:checked').map(i => i.value), extra:ciNow.extra}, day.map(x => x.id));
   $('#ciSave').disabled = true; const ptsBefore = myPts();
   try { const row = await DB.saveCheckin(t.dbId, di, c); coinCheck(); const list = ((CI[t.dbId] = CI[t.dbId] || {})[SELF] = (CI[t.dbId][SELF] || []).filter(x => x.day !== di)); list.push({...row, went:c.went, extra:c.extra}); }
   catch (x) { $('#ciSave').disabled = false; $('#ciMsg').textContent = /happened/.test(x.message || '') ? 'You can check in once the day has come.' : 'That didn’t save. Try again.'; return; }
@@ -1888,7 +1891,7 @@ async function savePlacesOf(t) { if (!LIVE || !t || !t.days) return; const forge
   if (!DB.savePlaces) return; const rows = TL.placeRows(t.days.flat(), x => cityOfItem(x).id, GENERIC_NAMES);
   if (rows.length) DB.savePlaces(rows).then(forget, () => {}); }
 const cityOfItem = x => { const s = TL.stopOf(x), t = tripOfItem(x); return s && CITIES.some(c => c.id === s) ? C(s) : t ? t.city : trip.city; };
-async function placeIdOf(x) { const c = cityOfItem(x), key = TL.placeKey(x.name); if (!key || !isFinite(x.lat) || !isFinite(x.lon)) throw new Error('no place');
+async function placeIdOf(x) { if (TL.isRest(x)) throw new Error('no place'); const c = cityOfItem(x), key = TL.placeKey(x.name); if (!key || !isFinite(x.lat) || !isFinite(x.lon)) throw new Error('no place');
   return DB.ensurePlace({city_id:c.id, name:x.name.slice(0, 80), name_key:key.slice(0, 80), kind:KINDS[x.kind] ? x.kind : 'activity', lat:x.lat, lon:x.lon}); }
 // The Claude version keeps public photos in the browser, so they are shrunk to a small JPEG first.
 const shrink = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 480 / Math.max(im.width, im.height)), cv = document.createElement('canvas');

@@ -390,13 +390,23 @@
       });
       return out; });
   }
-  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact', 'spend', 'sig', 'base'];
+  // Rest stops: "Back to accommodation", "Stay in accommodation", "Free time" and "Visiting family". They sit in the day like a stop (so travel and times work),
+  // but they aren't places: no price, no points, no reviews, no photos, never shared to the places database.
+  const REST_NAMES = { back: 'Back to accommodation', stay: 'Stay in accommodation', free: 'Free time', family: 'Visiting family' };
+  const isRest = x => !!x && typeof x === 'object' && (x.rest === true || x.kind === 'rest');
+  const reviewable = x => !!x && typeof x === 'object' && !isRest(x);
+  function restStop(type, base, usedIds) {
+    if (!Object.prototype.hasOwnProperty.call(REST_NAMES, type) || !base || !isFinite(base.lat) || !isFinite(base.lon) || typeof base.lat !== 'number' || typeof base.lon !== 'number') return null;
+    const used = new Set(usedIds || []); let n = 1; while (used.has('rest-' + type + '-' + n)) n++;
+    return { id: 'rest-' + type + '-' + n, name: REST_NAMES[type], kind: 'rest', rest: true, lat: base.lat, lon: base.lon };
+  }
+  const ITEM_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'blurb', 'rating', 'cost', 'where', 'source', 'exact', 'spend', 'sig', 'base', 'rest'];
   // Real places from an itinerary, as rows for the places database (at most 60, one per city and name).
   // skip: names of placeholder suggestions that are not real places.
   function placeRows(items, cityOf, skip) {
     const out = [], seen = new Set();
     (items || []).forEach(x => {
-      if (!x || x.src !== 'rec' || (skip && skip.has(x.name)) || !isFinite(x.lat) || !isFinite(x.lon) || typeof x.lat !== 'number' || Math.abs(x.lat) > 90 || Math.abs(x.lon) > 180) return;
+      if (!x || isRest(x) || x.src !== 'rec' || (skip && skip.has(x.name)) || !isFinite(x.lat) || !isFinite(x.lon) || typeof x.lat !== 'number' || Math.abs(x.lat) > 90 || Math.abs(x.lon) > 180) return;
       const city_id = cityOf(x), name = String(x.name || '').trim().slice(0, 80), name_key = placeKey(name).slice(0, 80);
       if (!/^[a-z]{2,20}$/.test(city_id || '') || !name_key || seen.has(city_id + '|' + name_key)) return; seen.add(city_id + '|' + name_key);
       const url = x.source && /^https:\/\/[^\s<>"']{1,290}$/.test(x.source[1]) ? x.source[1] : undefined;
@@ -809,6 +819,7 @@
   const isGBP = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 5000;
   // What you spent (or plan to) beats what travellers usually pay, which beats the listed price.
   function itemCost(o, tier) {
+    if (isRest(o)) return 0;
     if (o && isGBP(o.spend)) return o.spend;
     if (o && isGBP(o.paid)) return o.paid;
     const p = priceGBP(o && o.cost); if (p != null) return p;
@@ -1358,7 +1369,7 @@
   function confirmedStats(days, checkins) {
     const items = [];
     (checkins || []).forEach(c => { const day = (days || [])[c.day] || [];
-      (c.went || []).forEach(id => { const x = day.find(y => y.id === id); if (x) items.push(x); });
+      (c.went || []).forEach(id => { const x = day.find(y => y.id === id); if (x && reviewable(x)) items.push(x); });
       (c.extra || []).forEach(x => items.push({ name: x.name, kind: x.kind, extra: true })); });
     return { items, food: items.filter(x => x.kind === 'food').length, acts: items.filter(x => x.kind !== 'food').length, checked: (checkins || []).length };
   }
@@ -1531,6 +1542,6 @@
   }
   const awardFor = o => o && o.kind === 'food' ? awardView(o.award) : null;
 
-  const api = { cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, awardMap, cleanAward, awardView, awardFor, AWARD_HOSTS, flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, locationKnown, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, mealOf, ensureMeals, MEAL_FROM, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { REST_NAMES, isRest, reviewable, restStop, cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, awardMap, cleanAward, awardView, awardFor, AWARD_HOSTS, flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, locationKnown, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, mealOf, ensureMeals, MEAL_FROM, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
