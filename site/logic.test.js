@@ -2077,3 +2077,22 @@ test('refineOrder: Claude’s order only reshuffles unlocked days; rest stops an
   assert.throws(() => L.refineOrder(days, [[], ['r2', 'c', 'b']], locked)); // rest stops aren't Claude's to move
   assert.deepEqual(L.refineOrder([[a, b]], [['b', 'a']], [false]), [['b', 'a']]);
 });
+
+test('ratingView: a place shows its average from all travellers and how many rated', () => {
+  assert.equal(L.ratingView(null), null);
+  assert.equal(L.ratingView({ rating: 0, n: 0 }), null);
+  assert.equal(L.ratingView({ rating: 4.26, n: 1 }).text, '4.3');
+  assert.equal(L.ratingView({ rating: 4, n: 1 }).label, 'Rated 4.0 out of 5 by 1 traveller');
+  const v = L.ratingView({ rating: 4.5, n: 12 });
+  assert.equal(v.n, 12); assert.equal(v.label, 'Rated 4.5 out of 5 by 12 travellers');
+  assert.equal(L.ratingView({ rating: 9, n: 3 }), null); // not believable
+  assert.equal(L.ratingView({ rating: 3, n: -2 }), null);
+});
+test('cleanPlaceInfo keeps the average and count the database computed from every traveller’s rating', () => {
+  const info = L.cleanPlaceInfo([{ name_key: 'ramenya', rating: 4.4, ratings: 7, photos: [] }]);
+  assert.equal(info.ramenya.rating, 4.4); assert.equal(info.ramenya.n, 7);
+});
+test('ensureMeals with no pool adds no places', () => {
+  const days = [[A('a'), A('b')]];
+  assert.deepEqual(L.ensureMeals(days, [], {}).days[0].map(x => x.id), ['a', 'b']);
+});
