@@ -1945,3 +1945,37 @@ test('workshopVoteId keeps vote ids within the database limit', () => {
   assert.equal(L.workshopVoteId('rome-3123', WS[0]), 'rome-3123~pastamaking');
   assert.ok(L.workshopVoteId('x'.repeat(30), { name: 'y'.repeat(80) }).length <= 60);
 });
+
+// ---- Rest stops: "Back to accommodation" / "Stay in accommodation" ----
+test('restStop: builds a stop at the stay with a safe unique id', () => {
+  const base = { lat: 35.68, lon: 139.76, name: 'Hotel Sakura' };
+  const a = L.restStop('back', base, ['rest-back-1']);
+  assert.equal(a.id, 'rest-back-2'); assert.equal(a.kind, 'rest'); assert.equal(a.rest, true);
+  assert.equal(a.lat, 35.68); assert.equal(a.lon, 139.76); assert.equal(a.name, 'Back to accommodation');
+  assert.equal(L.restStop('stay', base, []).name, 'Stay in accommodation');
+  assert.equal(L.restStop('bogus', base, []), null);
+  assert.equal(L.restStop('back', null, []), null);
+  assert.equal(L.restStop('back', { lat: NaN, lon: 1 }, []), null);
+});
+test('isRest / reviewable: only rest stops are excluded from reviews and photos', () => {
+  const r = L.restStop('stay', { lat: 1, lon: 2 }, []);
+  assert.equal(L.isRest(r), true); assert.equal(L.reviewable(r), false);
+  assert.equal(L.isRest({ id: 'tokyo-1', kind: 'food' }), false); assert.equal(L.reviewable({ id: 'tokyo-1', kind: 'food' }), true);
+  assert.equal(L.isRest(null), false); assert.equal(L.reviewable(null), false);
+});
+test('rest stops cost nothing and never count for points', () => {
+  const r = L.restStop('back', { lat: 1, lon: 2 }, []);
+  assert.equal(L.itemCost(r, 'mid'), 0);
+  const days = [[r, { id: 'tokyo-1', name: 'Senso-ji', kind: 'sight' }]];
+  const s = L.confirmedStats(days, [{ day: 0, went: [r.id, 'tokyo-1'], extra: [] }]);
+  assert.equal(s.items.length, 1); assert.equal(s.acts, 1);
+});
+test('rest stops survive saving', () => {
+  const r = L.restStop('back', { lat: 1, lon: 2 }, []);
+  const [[o]] = L.packDays([[{ ...r, photos: [{ path: 'x/private/a.jpg' }], evil: 1 }]]);
+  assert.equal(o.rest, true); assert.equal(o.kind, 'rest'); assert.equal(o.evil, undefined);
+});
+test('placeRows never shares a rest stop to the places database', () => {
+  const r = { ...L.restStop('back', { lat: 1, lon: 2 }, []), src: 'rec' };
+  assert.deepEqual(L.placeRows([r], () => 'tokyo'), []);
+});
