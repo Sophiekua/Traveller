@@ -168,6 +168,7 @@ test('each day card has a + menu with rest options and a link to add activities'
   assert.match(app, /data-addday=/);
   assert.match(read('index.html'), /<dialog id="addDlg"/);
   assert.match(read('index.html'), /data-rest="back,0"[\s\S]*data-rest="free,0"[\s\S]*data-rest="family,0"/);
+  assert.match(app, /\$\('#addDlg'\)\.addEventListener\('click'/); // the dialog is outside #days, so it needs its own handler
   assert.match(app, /kind === 'more'\) \{ go\('options'\)/);
 });
 

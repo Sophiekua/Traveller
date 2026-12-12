@@ -1393,12 +1393,16 @@ function renderBudBar(spend) { const t = trip, box = $('#budBar'), c = TL.spendC
 document.addEventListener('toggle', e => { const m = e.target; if (!(m instanceof HTMLDetailsElement) || !m.classList.contains('menu') || !m.open) return; $$('details.menu[open]').forEach(x => { if (x !== m) x.open = false; }); }, true);
 document.addEventListener('click', e => { if (!e.target.closest('details.menu')) $$('details.menu[open]').forEach(x => { x.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const m = document.activeElement && document.activeElement.closest && document.activeElement.closest('details.menu[open]'); if (m) { m.open = false; m.querySelector('summary').focus(); } });
+// The "+" dialog lives outside #days (it is a modal), so it handles its own clicks.
+$('#addDlg').addEventListener('click', e => { const b = e.target.closest('[data-rest]'); if (!b || !trip) return;
+  const [kind, di] = b.dataset.rest.split(','), d = +di; $('#addDlg').close();
+  if (kind === 'more') { go('options'); return; }
+  const cid = TL.planStops(trip.stops)[d] || trip.stops[0].id, r = TL.restStop(kind, myBase(trip, cid), trip.days.flat().map(x => x.id)); if (!r || isMember(trip) || !trip.days[d]) return;
+  setDays(trip.days.map((x, j) => j === d ? [...x, r] : x)); toast(T('rest.added', {name:r.name, n:d + 1})); });
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
   if (b.dataset.addday) { const d = +b.dataset.addday; $('#addTitle').textContent = T('rest.add', {n:d + 1});
     $$('#addDlg [data-rest]').forEach(x => { const k = x.dataset.rest.split(',')[0]; x.dataset.rest = k + ',' + d; x.textContent = T('rest.' + k); });
     $('#addClose').textContent = T('rest.close'); $('#addDlg').showModal(); return; }
-  if (b.dataset.rest) { const [kind, di] = b.dataset.rest.split(','), d = +di, dm = b.closest('dialog'); if (dm) dm.close(); if (kind === 'more') { go('options'); return; } const cid = TL.planStops(trip.stops)[d] || trip.stops[0].id, r = TL.restStop(kind, myBase(trip, cid), trip.days.flat().map(x => x.id)); if (!r || isMember(trip) || !trip.days[d]) return;
-    setDays(trip.days.map((x, j) => j === d ? [...x, r] : x)); toast(T('rest.added', {name:r.name, n:d + 1})); return; }
   if (b.dataset.xp) { const on = b.getAttribute('aria-expanded') !== 'true', panel = document.getElementById(b.getAttribute('aria-controls')); on ? OPEN.add(b.dataset.xp) : OPEN.delete(b.dataset.xp);
     b.setAttribute('aria-expanded', on); if (panel) panel.hidden = !on; return; }
   if (b.dataset.go) { setGoing(b.dataset.go, b.dataset.v === '1'); return; }
