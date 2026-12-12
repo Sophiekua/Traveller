@@ -1983,3 +1983,14 @@ test('placeRows never shares a rest stop to the places database', () => {
   const r = { ...L.restStop('back', { lat: 1, lon: 2 }, []), src: 'rec' };
   assert.deepEqual(L.placeRows([r], () => 'tokyo'), []);
 });
+
+test('endToDur: an end time sets the length of stay, and must come after the start', () => {
+  assert.equal(L.endToDur(540, 720), 180);
+  assert.equal(L.endToDur(540, 547), 15); // rounds to 15 minutes, at least 15
+  assert.equal(L.endToDur(540, 560), 15);
+  assert.equal(L.endToDur(540, 570), 30);
+  assert.equal(L.endToDur(540, 540), null);
+  assert.equal(L.endToDur(540, 500), null);
+  assert.equal(L.endToDur(null, 500), null);
+  assert.equal(L.endToDur(0, 1300), 720); // capped at 12 hours
+});

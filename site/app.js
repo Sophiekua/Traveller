@@ -1310,7 +1310,7 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
        ${TL.isRest(x) ? '' : `<div class="ixp" id="${xid}"${open ? '' : ' hidden'}>${priceNote(t, x)}<span>${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${goingBits(x)}${started ? rateBits(x) : ''}</div>`}</li>`; }).join('') +
      (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? E(T('day.leave', {name:depA.name, time:hm(Math.max(0, Math.floor(leaveBy / 15) * 15))})) : E(T('day.fly', {name:depA.name}))} · ${E(T(fl.dep.time ? 'day.flightAt' : 'day.flight', {time:fl.dep.time || ''}))}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
        : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">${E(T('day.baseIn', {name:base.name}))}</span></li>`) : '') +
-     `</ol>${d.length ? '' : inA || outA ? `<p class="meta">${T('day.travelDay')}</p>` : `<p class="meta">${T('day.free')}</p>`}` + (base && !isMember(t) ? `<details class="menu addm"><summary class="addbtn" aria-label="${E(T('rest.add', {n:di+1}))}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></summary><div role="group" aria-label="${E(T('rest.add', {n:di+1}))}">${['back','free','family'].map(k => `<button type="button" data-rest="${k},${di}">${T('rest.' + k)}</button>`).join('')}<button type="button" data-rest="more,${di}">${T('rest.more')}</button></div></details>` : '') + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
+     `</ol>${d.length ? '' : inA || outA ? `<p class="meta">${T('day.travelDay')}</p>` : `<p class="meta">${T('day.free')}</p>`}` + (base && !isMember(t) ? `<div class="addm"><button class="addbtn" type="button" data-addday="${di}" aria-haspopup="dialog" aria-label="${E(T('rest.add', {n:di+1}))}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button></div>` : '') + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
 // One "Add a stop" for the whole itinerary: back to options and votes, where places are picked.
 $('#itAdd').onclick = () => go('options');
 // The itinerary toolbar sticks below the header; it gets a backdrop once it is stuck so the days scroll under it cleanly.
@@ -1394,7 +1394,10 @@ document.addEventListener('toggle', e => { const m = e.target; if (!(m instanceo
 document.addEventListener('click', e => { if (!e.target.closest('details.menu')) $$('details.menu[open]').forEach(x => { x.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const m = document.activeElement && document.activeElement.closest && document.activeElement.closest('details.menu[open]'); if (m) { m.open = false; m.querySelector('summary').focus(); } });
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
-  if (b.dataset.rest) { const [kind, di] = b.dataset.rest.split(','), d = +di, dm = b.closest('details'); if (dm) dm.open = false; if (kind === 'more') { go('options'); return; } const cid = TL.planStops(trip.stops)[d] || trip.stops[0].id, r = TL.restStop(kind, myBase(trip, cid), trip.days.flat().map(x => x.id)); if (!r || isMember(trip) || !trip.days[d]) return;
+  if (b.dataset.addday) { const d = +b.dataset.addday; $('#addTitle').textContent = T('rest.add', {n:d + 1});
+    $$('#addDlg [data-rest]').forEach(x => { const k = x.dataset.rest.split(',')[0]; x.dataset.rest = k + ',' + d; x.textContent = T('rest.' + k); });
+    $('#addClose').textContent = T('rest.close'); $('#addDlg').showModal(); return; }
+  if (b.dataset.rest) { const [kind, di] = b.dataset.rest.split(','), d = +di, dm = b.closest('dialog'); if (dm) dm.close(); if (kind === 'more') { go('options'); return; } const cid = TL.planStops(trip.stops)[d] || trip.stops[0].id, r = TL.restStop(kind, myBase(trip, cid), trip.days.flat().map(x => x.id)); if (!r || isMember(trip) || !trip.days[d]) return;
     setDays(trip.days.map((x, j) => j === d ? [...x, r] : x)); toast(T('rest.added', {name:r.name, n:d + 1})); return; }
   if (b.dataset.xp) { const on = b.getAttribute('aria-expanded') !== 'true', panel = document.getElementById(b.getAttribute('aria-controls')); on ? OPEN.add(b.dataset.xp) : OPEN.delete(b.dataset.xp);
     b.setAttribute('aria-expanded', on); if (panel) panel.hidden = !on; return; }
@@ -1548,6 +1551,9 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-tm],
     $('#tmTitle').textContent = `Day ${di + 1} hours`; $('#tmText').textContent = 'When you want to head out and be back. Stops are timed to fit.'; $('#tmFrom').value = toHHMM(w[0]); $('#tmTo').value = toHHMM(w[1]); }
   else { const [di, i] = b.dataset.tm.split(',').map(Number), x = t.days[di][i], cur = t.times.i[x.id] || {}; tmNow = {di, id:x.id, b:`[data-tm="${di},${i}"]`};
     $('#tmTitle').textContent = x.name; $('#tmText').textContent = `Now ${b.textContent.replace('Tight', '').trim()}.`; $('#tmAt').value = Number.isInteger(cur.at) ? toHHMM(cur.at) : '';
+    const rest = TL.isRest(x), m = /(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/.exec(b.textContent), shown = m ? fromHHMM(m[1].padStart(5, '0')) : null, shownEnd = m ? fromHHMM(m[2].padStart(5, '0')) : null;
+    $('#tmDurBox').hidden = rest; $('#tmEndBox').hidden = !rest; $('#tmAtHint').hidden = rest;
+    if (rest) { const st = Number.isInteger(cur.at) ? cur.at : shown; $('#tmAt').value = st != null ? toHHMM(st) : ''; $('#tmEnd').value = Number.isInteger(st) && cur.dur ? toHHMM(Math.min(1439, st + cur.dur)) : shownEnd != null ? toHHMM(shownEnd) : ''; }
     const dur = cur.dur || 90; $('#tmDur').innerHTML = [...new Set([...DURS, dur])].sort((a, z) => a - z).map(m => `<option value="${m}" ${m === dur ? 'selected' : ''}>${durTxt(m)}</option>`).join(''); }
   $('#tmDay').hidden = !!tmNow.id; $('#tmItem').hidden = !tmNow.id; $('#tmMsg').textContent = ''; $('#tmDlg').showModal(); (tmNow.id ? $('#tmAt') : $('#tmFrom')).focus(); });
 function tmDone(change) { const t = trip; change(t.times); t.times = TL.cleanTimes(t.times, t.days.length); $('#tmDlg').close(); renderDays(); if (LIVE && t.dbId) queueSave(t);
@@ -1556,6 +1562,10 @@ $('#tmForm').addEventListener('submit', e => { e.preventDefault(); const msg = $
   if (!tmNow.id) { const a = fromHHMM($('#tmFrom').value), z = fromHHMM($('#tmTo').value); if (a == null || z == null || a >= z) { msg.textContent = 'The day needs to end after it starts.'; $('#tmTo').focus(); return; }
     tmDone(tt => { tt.d[tmNow.di] = [a, z]; }); toast(`Day ${tmNow.di + 1}: ${hm(a)} to ${hm(z)}`); return; }
   const raw = $('#tmAt').value.trim(), at = raw ? fromHHMM(raw) : null; if (raw && at == null) { msg.textContent = 'Use a time like 14:30.'; $('#tmAt').focus(); return; }
+  if (!$('#tmEndBox').hidden) { const end = fromHHMM($('#tmEnd').value.trim()), len = TL.endToDur(at, end);
+    if (at == null) { msg.textContent = 'Add a start time.'; $('#tmAt').focus(); return; }
+    if (len == null) { msg.textContent = 'The end time needs to be after the start time.'; $('#tmEnd').focus(); return; }
+    tmDone(tt => { tt.i[tmNow.id] = {at, dur:len}; }); toast('Timing saved'); return; }
   tmDone(tt => { tt.i[tmNow.id] = {...(at != null ? {at} : {}), dur:+$('#tmDur').value}; }); toast('Timing saved'); });
 $('#tmAuto').onclick = () => tmDone(tt => { if (tmNow.id) delete tt.i[tmNow.id]; else delete tt.d[tmNow.di]; });
 $('#tmClose').onclick = () => { $('#tmDlg').close(); const b = $(tmNow.b); b && b.focus(); };
