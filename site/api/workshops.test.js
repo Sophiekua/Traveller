@@ -74,3 +74,38 @@ test('the endpoint needs POST, a signed-in traveller, a known city and a name', 
   assert.equal(r.code, 200); assert.deepEqual(r.ran, ['rome', ['cookschool']]);
   r = res(); await W.handler({ method: 'POST', headers: { authorization: auth }, body: { c: 'rome', name: 'Cook School' } }, r, {}, ok); assert.equal(r.code, 503);
 });
+
+// Claude is the fallback when the website (or OpenStreetMap) gives nothing.
+const NONE = { ...pages, [SITE]: '<a href="/contact">Contact</a>' };
+const fp2 = async u => (u in NONE ? { status: 200, headers: { 'content-type': 'text/html' }, body: NONE[u] } : { status: 404, headers: {}, body: '' });
+test('Claude is asked only when the website gives no workshops, and its answers are checked', async () => {
+  let asked = 0;
+  const ask = async () => { asked++; return { site: SITE, workshops: [{ name: 'Pasta making class', url: SITE + 'classes/pasta' }, { name: 'Fake', url: 'https://evil.example/x' }, { name: 'Gone', url: SITE + 'classes/gone' }, { name: 'Bad', url: 'javascript:x' }] }; };
+  const r = await W.find({ name: 'Cook School', kind: 'workshop', url: SITE }, { fetchPage: fp2, ask });
+  assert.equal(asked, 1);
+  assert.deepEqual(r.workshops, [{ name: 'Pasta making class', url: SITE + 'classes/pasta' }]);
+  asked = 0; await W.find({ name: 'Cook School', kind: 'workshop', url: SITE }, { fetchPage, ask }); assert.equal(asked, 0, 'website had workshops, so no Claude');
+});
+test('Claude is asked for the website when none is found, and the site must name the place', async () => {
+  const ask = async () => ({ site: SITE, workshops: [{ name: 'Pasta making class', url: SITE + 'classes/pasta' }] });
+  const named = { ...pages, [SITE]: '<title>Cook School Rome</title>' };
+  const f = async u => (u in named ? { status: 200, headers: { 'content-type': 'text/html' }, body: named[u] } : { status: 404, headers: {}, body: '' });
+  assert.equal((await W.find({ name: 'Cook School', kind: 'workshop' }, { fetchPage: f, siteOf: async () => null, ask })).workshops.length, 1);
+  const other = { ...named, [SITE]: '<title>Totally different shop</title>' };
+  const g = async u => (u in other ? { status: 200, headers: { 'content-type': 'text/html' }, body: other[u] } : { status: 404, headers: {}, body: '' });
+  assert.deepEqual(await W.find({ name: 'Cook School', kind: 'workshop' }, { fetchPage: g, siteOf: async () => null, ask }), { workshops: [], checked: true });
+});
+test('Claude is never asked about eating places, and a Claude failure is retried later', async () => {
+  let asked = 0; const ask = async () => { asked++; throw new Error('down'); };
+  await W.find({ name: 'Da Enzo', kind: 'food', url: SITE }, { fetchPage: fp2, ask }); assert.equal(asked, 0);
+  assert.deepEqual(await W.find({ name: 'Cook School', kind: 'workshop', url: SITE }, { fetchPage: fp2, ask }), { workshops: [], checked: false });
+});
+test('the default Claude lookup searches the web once, quietly does nothing without a key, and parses JSON', async () => {
+  const k = process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_API_KEY;
+  assert.equal(await W.claudeAsk({ name: 'X', kind: 'workshop', city: 'rome' }), null);
+  process.env.ANTHROPIC_API_KEY = 'x'; let sent;
+  W.setClient(() => ({ beta: { messages: { create: async p => { sent = p; return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok {"site":"https://a.example/","workshops":[{"name":"A class","url":"https://a.example/c"}]}' }] }; } } } }));
+  try { const j = await W.claudeAsk({ name: 'Cook School', kind: 'workshop', city: 'rome', url: SITE }); assert.equal(j.workshops.length, 1);
+    assert.ok(sent.tools.some(t => t.type === 'web_search_20260318')); assert.match(JSON.stringify(sent.messages), /Cook School/);
+  } finally { W.setClient(null); if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; }
+});
