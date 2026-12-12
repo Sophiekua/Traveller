@@ -169,3 +169,8 @@ test('each day card has a + menu with rest options and a link to add activities'
   assert.match(app, /\['back','free','family'\]/);
   assert.match(app, /kind === 'more'\) \{ go\('options'\)/);
 });
+
+test('the + button draws its plus as an icon, centred, and its menu overlays the day card', () => {
+  assert.match(read('app.js'), /class="menu addm"><summary class="addbtn"[^>]*><svg/);
+  assert.match(read('index.html'), /details\.addm>div\{position:absolute/);
+});
