@@ -1769,6 +1769,36 @@ test('flightsByPerson can map stored user ids to the keys used for people in the
   assert.equal(g[0].who, '~me'); assert.equal(g[0].list.length, 1); assert.equal(g[1].list.length, 0);
 });
 
+// Michelin Guide awards: only shown when two independent trusted sources agree.
+test('cleanAward accepts a star or Bib Gourmand backed by two different trusted sources', () => {
+  const a = L.cleanAward({ award: 'michelin-2', year: 2026, sources: ['https://guide.michelin.com/en/x', 'https://www.theinfatuation.com/y'] });
+  assert.deepEqual(a, { award: 'michelin-2', year: 2026, verified: true });
+  assert.deepEqual(L.cleanAward({ award: 'bib', sources: ['https://guide.michelin.com/a', 'https://eater.com/b'] }), { award: 'bib', year: null, verified: true });
+});
+test('cleanAward flags Michelin-only awards as unverified, and rejects no sources, untrusted or non-https sources, and unknown awards', () => {
+  const m = 'https://guide.michelin.com/a';
+  assert.deepEqual(L.cleanAward({ award: 'bib', sources: [m] }), { award: 'bib', year: null, verified: false });
+  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'https://guide.michelin.com/b'] }).verified, false);
+  assert.equal(L.cleanAward({ award: 'bib', sources: [] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: ['https://evil.example/michelin'] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: ['http://guide.michelin.com/a'] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'https://evil.example/michelin'] }).verified, false);
+  assert.equal(L.cleanAward({ award: 'michelin-4', sources: [m, 'https://eater.com/b'] }), null);
+  assert.equal(L.cleanAward(null), null);
+});
+test('awardView gives accessible text for stars and Bib Gourmand, and nothing for other values', () => {
+  assert.deepEqual(L.awardView('michelin-1'), { short: '1 Michelin star', label: 'Michelin Guide: 1 star', stars: 1 });
+  assert.equal(L.awardView('michelin-3').short, '3 Michelin stars');
+  assert.equal(L.awardView('michelin-3').label, 'Michelin Guide: 3 stars');
+  assert.deepEqual(L.awardView('bib'), { short: 'Bib Gourmand', label: 'Michelin Guide Bib Gourmand: good quality, good value', stars: 0 });
+  assert.equal(L.awardView('nope'), null);
+  assert.equal(L.awardView(undefined), null);
+});
+test('awardView only applies to food places', () => {
+  assert.equal(L.awardFor({ kind: 'sight', award: 'bib' }), null);
+  assert.equal(L.awardFor({ kind: 'food', award: 'bib' }).short, 'Bib Gourmand');
+});
+
 test('locationKnown: only unplaced traveller places ask to confirm the location', () => {
   assert.equal(L.locationKnown({ exact: true }), true);
   assert.equal(L.locationKnown({ source: ['Foursquare', 'https://x'] }), true);
