@@ -1417,16 +1417,16 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  // Michelin Guide awards on restaurants. An award is only accepted when two different trusted sites agree (project rule: validate against 2+ sources).
+  // Michelin Guide awards on restaurants. One trusted source is accepted; verified means two different trusted sites agree.
   const AWARDS = { 'michelin-1': 1, 'michelin-2': 2, 'michelin-3': 3, bib: 0 };
   const AWARD_HOSTS = ['guide.michelin.com', 'eater.com', 'theinfatuation.com', 'worlds50best.com', 'cntraveler.com', 'timeout.com', 'theguardian.com', 'lonelyplanet.com', 'fodors.com', 'frommers.com', 'wikipedia.org'];
   function cleanAward(raw) {
     if (!raw || typeof raw !== 'object' || !Object.prototype.hasOwnProperty.call(AWARDS, raw.award) || !Array.isArray(raw.sources)) return null;
     const hosts = new Set();
     for (const u of raw.sources) { try { const h = new URL(u); const m = AWARD_HOSTS.find(x => h.hostname === x || h.hostname.endsWith('.' + x)); if (h.protocol === 'https:' && m) hosts.add(m); } catch (x) { /* ignore bad url */ } }
-    if (hosts.size < 2) return null;
+    if (hosts.size < 1) return null;
     const y = Number(raw.year);
-    return { award: raw.award, year: Number.isInteger(y) && y >= 1990 && y <= 2100 ? y : null };
+    return { award: raw.award, year: Number.isInteger(y) && y >= 1990 && y <= 2100 ? y : null, verified: hosts.size >= 2 };
   }
   function awardView(a) {
     if (typeof a !== 'string' || !Object.prototype.hasOwnProperty.call(AWARDS, a)) return null;

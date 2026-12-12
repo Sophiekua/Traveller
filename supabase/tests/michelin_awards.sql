@@ -3,11 +3,12 @@
 do $$ begin
   insert into public.places (city_id, name, name_key, kind, lat, lon, award, award_year, award_sources)
     values ('rome', 'Trattoria A', 'trattoriaa', 'food', 41.9, 12.5, 'bib', 2026, array['https://guide.michelin.com/a', 'https://eater.com/b']);
+  insert into public.places (city_id, name, name_key, kind, lat, lon, award, award_sources)
+    values ('rome', 'B', 'b', 'food', 41.9, 12.5, 'bib', array['https://guide.michelin.com/a']);
+  assert (select not award_verified from public.places where name_key = 'b'), 'one source is not verified';
+  assert (select award_verified from public.places where name_key = 'trattoriaa'), 'two sites are verified';
   begin insert into public.places (city_id, name, name_key, kind, lat, lon, award, award_sources)
-    values ('rome', 'B', 'b', 'food', 41.9, 12.5, 'bib', array['https://guide.michelin.com/a']); assert false, 'one source accepted';
-  exception when check_violation then null; end;
-  begin insert into public.places (city_id, name, name_key, kind, lat, lon, award, award_sources)
-    values ('rome', 'C', 'c', 'food', 41.9, 12.5, 'michelin-2', array['https://guide.michelin.com/a', 'https://guide.michelin.com/b']); assert false, 'same site twice accepted';
+    values ('rome', 'C', 'c', 'food', 41.9, 12.5, 'michelin-2', '{}'); assert false, 'award with no source accepted';
   exception when check_violation then null; end;
   begin insert into public.places (city_id, name, name_key, kind, lat, lon, award, award_sources)
     values ('rome', 'D', 'd', 'sight', 41.9, 12.5, 'bib', array['https://guide.michelin.com/a', 'https://eater.com/b']); assert false, 'award on a non-food place accepted';

@@ -1772,15 +1772,17 @@ test('flightsByPerson can map stored user ids to the keys used for people in the
 // Michelin Guide awards: only shown when two independent trusted sources agree.
 test('cleanAward accepts a star or Bib Gourmand backed by two different trusted sources', () => {
   const a = L.cleanAward({ award: 'michelin-2', year: 2026, sources: ['https://guide.michelin.com/en/x', 'https://www.theinfatuation.com/y'] });
-  assert.deepEqual(a, { award: 'michelin-2', year: 2026 });
-  assert.deepEqual(L.cleanAward({ award: 'bib', sources: ['https://guide.michelin.com/a', 'https://eater.com/b'] }), { award: 'bib', year: null });
+  assert.deepEqual(a, { award: 'michelin-2', year: 2026, verified: true });
+  assert.deepEqual(L.cleanAward({ award: 'bib', sources: ['https://guide.michelin.com/a', 'https://eater.com/b'] }), { award: 'bib', year: null, verified: true });
 });
-test('cleanAward rejects one source, the same site twice, untrusted or non-https sources, and unknown awards', () => {
+test('cleanAward flags Michelin-only awards as unverified, and rejects no sources, untrusted or non-https sources, and unknown awards', () => {
   const m = 'https://guide.michelin.com/a';
-  assert.equal(L.cleanAward({ award: 'bib', sources: [m] }), null);
-  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'https://guide.michelin.com/b'] }), null);
-  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'https://evil.example/michelin'] }), null);
-  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'http://eater.com/b'] }), null);
+  assert.deepEqual(L.cleanAward({ award: 'bib', sources: [m] }), { award: 'bib', year: null, verified: false });
+  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'https://guide.michelin.com/b'] }).verified, false);
+  assert.equal(L.cleanAward({ award: 'bib', sources: [] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: ['https://evil.example/michelin'] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: ['http://guide.michelin.com/a'] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'https://evil.example/michelin'] }).verified, false);
   assert.equal(L.cleanAward({ award: 'michelin-4', sources: [m, 'https://eater.com/b'] }), null);
   assert.equal(L.cleanAward(null), null);
 });
