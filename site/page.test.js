@@ -200,3 +200,8 @@ test('planning never adds eating spots nobody picked, and cards show the shared 
   assert.match(app, /ratingChip\(x\) \+ priceBit/); // itinerary rows
   assert.match(app, /const refreshInfo = cid =>/); // averages reload after someone rates
 });
+
+test('Rebuild itinerary (build) keeps rest days and rest stops', () => {
+  const app = read('app.js');
+  assert.match(app, /function build\(keepRemoved\)[\s\S]*TL\.replanSplit\(old, t\.times[\s\S]*TL\.joinRest\(planned, p, old\)/);
+});

@@ -2096,3 +2096,22 @@ test('ensureMeals with no pool adds no places', () => {
   const days = [[A('a'), A('b')]];
   assert.deepEqual(L.ensureMeals(days, [], {}).days[0].map(x => x.id), ['a', 'b']);
 });
+
+test('rebuilding from the top picks keeps rest days and rest stops, and adds nothing but the picks', () => {
+  const stops = [{ id: 'tokyo', nights: 2 }]; // 3 days
+  const pick = (n, lat) => ({ id: 'tokyo-' + n, name: 'p' + n, kind: 'sight', lat, lon: 139 });
+  const picks = [pick(1, 35.0), pick(2, 35.01), pick(3, 35.02), pick(4, 35.03)];
+  const fam = R('family', 'rf'), back = R('back', 'rb');
+  const old = [[fam], [picks[0], back, A('stale-not-a-pick')], [picks[1]]];
+  const times = { d: {}, i: { rf: { dur: 690 } } }; // day 1 is 100% family time: locked
+  const p = L.replanSplit(old, times, WIN, L.dayCaps(3, null));
+  const planned = L.buildStops(picks, stops, p.caps);
+  const out = L.joinRest(planned, p, old);
+  const ids = out.map(d => d.map(x => x.id));
+  assert.deepEqual(ids[0], ['rf']); // locked day: untouched, no activities
+  const all = out.flat().map(x => x.id);
+  assert.equal(all.includes('stale-not-a-pick'), false); // only the picks (plus the rest stops) come back
+  assert.deepEqual(all.filter(id => id.startsWith('tokyo-')).sort(), picks.map(x => x.id).sort());
+  assert.equal(all.includes('rb'), true); // back-to-accommodation survives
+  const d = ids.findIndex(day => day.includes('rb')); assert.equal(ids[d][ids[d].indexOf('rb') - 1], 'tokyo-1'); // still after the stop it followed
+});
