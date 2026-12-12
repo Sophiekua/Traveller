@@ -39,6 +39,14 @@ begin
   assert (select email from public.admin_members('PAL')) = 'pal@example.com', 'search by name';
   assert (select admin from public.admin_members('boss')), 'admin flag';
   assert (select trips from public.admin_members('pal')) = 2, 'trip count';
+  -- Group trips count once for every joined member, not only the organiser; invited-only does not count.
+  declare gt uuid; begin
+    insert into public.trips(owner, city_id) values (pal, 'oslo') returning id into gt;
+    insert into public.trip_members(trip_id, user_id, status) values (gt, pal, 'joined'), (gt, boss, 'joined'), (gt, fake, 'invited');
+    assert (select trips from public.admin_members('pal')) = 3, 'organiser in member list counted once';
+    assert (select trips from public.admin_members('boss')) = 2, 'joined member counts group trip';
+    assert (select trips from public.admin_members('fake')) = 0, 'invited only does not count';
+  end;
 
   -- 6. Adding and removing admins: tidy emails, no bad ones, never yourself or the last one.
   perform public.admin_add('  Pal@Example.com ');
