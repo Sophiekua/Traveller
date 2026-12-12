@@ -63,6 +63,10 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
   try { await DB.reportPhoto(/^\d+$/.test(id) ? +id : id); b.disabled = true; b.textContent = 'Reported'; toast('Thanks. Photos reported by 3 travellers are hidden.'); } catch (x) { toast('Couldn’t report it just now. Try again.'); } });
 // Places database: average ratings and public photos for the cities on a trip. Cached per city; refreshed after you rate or share.
 const PINFO = {}, PINFO_LOADING = {};
+// Michelin Guide awards per city, matched to places by name. Loaded once per city, then the open page is redrawn.
+const AWARDS = {};
+function loadAwards(cid) { if (!LIVE || !window.DB || !DB.cityAwards || AWARDS[cid]) return; AWARDS[cid] = {};
+  DB.cityAwards(cid).then(rows => { AWARDS[cid] = TL.awardMap(rows); if (!Object.keys(AWARDS[cid]).length) return; if (location.hash === '#options' && trip) renderOptions(); else if (location.hash === '#itinerary' && trip) renderDays(); }).catch(() => {}); }
 async function loadPlaceInfo(cid) { if (!LIVE || !window.DB || !DB.placeInfo || PINFO[cid] || PINFO_LOADING[cid]) return; PINFO_LOADING[cid] = true;
   try { const info = TL.cleanPlaceInfo(await DB.placeInfo(cid)), paths = Object.values(info).flatMap(v => v.photos.filter(p => p.path).map(p => p.path)), signed = paths.length ? await DB.sign(paths) : {};
     Object.values(info).forEach(v => { v.photos = v.photos.map(p => ({...p, src: p.src || signed[p.path], mine: !!(p.mine || (p.path && DB.user && p.path.startsWith(DB.user.id + '/')))})).filter(p => p.src); });
@@ -621,7 +625,7 @@ $('#detForm').addEventListener('submit', async e => { e.preventDefault();
 const members = () => [SELF, ...trip.friends.filter(f => f.st === 'in').map(f => f.h)];
 const dayCaps = t => TL.dayCaps(TL.planStops(t.stops).length, t.flights);
 const quota = () => Math.min(trip.options.length, Math.max(1, Math.round(dayCaps(trip).reduce((a, b) => a + b, 0) * 2)));
-function renderOptions() { steps(); const t = trip; t.stops.forEach(s => { loadPlaceInfo(s.id); loadFoodPrices(s.id); });
+function renderOptions() { steps(); const t = trip; t.stops.forEach(s => { loadAwards(s.id); loadPlaceInfo(s.id); loadFoodPrices(s.id); });
   if (!isMember(t)) t.stops.forEach(s => loadPicks(t, C(s.id))); // fetched again only when the group's tastes or budget change
   if (!isMember(t)) t.stops.forEach(s => { const k = (t.dbId || t.id) + '|' + s.id; if (!FED.has(k)) { FED.add(k); loadCommunity(t, C(s.id)); } }); // places travellers added, once per visit
   $('#h-opt').textContent = t.stops.length > 1 ? `Things to do on your trip` : `Things to do in ${t.city.name}`;
@@ -667,7 +671,8 @@ const votesOf = o => trip.votes[o.id] || [];
 const avsOf = v => v.map(h => faceOf(h, true)).join('');
 const votesText = n => T(n === 1 ? 'votes.one' : 'votes.other', {n});
 const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${E(T(mine ? 'vote.remove' : 'vote.add', {name:o.name, votes:votesText(v.length)}))}">♥ ${v.length}</button>`; };
-const awardChip = o => { const a = TL.awardFor(o); return a ? `<p class="award"><span class="aw${a.stars ? ' st' : ''}" role="img" aria-label="${E(a.label)}">${a.stars ? '★'.repeat(a.stars) : '🍽'} <span aria-hidden="true">${E(a.short)}</span></span></p>` : ''; };
+const awardOf = o => { const m = o.kind === 'food' && (AWARDS[cityOf(o).id] || {})[TL.placeKey(o.name)]; return TL.awardFor(m ? {...o, award:o.award || m.award} : o); };
+const awardChip = o => { const a = awardOf(o); return a ? `<p class="award"><span class="aw${a.stars ? ' st' : ''}" role="img" aria-label="${E(a.label)}">${a.stars ? '★'.repeat(a.stars) : '🍽'} <span aria-hidden="true">${E(a.short)}</span></span></p>` : ''; };
 const optHead = (o, badge) => `<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>`;
 // A Book now button on cards for places you eat at or do something at, when we know the booking page (or the workshop's own page).
 const BOOK_KINDS = new Set(['food', 'workshop', 'activity']);
@@ -1265,7 +1270,7 @@ const LEG_MODES = ['walk','cycle','transit','car'].map(k => tPair(k, 'leg.' + k)
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
-function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins(); trip.stops.forEach(s => { loadPlaceInfo(s.id); loadFoodPrices(s.id); }); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
+function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins(); trip.stops.forEach(s => { loadAwards(s.id); loadPlaceInfo(s.id); loadFoodPrices(s.id); }); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
   $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${T('mode.upTo', {mode:l, km:t.maxKm})}</option>`).join('');

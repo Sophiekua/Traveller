@@ -222,6 +222,7 @@
       async addPlacePhoto(placeId, path, src) { s.placePhotos = s.placePhotos || []; s.placePhotos.push({ id: nextId('pp'), place_id: placeId, user_id: me().id, path, src, hidden: false, reports: [] }); award('photo', placeId); save(); },
       async unsharePhoto(id) { const u = me().id; s.placePhotos = (s.placePhotos || []).filter(p => !(p.id === id && p.user_id === u)); save(); },
       async removePlacePhoto(path) { s.placePhotos = (s.placePhotos || []).filter(p => !(p.path === path && p.user_id === me().id)); save(); },
+      async cityAwards() { return []; },
       async placeInfo(cityId) { return (s.places || []).filter(p => p.city_id === cityId).map(p => { const all = (s.placeRatings || []).filter(x => x.place_id === p.id), r = all.filter(x => x.rating != null);
         const paid = all.map(x => x.paid).filter(v => v != null).sort((a, b) => a - b), mid = paid.length ? (paid[(paid.length - 1) >> 1] + paid[paid.length >> 1]) / 2 : null;
         return { name_key: p.name_key, rating: r.length ? Math.round(r.reduce((a, x) => a + x.rating, 0) / r.length * 10) / 10 : null, ratings: r.length, paid: mid, paid_n: paid.length,
