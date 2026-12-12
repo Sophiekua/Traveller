@@ -1166,7 +1166,10 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
 /* ---------- itinerary ---------- */
 function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), removed = keepRemoved ? (t.removed || []) : [];
   const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id));
-  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = withMeals(t, routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))), t.options, wsChosen(t), removed))); }
+  // Rebuilding keeps rest days locked and puts rest stops back after the stop they followed; only the picks fill the rest.
+  const old = t.days && t.days.length === TL.planStops(t.stops).length ? t.days : null, p = old ? TL.replanSplit(old, t.times, DAYWIN, dayCaps(t)) : null, lock = new Set(p ? p.locked.flatMap((l, i) => l ? [i] : []) : []);
+  const planned = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, p ? p.caps : dayCaps(t)), lock), t.options, wsChosen(t), removed));
+  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = withMeals(t, p ? TL.joinRest(planned, p, old) : planned, p ? p.locked : undefined); }
 // Every day with stops gets a lunch and a dinner: food from the trip's options that nobody picked fills any gap, nearest first, using hours already loaded.
 function withMeals(t, days, skip) { const used = new Set(days.flat().map(x => x.id)), removed = t.removed || [], wds = weekdaysOf({ days, start: t.start }), plan = TL.planStops(t.stops);
   return TL.ensureMeals(days, t.options.filter(o => o.kind === 'food' && !used.has(o.id) && !removed.includes(o.id)), { skip, openOf: (x, di) => { const w = realSpot(x) && isFinite(x.lat) ? weekOf(x, plan[di] || t.stops[0].id) : null; return w ? w[wds[di]] : undefined; } }).days; }
