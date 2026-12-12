@@ -364,13 +364,12 @@
     });
     return out.slice(0, WS_MAX);
   }
-  const cleanChosen = c => { const out = {};
-    if (c && typeof c === 'object') Object.keys(c).forEach(id => { const ks = Array.isArray(c[id]) ? [...new Set(c[id].filter(k => typeof k === 'string' && /^[a-z0-9]{1,40}$/.test(k)))] : [];
-      if (/^[\w-]{1,80}$/.test(id) && ks.length) out[id] = ks.slice(0, WS_MAX); });
-    return out; };
-  function toggleWorkshop(chosen, id, key, on) {
-    const out = { ...(chosen || {}) }, ks = (out[id] || []).filter(k => k !== key);
-    if (on) ks.push(key); if (ks.length) out[id] = ks; else delete out[id];
+  // Each workshop is voted for like a place (vote id = place id + workshop key). It joins the plan when half the group wants it.
+  const workshopVoteId = (id, w) => `${id}~${wsKey(w)}`.slice(0, 60);
+  function chosenWorkshops(options, votes, size) {
+    const out = {};
+    (options || []).forEach(o => { const ks = (o.workshops || []).filter(w => { const n = ((votes || {})[workshopVoteId(o.id, w)] || []).length; return size < 2 ? n > 0 : majority(n, size); }).map(wsKey);
+      if (ks.length) out[o.id] = ks; });
     return out;
   }
   // Rebuild the days so each place with ticked workshops shows one card per workshop. Cards already in the plan (even moved to
@@ -380,7 +379,7 @@
     const picked = o => (o.workshops || []).filter(w => (ch[o.id] || []).includes(wsKey(w)));
     const placed = new Set((days || []).flat().filter(x => x.base).map(x => x.id)), plain = new Set(), done = new Set();
     const addNew = (o, sel, out) => sel.forEach(w => { const id = `${o.id}~${wsKey(w)}`; if (placed.has(id) || gone.has(id)) return; placed.add(id);
-      out.push({ ...o, id, base: o.id, name: w.name, blurb: `At ${o.name}`, workshops: undefined, ...(w.url ? { source: ['Website', w.url] } : {}) }); });
+      out.push({ ...o, id, base: o.id, name: w.name, blurb: `At ${o.name}`, workshops: undefined, book: w.url || o.book }); });
     return (days || []).map(d => { const out = [];
       d.forEach(x => {
         const o = by.get(x.base || x.id), sel = o && (o.workshops || []).length ? picked(o) : null;
@@ -1459,6 +1458,6 @@
   const NAV_TAB = { home: 'home', past: 'home', options: 'home', itinerary: 'home', 'new-place': 'new', 'new-details': 'new', friends: 'friends', profile: 'profile' };
   function navTab(view) { return Object.prototype.hasOwnProperty.call(NAV_TAB, view) ? NAV_TAB[view] : null; }
 
-  const api = { flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, cleanWorkshops, cleanChosen, toggleWorkshop, withWorkshops, wsKey, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, dayTimes, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

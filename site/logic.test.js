@@ -1781,22 +1781,13 @@ test('cleanWorkshops keeps names and https links only, drops dupes and markup, c
   assert.deepEqual(L.cleanWorkshops('nope'), []);
 });
 
-test('toggleWorkshop adds and removes by key without changing the input', () => {
-  const a = {}, b = L.toggleWorkshop(a, 'o1', 'pastamaking', true), c = L.toggleWorkshop(b, 'o1', 'pastamaking', false);
-  assert.deepEqual(a, {}); assert.deepEqual(b, { o1: ['pastamaking'] }); assert.deepEqual(c, {});
-});
-
-test('cleanChosen keeps only valid ids and keys', () => {
-  assert.deepEqual(L.cleanChosen({ o1: ['pastamaking', '<x>', 5], 'bad id!': ['a'], o2: [] }), { o1: ['pastamaking'] });
-  assert.deepEqual(L.cleanChosen(null), {});
-});
-
 test('withWorkshops: each chosen workshop becomes its own card with its own link', () => {
   const days = L.withWorkshops([[wsOpt], []], [wsOpt], { o1: ['pastamaking', 'pizzanight'] });
   assert.equal(days[0].length, 2);
   assert.deepEqual(days[0].map(x => x.name), ['Pasta making', 'Pizza night']);
   assert.ok(days[0].every(x => x.base === 'o1' && x.lat === 1 && x.blurb === 'At Cook School'));
-  assert.deepEqual(days[0][0].source, ['Website', 'https://x.example/pasta']);
+  assert.equal(days[0][0].book, 'https://x.example/pasta');
+  assert.deepEqual(L.linkList(days[0][0], 'https://maps.example/m').map(l => l.t), ['map', 'book']);
   assert.equal(days[0][1].id, 'o1~pizzanight');
 });
 
@@ -1837,4 +1828,16 @@ test('cleanPlace keeps a tidy workshop list and leaves it out when there is none
   const c = { lat: 1, lon: 2 };
   assert.deepEqual(L.cleanPlace({ name: 'Cook School', lat: 1, lon: 2, workshops: [{ name: 'Pasta', url: 'https://a.example' }, { name: '<i>' }] }, c).workshops, [{ name: 'Pasta', url: 'https://a.example' }]);
   assert.equal('workshops' in L.cleanPlace({ name: 'Cook School', lat: 1, lon: 2 }, c), false);
+});
+
+test('chosenWorkshops: a workshop joins the plan when half the group voted for it; a solo traveller needs one vote', () => {
+  const v = { 'o1~pastamaking': ['a', 'b'], 'o1~pizzanight': ['a'], 'o1~gelatolab': ['c', 'd', 'a'] };
+  assert.deepEqual(L.chosenWorkshops([wsOpt], v, 4), { o1: ['pastamaking', 'gelatolab'] });
+  assert.deepEqual(L.chosenWorkshops([wsOpt], { 'o1~pizzanight': ['me'] }, 1), { o1: ['pizzanight'] });
+  assert.deepEqual(L.chosenWorkshops([wsOpt], { 'o1~pizzanight': [] }, 1), {});
+  assert.deepEqual(L.chosenWorkshops([{ id: 'p', name: 'Park' }], { 'p~x': ['a'] }, 1), {});
+});
+test('workshopVoteId keeps vote ids within the database limit', () => {
+  assert.equal(L.workshopVoteId('rome-3123', WS[0]), 'rome-3123~pastamaking');
+  assert.ok(L.workshopVoteId('x'.repeat(30), { name: 'y'.repeat(80) }).length <= 60);
 });

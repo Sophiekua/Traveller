@@ -76,7 +76,7 @@ const placeInfoOf = o => ((PINFO[cityOf(o).id] || {})[TL.placeKey(o.name)]) || n
 const withPaid = o => { const i = placeInfoOf(o); return i && i.paid != null ? {...o, paid:i.paid} : o; };
 // Map, Website and Book links for a place (TL.linkList): https only, opened in a new tab without access back to this page.
 const placeLinks = o => '<span class="plinks">' + TL.linkList(o, TL.mapsUrl(o.name, cityOf(o).name)).map(l =>
-  `<a href="${E(l.url)}" class="pl-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${l.t === 'book' ? ico('ticket') : ''}${E(l.label)}<span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</span>';
+  `<a href="${E(l.url)}" class="pl-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${l.t === 'book' ? ico('ticket') : ''}${E(l.t === 'book' ? 'Book now' : l.label)}<span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</span>';
 const TOP3 = ['bali','london','dubai']; // Tripadvisor Travelers' Choice 2026, Top Destinations
 const PL = {
  tokyo:[['Senso-ji Temple','sight',35.7148,139.7967,'Tokyo’s oldest temple and its lantern-lit gate'],['Tsukiji Outer Market','food',35.6655,139.7707,'Tamagoyaki, fresh sushi and street snacks'],['Shibuya Crossing','activity',35.6595,139.7005,'The famous scramble, best from above'],['Meiji Jingu','sight',35.6764,139.6993,'Quiet forest shrine next to Harajuku'],['teamLab Planets','activity',35.6491,139.7898,'Walk-through digital art, bare feet'],['Shinjuku Gyoen','nature',35.6852,139.7101,'Big garden, great for a picnic'],['Golden Gai','food',35.694,139.7046,'Tiny bars packed into six alleys'],['Ueno Park','nature',35.7148,139.7731,'Museums, ponds and street food'],['Tokyo Skytree','sight',35.7101,139.8107,'Highest view over the city'],['Yanaka Ginza','food',35.7276,139.7653,'Old-town shopping street with snacks'],['Odaiba Seaside Park','nature',35.63,139.775,'Beach walk with bay views'],['Ichiran Ramen Shibuya','food',35.661,139.701,'Solo ramen booths, open late']],
@@ -655,30 +655,33 @@ const votesOf = o => trip.votes[o.id] || [];
 const avsOf = v => v.map(h => faceOf(h, true)).join('');
 const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button>`; };
 const optHead = (o, badge) => `<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>`;
-// Places that run several workshops: tick the ones you want. Each ticked workshop gets its own card in the itinerary.
-// A native details/checkbox list, so it works with a keyboard and a screen reader. Only the organiser changes the plan.
-const wsLocked = t => isMember(t) || (LIVE && !t.isOwner);
+// A Book now button on cards for places you eat at or do something at, when we know the booking page (or the workshop's own page).
+const BOOK_KINDS = new Set(['food', 'workshop', 'activity']);
+const bookNow = o => { if (!BOOK_KINDS.has(o.kind)) return ''; const l = TL.linkList(o, '').find(x => x.t === 'book');
+  return l ? `<a href="${E(l.url)}" class="link obook" target="_blank" rel="noopener noreferrer nofollow">${ico('ticket')}Book now<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : ''; };
+// Places that run several workshops: tick the ones you want to go to. Each ticked workshop is a vote, like a place; when half
+// the group wants one (anyone, on a solo trip) it gets its own card in the itinerary. A native details/checkbox list,
+// so it works with a keyboard and a screen reader.
+const wsChosen = t => TL.chosenWorkshops(t.options, t.votes, members().length);
 function wsPicker(o) { const list = Array.isArray(o.workshops) ? o.workshops : []; if (!list.length) return '';
-  const on = (trip.ws || {})[o.id] || [], n = list.filter(w => on.includes(TL.wsKey(w))).length, lock = wsLocked(trip), uid = 'ws' + String(o.id).replace(/[^\w-]/g, '');
-  return `<details class="ows"${n ? ' open' : ''}><summary>${ico('workshop')}<span>${n ? `${n} of ${list.length} workshops chosen` : `Choose workshops (${list.length})`}</span></summary>
-   <fieldset${lock ? ' disabled' : ''}><legend class="sr">Workshops at ${E(o.name)}</legend>${list.map((w, i) => { const k = TL.wsKey(w), id = `${uid}-${i}`;
-    return `<div class="wsrow"><input type="checkbox" id="${id}" data-ws="${E(o.id)}" data-wk="${E(k)}"${on.includes(k) ? ' checked' : ''}><label for="${id}">${E(w.name)}</label>${w.url ? `<a href="${E(w.url)}" class="wslink" target="_blank" rel="noopener noreferrer nofollow">Website<span class="sr"> for ${E(w.name)}</span>${NEWTAB}</a>` : ''}</div>`; }).join('')}</fieldset>
-   ${lock ? '<p class="meta">The organiser chooses the workshops for the plan.</p>' : ''}</details>`; }
-function pickWorkshop(id, key, on) { const t = trip; if (!t || wsLocked(t)) return; t.ws = TL.toggleWorkshop(t.ws, id, key, on);
-  if (t.days) { const d = TL.withWorkshops(t.days, t.options, t.ws, t.removed); t.hist.push(t.days); t.days = routeDays(t, d); if (LIVE) queueSave(t); }
-  else if (LIVE) queueSave(t);
-  const o = t.options.find(x => x.id === id), w = o && (o.workshops || []).find(x => TL.wsKey(x) === key); w && toast(`${w.name} ${on ? 'added to' : 'removed from'} your plan`);
-  const f = document.activeElement && document.activeElement.id, card = $(`[data-ocard="${CSS.escape(id)}"]`), det = card && card.querySelector('.ows');
-  if (det) { const fresh = document.createElement('div'); fresh.innerHTML = wsPicker(o); det.replaceWith(fresh.firstElementChild); }
-  f && document.getElementById(f) && document.getElementById(f).focus(); if (t.days && location.hash === '#itinerary') renderDays(); }
-document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('input[data-ws]'); if (c) pickWorkshop(c.dataset.ws, c.dataset.wk, c.checked); });
+  const group = members().length > 1, votes = w => trip.votes[TL.workshopVoteId(o.id, w)] || [], mine = list.filter(w => votes(w).includes(SELF)).length, uid = 'ws' + String(o.id).replace(/[^\w-]/g, '');
+  return `<details class="ows"${mine ? ' open' : ''}><summary>${ico('workshop')}<span>${mine ? `${mine} of ${list.length} workshops chosen` : `Choose workshops (${list.length})`}</span></summary>
+   <fieldset><legend class="sr">Workshops at ${E(o.name)}</legend>${list.map((w, i) => { const vid = TL.workshopVoteId(o.id, w), id = `${uid}-${i}`, n = votes(w).length;
+    return `<div class="wsrow"><input type="checkbox" id="${id}" data-ws="${E(vid)}"${votes(w).includes(SELF) ? ' checked' : ''}><label for="${id}">${E(w.name)}${group && n ? ` <span class="meta">${n} vote${n === 1 ? '' : 's'}</span>` : ''}</label>${w.url ? `<a href="${E(w.url)}" class="wslink" target="_blank" rel="noopener noreferrer nofollow">Website<span class="sr"> for ${E(w.name)}</span>${NEWTAB}</a>` : ''}</div>`; }).join('')}</fieldset>
+   ${group ? '<p class="meta">Workshops that at least half the group picks get their own card in the itinerary.</p>' : ''}</details>`; }
+// Workshops the group chose become their own cards (the organiser's device saves the plan).
+function syncWorkshops(t) { if (!t.days || !t.days.length || isMember(t) || (LIVE && !t.isOwner)) return false;
+  const d = TL.withWorkshops(t.days, t.options, wsChosen(t), t.removed), ids = x => x.flat().map(i => i.id).join('|'); if (ids(d) === ids(t.days)) return false;
+  t.hist = t.hist || []; t.hist.push(t.days); t.days = routeDays(t, d); if (LIVE) queueSave(t); return true; }
+function pickWorkshop(vid) { toggleVote(vid); const c = document.querySelector(`input[data-ws="${CSS.escape(vid)}"]`); c && c.focus(); }
+document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('input[data-ws]'); if (c) pickWorkshop(c.dataset.ws); });
 // Cards keep to the essentials: photo, category, top pick, name, one line about it, price and votes. Everything else is in the details pop-up.
 function optCard(o, r, size) { const v = votesOf(o), mine = v.includes(SELF);
   r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; OPT_R[o.id] = r;
   const badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}" data-ocard="${E(o.id)}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
    <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${wsPicker(o)}${(h => h ? `<p class="hrs">${ico('clock')}<span class="sr">Opening hours: </span>${E(h)}</p>` : '')(knownHours(o))}${priceChip(o)}
-   <footer><span class="avs">${avsOf(v)}</span><span class="oact"><button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
+   <footer><span class="avs">${avsOf(v)}</span><span class="oact">${bookNow(o)}<button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
 // The details pop-up: everything about one option. A native modal dialog: Esc closes it, the page behind can't be reached, and focus goes back to the card.
 let optDlgId = null, optDlgFrom = null; const OPT_R = {};
 // Price for the details pop-up: the headline price, the detail under it, and whether it fits the budget.
@@ -1141,7 +1144,7 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
 /* ---------- itinerary ---------- */
 function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), removed = keepRemoved ? (t.removed || []) : [];
   const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id));
-  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))), t.options, t.ws, removed)); }
+  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))), t.options, wsChosen(t), removed)); }
 // Stops closed on their planned day move to the nearest day they're open (only within the same city), using hours already loaded.
 function openOnly(t, days) { const plan = TL.planStops(t.stops), wds = days.map((_, di) => addDays(parseDate(t.start), di).getDay());
   return t.stops.reduce((acc, s) => { const idx = days.map((_, di) => (plan[di] || t.stops[0].id) === s.id ? di : -1).filter(di => di >= 0);
@@ -1158,7 +1161,8 @@ async function regenerate(t) { if (window.DB && DB.offline) return false; if (!t
   catch (x) { toast('The itinerary was rebuilt here but didn’t save. Try again.'); return true; }
   toast('Itinerary rebuilt with the group’s latest picks. Everyone has been told.'); return true; }
 // Group trips: anything at least half the group voted for joins the itinerary (unless the owner took it out).
-function syncMajority(t, quiet) { if (window.DB && DB.offline) return false; if (!t.days || !t.days.length || isMember(t)) return false; const size = members().length; if (size < 2) return false;
+function syncMajority(t, quiet) { const a = syncMajority0(t, quiet), b = syncWorkshops(t); return a || b; }
+function syncMajority0(t, quiet) { if (window.DB && DB.offline) return false; if (!t.days || !t.days.length || isMember(t)) return false; const size = members().length; if (size < 2) return false;
   const must = TL.tally(t.options.filter(o => !o.extra).map(o => o.id), t.votes).filter(r => TL.majority(r.count, size)).map(r => t.options.find(o => o.id === r.id)).filter(Boolean);
   const r = TL.addMissing(t.days, must, t.removed); if (!r.added.length) return false;
   t.hist = t.hist || []; t.hist.push(t.days); t.days = r.days; if (LIVE) queueSave(t);
@@ -1995,14 +1999,14 @@ const idOf = h => h === SELF ? DB.user.id : /^id:/.test(h) ? h.slice(3) : (USERS
 const packOpts = os => os.map(({id,name,kind,lat,lon,blurb,src,extra,source,book,exact,cost,where,vibes,sig,workshops}) => ({id,name,kind,lat,lon,blurb,src,extra:!!extra,...(Array.isArray(workshops) && workshops.length ? {workshops:TL.cleanWorkshops(workshops)} : {}),...(source ? {source} : {}),...(typeof book === 'string' && /^https:\/\//.test(book) ? {book:book.slice(0, 500)} : {}),...(exact ? {exact:true} : {}),...(cost ? {cost:String(cost).slice(0, 30)} : {}),...(where ? {where:String(where).slice(0, 80)} : {}),...(Array.isArray(vibes) && vibes.length ? {vibes:vibes.slice(0, 8)} : {}),...(typeof sig === 'string' && /^[0-9a-f]{32}$/.test(sig) ? {sig} : {})}));
 function tripRow(t) {
   return {city_id:t.city.id, stops:t.stops.map(s => ({id:s.id, nights:s.nights})), start_date:t.start, nights:t.nights, people:t.people, mode:t.mode, max_km:t.maxKm,
-    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed), ws:TL.cleanChosen(t.ws), times:TL.cleanTimes(t.times, (t.days || []).length), ...(t.sig ? {sig:t.sig} : {})}, options:packOpts(t.options), days:TL.packDays(t.days),
+    prefs:{vibes:[...t.vibes], prefs:[...t.prefs], diet:[...t.diet], stays:TL.cleanStays(t.stays, t.stops.map(s => s.id)), legModes:t.legModes || {}, flights:TL.cleanFlights(t.flights), budget:TL.cleanBudget(t.budget), cur:TL.cleanCur(t.cur), removed:TL.cleanRemoved(t.removed), times:TL.cleanTimes(t.times, (t.days || []).length), ...(t.sig ? {sig:t.sig} : {})}, options:packOpts(t.options), days:TL.packDays(t.days),
     guests:t.friends.filter(f => f.st === 'guest').map(f => f.name), saved:!!t.saved};
 }
 function rowToTrip(r, mem) {
   const t = {dbId:r.id, ownerId:r.owner, isOwner:r.owner === DB.user.id, city:C(r.city_id), stops:Array.isArray(r.stops) && r.stops.length ? r.stops.filter(s => s && CITIES.some(c => c.id === s.id)) : [{id:r.city_id, nights:r.nights}], start:r.start_date, nights:r.nights, people:r.people,
     vibes:new Set(r.prefs.vibes || []), prefs:new Set(r.prefs.prefs || []), diet:new Set(r.prefs.diet || []), mode:r.mode, maxKm:r.max_km,
     options:r.options && r.options.length ? r.options : placesFor(C(r.city_id)), votes:{}, days:r.days, hist:[], saved:r.saved, myStatus:null};
-  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes); t.flights = TL.cleanFlights(r.prefs.flights) || undefined; t.budget = TL.cleanBudget(r.prefs.budget) || undefined; t.cur = r.prefs.cur ? TL.cleanCur(r.prefs.cur) : undefined; t.removed = TL.cleanRemoved(r.prefs.removed); t.ws = TL.cleanChosen(r.prefs.ws); t.times = TL.cleanTimes(r.prefs.times, (r.days || []).length); t.sig = typeof r.prefs.sig === 'string' && /^[a-z0-9]{1,16}$/.test(r.prefs.sig) ? r.prefs.sig : undefined;
+  t.stays = TL.cleanStays(r.prefs.stays, t.stops.map(s => s.id)); t.legModes = TL.cleanLegModes(r.prefs.legModes); t.flights = TL.cleanFlights(r.prefs.flights) || undefined; t.budget = TL.cleanBudget(r.prefs.budget) || undefined; t.cur = r.prefs.cur ? TL.cleanCur(r.prefs.cur) : undefined; t.removed = TL.cleanRemoved(r.prefs.removed); t.times = TL.cleanTimes(r.prefs.times, (r.days || []).length); t.sig = typeof r.prefs.sig === 'string' && /^[a-z0-9]{1,16}$/.test(r.prefs.sig) ? r.prefs.sig : undefined;
   t.phase = TL.tripPhase(t.start, t.nights, today);
   const others = mem.filter(m => m.trip_id === r.id && m.user_id !== DB.user.id).map(m => ({h:keyOf(m.user_id), st:m.status === 'joined' ? 'in' : 'pending', picked:!!m.picked_at}));
   if (!t.isOwner) others.unshift({h:keyOf(r.owner), st:'in'});
