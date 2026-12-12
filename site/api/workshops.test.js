@@ -109,3 +109,24 @@ test('the default Claude lookup searches the web once, quietly does nothing with
     assert.ok(sent.tools.some(t => t.type === 'web_search_20260318')); assert.match(JSON.stringify(sent.messages), /Cook School/);
   } finally { W.setClient(null); if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; }
 });
+
+// The website can't be read by us (blocks bots, errors, times out): Claude still searches.
+const blocked = async () => ({ status: 403, headers: {}, body: '' });
+const throws = async () => { throw new Error('timeout'); };
+test('when the website cannot be read, Claude still searches and its same-site links are kept', async () => {
+  for (const fp of [blocked, throws]) {
+    let asked = 0;
+    const ask = async () => { asked++; return { site: SITE, workshops: [{ name: 'Pasta making class', url: SITE + 'classes/pasta' }, { name: 'Fake', url: 'https://evil.example/x' }, { name: 'Bad', url: 'http://www.cookschool.example/a' }, { name: 'Bad2', url: 'javascript:x' }] }; };
+    const r = await W.find({ name: 'Cook School', kind: 'workshop', url: SITE }, { fetchPage: fp, ask });
+    assert.equal(asked, 1);
+    assert.deepEqual(r, { workshops: [{ name: 'Pasta making class', url: SITE + 'classes/pasta' }], checked: true });
+  }
+});
+test('when the website cannot be read and Claude finds nothing, it is retried later', async () => {
+  assert.deepEqual(await W.find({ name: 'Cook School', kind: 'workshop', url: SITE }, { fetchPage: blocked, ask: async () => ({ site: '', workshops: [] }) }), { workshops: [], checked: false });
+  assert.deepEqual(await W.find({ name: 'Cook School', kind: 'workshop', url: SITE }, { fetchPage: blocked, ask: async () => null }), { workshops: [], checked: false });
+});
+test('an unreadable website never lets Claude save links on another site', async () => {
+  const ask = async () => ({ site: 'https://evil.example/', workshops: [{ name: 'Evil class', url: 'https://evil.example/c' }] });
+  assert.deepEqual((await W.find({ name: 'Cook School', kind: 'workshop', url: SITE }, { fetchPage: blocked, ask })).workshops, []);
+});
