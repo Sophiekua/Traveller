@@ -79,3 +79,10 @@ test('activity cards: every T(...) key used in app.js exists, and card words are
   const card = app.slice(app.indexOf('function optCard'), app.indexOf('function paintOptDlg'));
   for (const w of ['>Details<', 'Vote for', 'Opening hours', 'Photos from travellers', 'No votes yet', 'See the week']) assert.ok(!card.includes(w), w);
 });
+
+test('itinerary day cards: their words come from T(), and mode names follow the language', () => {
+  const app = fs.readFileSync(__dirname + '/app.js', 'utf8');
+  const day = app.slice(app.indexOf('function renderDays'), app.indexOf('// One "Add a stop"'));
+  for (const w of ['>Move up<', '>Ask to remove<', 'Free day.', 'Travel day.', 'Getting from', '>Remove<', ' min · ']) assert.ok(!day.includes(w), w);
+  assert.ok(/const MODES = \[[^\]]*\]\.map\(k => tPair/.test(app) && /const LEG_MODES = \[[^\]]*\]\.map\(k => tPair/.test(app));
+});
