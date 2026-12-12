@@ -55,3 +55,34 @@ test('the page loads lang.js, offers a language picker in the profile, and the s
   for (const m of html.matchAll(/data-i18n(?:-aria)?="([^"]+)"/g)) assert.ok(L.STRINGS.en[m[1]], m[1]);
   assert.ok(require('./sw.js').SHELL.includes('/lang.js'));
 });
+
+test('Malay and Chinese are offered, by their own names', () => {
+  const names = Object.fromEntries(L.LANGS.map(l => [l.code, l.name]));
+  assert.equal(names.ms, 'Bahasa Melayu');
+  assert.equal(names.zh, '中文（简体）');
+  assert.equal(L.pickLang(null, ['zh-CN']), 'zh');
+  assert.equal(L.pickLang(null, ['ms-MY']), 'ms');
+});
+
+test('t: fills {placeholders}, and every language keeps the same placeholders as English', () => {
+  assert.equal(L.t('ms', 'vote.add', { name: 'Satay', votes: '2' }).includes('Satay'), true);
+  assert.equal(L.t('en', 'filter.top', { n: 8 }), 'Top 8');
+  const ph = s => (s.match(/\{\w+\}/g) || []).sort().join();
+  for (const code of Object.keys(L.STRINGS)) for (const k of Object.keys(L.STRINGS.en)) assert.equal(ph(L.STRINGS[code][k]), ph(L.STRINGS.en[k]), `${code} ${k}`);
+});
+
+test('activity cards: every T(...) key used in app.js exists, and card words are not hard-coded', () => {
+  const app = fs.readFileSync(__dirname + '/app.js', 'utf8');
+  const used = [...app.matchAll(/\bT\('([\w.]+)'/g)].map(m => m[1]).filter(k => !k.endsWith('.'));
+  assert.ok(used.length >= 20, 'cards use T()');
+  for (const k of used) assert.ok(L.STRINGS.en[k], k);
+  const card = app.slice(app.indexOf('function optCard'), app.indexOf('function paintOptDlg'));
+  for (const w of ['>Details<', 'Vote for', 'Opening hours', 'Photos from travellers', 'No votes yet', 'See the week']) assert.ok(!card.includes(w), w);
+});
+
+test('itinerary day cards: their words come from T(), and mode names follow the language', () => {
+  const app = fs.readFileSync(__dirname + '/app.js', 'utf8');
+  const day = app.slice(app.indexOf('function renderDays'), app.indexOf('// One "Add a stop"'));
+  for (const w of ['>Move up<', '>Ask to remove<', 'Free day.', 'Travel day.', 'Getting from', '>Remove<', ' min · ']) assert.ok(!day.includes(w), w);
+  assert.ok(/const MODES = \[[^\]]*\]\.map\(k => tPair/.test(app) && /const LEG_MODES = \[[^\]]*\]\.map\(k => tPair/.test(app));
+});

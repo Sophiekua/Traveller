@@ -3,12 +3,13 @@
 const SELF = '~me'; // internal key for the signed-in user (never a valid username)
 let LIVE = false;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], E = TL.esc;
-// Language: the saved choice (else the browser's) sets the menus and headings, lang and dir; the picker lives in the profile.
-(function () { const L = window.TLang; if (!L) return; let lang; try { lang = L.pickLang(localStorage.getItem('traveller-lang'), navigator.languages); } catch (x) { lang = 'en'; }
-  L.apply(document, lang); const sel = document.getElementById('langSel'); if (!sel) return;
+// Language: the saved choice (else the browser's) sets menus, headings and activity cards, lang and dir; the picker lives in the profile.
+let LANG = 'en'; const T = (k, p) => window.TLang.t(LANG, k, p);
+(function () { const L = window.TLang; if (!L) return; try { LANG = L.pickLang(localStorage.getItem('traveller-lang'), navigator.languages); } catch (x) {}
+  L.apply(document, LANG); const sel = document.getElementById('langSel'); if (!sel) return;
   L.LANGS.forEach(l => { const o = document.createElement('option'); o.value = l.code; o.lang = l.code; o.textContent = l.name; sel.appendChild(o); });
-  sel.value = lang; sel.removeAttribute('lang');
-  sel.addEventListener('change', () => { try { localStorage.setItem('traveller-lang', sel.value); } catch (x) {} L.apply(document, sel.value); });
+  sel.value = LANG;
+  sel.addEventListener('change', () => { LANG = sel.value; try { localStorage.setItem('traveller-lang', LANG); } catch (x) {} L.apply(document, LANG); document.dispatchEvent(new Event('langchange')); });
 })();
 // No inline handlers (the CSP blocks them): images marked data-drop-broken vanish if they fail to load, and [data-close-dialog] closes its dialog.
 document.addEventListener('error', e => { const t = e.target; if (t && t.matches && t.matches('img[data-drop-broken]')) t.remove(); }, true);
@@ -184,8 +185,11 @@ $('#mineList').addEventListener('click', async e => { const b = e.target.closest
 const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin(i*2.1)*.025,c.lon+Math.cos(i*2.1)*.03,b])).map(([name,kind,lat,lon,blurb,source,cost,sig],i)=>({id:c.id+'-'+i,name,kind,lat,lon,blurb,src:'rec',extra:i>=(PL[c.id] ? 40 : 8),...(source ? {source} : {}),...(cost ? {cost} : {}),...(sig ? {sig} : {})}));
 const USERS = [['mia_travels','Mia','#ffc2cc'],['raj.k','Raj','#ffe08a'],['lena.w','Lena','#b5f0d3'],['tomo_t','Tomo','#d9d3ff'],['ade.o','Ade','#c9ebff'],['priya','Priya','#ffd6a8']].map(([h,n,c])=>({h,n,c}));
 const VIBES = ['Relaxed','Adventure','Foodie','Culture','Nightlife','Nature','Romantic','Family'], PREFS = ['Museums','Markets','Hidden gems','Shopping','Spa & beauty','Photo spots','Beaches','Live music','Hikes'], DIET = ['Vegetarian','Vegan','Halal','Kosher','Gluten-free','Nut allergy','Dairy-free'];
-const MODES = [['walk','Walking'],['cycle','Cycling'],['transit','Public transport'],['car','Car or taxi']];
-const KINDS = {food:'Food',sight:'Sights',nature:'Outdoors',activity:'Activities',workshop:'Workshops',shopping:'Shopping',beauty:'Beauty'};
+// Pairs whose label follows the chosen language (index 1 is a getter, so destructuring reads the current words).
+const tPair = (k, key) => { const a = [k]; Object.defineProperty(a, 1, { get: () => T(key), enumerable: true }); return a; };
+const MODES = ['walk','cycle','transit','car'].map(k => tPair(k, 'mode.' + k));
+// Category names follow the chosen language: each is a getter, so Object.entries(KINDS) and KINDS[k] always give the current words.
+const KINDS = {}; ['food','sight','nature','activity','workshop','shopping','beauty'].forEach(k => Object.defineProperty(KINDS, k, { enumerable:true, get: () => T('kind.' + k) }));
 const KCOL = {food:'#f2994a',sight:'#9d8df1',nature:'#2a9d8f',activity:'#e9c46a',workshop:'#e76f8a',shopping:'#5b8def',beauty:'#c06bd6'};
 const SKIES = {tokyo:'#ffe4cc',reykjavik:'#dcebf5',paris:'#e9e4fb',bali:'#d4efe9',seoul:'#dcebf5',mexico:'#ffe4cc',hanoi:'#d4efe9',marrakech:'#fbefc6'};
 const today = new Date(); today.setHours(0,0,0,0);
@@ -637,7 +641,7 @@ function renderOptions() { steps(); const t = trip; t.stops.forEach(s => { loadP
   const g = groupTastes(t), ranked = TL.rankPlaces(list, g, o => { const m = mids[TL.stopOf(o)]; return {pricey:isPricey(o), rating:(placeInfoOf(o) || {}).rating, ...(m && typeof o.lat === 'number' ? {km:TL.km(m, o)} : {})}; }), size = g.people.length;
   const view = TL.optionView(ranked, kindFilter, q);
   // "Top 8" first, then each category with its count. Empty categories are hidden unless chosen.
-  $('#kinds').innerHTML = [['all', !q && ranked.length > TL.TOP_RECS ? `Top ${TL.TOP_RECS}` : 'All', ranked.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, view.counts[k] || 0])]
+  $('#kinds').innerHTML = [['all', !q && ranked.length > TL.TOP_RECS ? T('filter.top', {n:TL.TOP_RECS}) : T('filter.all'), ranked.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, view.counts[k] || 0])]
     .filter(([k, , n]) => k === 'all' || n || kindFilter === k)
     .map(([k, l, n]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${k === 'all' ? '' : ico(k)}${l}${k === 'all' ? '' : ` <span class="cnt">${n}</span>`}</button>`).join('');
   $('#rankNote').hidden = !view.limited && !view.shown.some(r => r.top);
@@ -661,13 +665,14 @@ function priceChip(o) { const b = TL.cleanBudget(trip.budget), c = TL.itemCost(w
   return `<p class="oprice${b ? pricey ? ' pricey' : ' fits' : ''}">${ico(b ? pricey ? 'warn' : 'ok' : 'coin')}<span>${price}${b ? pricey ? ' · pricey' : '<span class="sr"> · fits your budget</span>' : ''}</span></p>`; }
 const votesOf = o => trip.votes[o.id] || [];
 const avsOf = v => v.map(h => faceOf(h, true)).join('');
-const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button>`; };
+const votesText = n => T(n === 1 ? 'votes.one' : 'votes.other', {n});
+const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${E(T(mine ? 'vote.remove' : 'vote.add', {name:o.name, votes:votesText(v.length)}))}">♥ ${v.length}</button>`; };
 const awardChip = o => { const a = TL.awardFor(o); return a ? `<p class="award"><span class="aw${a.stars ? ' st' : ''}" role="img" aria-label="${E(a.label)}">${a.stars ? '★'.repeat(a.stars) : '🍽'} <span aria-hidden="true">${E(a.short)}</span></span></p>` : ''; };
 const optHead = (o, badge) => `<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>`;
 // A Book now button on cards for places you eat at or do something at, when we know the booking page (or the workshop's own page).
 const BOOK_KINDS = new Set(['food', 'workshop', 'activity']);
 const bookNow = o => { if (!BOOK_KINDS.has(o.kind)) return ''; const l = TL.linkList(o, '').find(x => x.t === 'book');
-  return l ? `<a href="${E(l.url)}" class="link obook" target="_blank" rel="noopener noreferrer nofollow">${ico('ticket')}Book now<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : ''; };
+  return l ? `<a href="${E(l.url)}" class="link obook" target="_blank" rel="noopener noreferrer nofollow">${ico('ticket')}${T('link.book')}<span class="sr"> for ${E(o.name)}</span>${NEWTAB}</a>` : ''; };
 // Places that run several workshops: tick the ones you want to go to. Each ticked workshop is a vote, like a place; when half
 // the group wants one (anyone, on a solo trip) it gets its own card in the itinerary. A native details/checkbox list,
 // so it works with a keyboard and a screen reader.
@@ -690,41 +695,43 @@ function optCard(o, r, size) { const v = votesOf(o), mine = v.includes(SELF);
   const badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}" data-ocard="${E(o.id)}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
    <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${awardChip(o)}${wsPicker(o)}${hoursLine(knownHours(o))}${priceChip(o)}
-   <footer><span class="avs">${avsOf(v)}</span><span class="oact">${bookNow(o)}<button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
+   <footer><span class="avs">${avsOf(v)}</span><span class="oact">${bookNow(o)}<button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog" aria-label="${E(T('opt.detailsFor', {name:o.name}))}">${T('opt.details')}</button>${voteBtn(o)}</span></footer></article>`; }
 // The details pop-up: everything about one option. A native modal dialog: Esc closes it, the page behind can't be reached, and focus goes back to the card.
 let optDlgId = null, optDlgFrom = null; const OPT_R = {};
 // Price for the details pop-up: the headline price, the detail under it, and whether it fits the budget.
 function priceBits(o) { const b = TL.cleanBudget(trip.budget), c = TL.itemCost(withPaid(o), TL.priceTier(cityOf(o).country)), own = o.cost && o.src !== 'rec' && c !== 0 && !/^free$/i.test(o.cost.trim());
-  const main = c === 0 ? 'Free' : own ? E(o.cost) : `~${M(c)}`, each = c === 0 ? '' : own ? `~${M(c)} each` : `each${o.cost ? '' : ' (typical)'}`, pricey = b && isPricey(o);
-  return {main, sub:[each, b ? pricey ? 'pricey for your budget' : 'fits your budget' : ''].filter(Boolean).join(' · '), cls:b ? pricey ? 'pricey' : 'fits' : '', icon:b ? pricey ? 'warn' : 'ok' : 'coin'}; }
+  const main = c === 0 ? T('price.free') : own ? E(o.cost) : `~${M(c)}`, each = c === 0 ? '' : own ? T('price.each', {amt:'~' + M(c)}) : T(o.cost ? 'price.plain' : 'price.typical'), pricey = b && isPricey(o);
+  return {main, sub:[each, b ? T(pricey ? 'price.pricey' : 'price.fits') : ''].filter(Boolean).join(' · '), cls:b ? pricey ? 'pricey' : 'fits' : '', icon:b ? pricey ? 'warn' : 'ok' : 'coin'}; }
 const tile = (icon, label, main, sub, cls) => `<li class="tile${cls ? ' ' + cls : ''}"><span class="ti">${ico(icon)}</span><span class="tt"><small>${label}</small><b>${main}</b>${sub ? `<small>${sub}</small>` : ''}</span></li>`;
 const LINK_ICON = {map:'map', web:'globe', book:'ticket', src:'list'};
 // Map, Website and Book as buttons: big enough to tap, Book filled so it stands out.
 const placeButtons = o => '<div class="obtns">' + TL.linkList(o, TL.mapsUrl(o.name, cityOf(o).name)).map(l =>
-  `<a href="${E(l.url)}" class="ob ob-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${ico(LINK_ICON[l.t])}<span>${E(l.t === 'book' ? 'Book now' : l.label)}</span><span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</div>';
+  `<a href="${E(l.url)}" class="ob ob-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${ico(LINK_ICON[l.t])}<span>${E(l.t === 'book' ? T('link.book') : l.t === 'map' ? T('link.map') : l.t === 'web' ? T('link.web') : l.label)}</span><span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</div>';
 // Opening and closing times, when the place's details have them (OpenStreetMap via /api/details). Today first, the week on request.
 function hoursBlock(o) { const d = isFinite(o.lat) && isFinite(o.lon) ? detailsFor(o, cityOf(o).id) : null, v = d && TL.hoursView(d.hours, new Date()); if (!v) return '';
-  if (!v.rows.length) return `<div class="ohours">${ico('clock')}<div><b>Opening times</b><p>${E(v.raw)}</p></div></div>`;
-  return `<details class="ohours"><summary>${ico('clock')}<span><b>${E(v.today)}</b><span class="meta">See the week</span></span></summary>
+  if (!v.rows.length) return `<div class="ohours">${ico('clock')}<div><b>${T('hours.title')}</b><p>${E(v.raw)}</p></div></div>`;
+  return `<details class="ohours"><summary>${ico('clock')}<span><b>${E(v.today)}</b><span class="meta">${T('hours.week')}</span></span></summary>
     <table><caption class="sr">Opening times for ${E(o.name)}</caption><tbody>${v.rows.map(r => `<tr${r.today ? ' class="today" aria-current="date"' : ''}><th scope="row">${r.day}</th><td>${E(r.text)}</td></tr>`).join('')}</tbody></table></details>`; }
 function optDetails(o) { const v = votesOf(o), mine = v.includes(SELF), size = members().length, r = OPT_R[o.id] || TL.scorePlace(o, groupTastes(trip)), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
   const why = E(TL.whyText(r, size)), badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
-  const from = o.src==='list' ? ['list','Your list'] : o.src==='community' ? ['people','Other travellers'] : o.src==='db' ? ['people','Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
-  const pb = priceBits(o), dist = mid ? TL.km(mid, o) : km, place = from && !TL.locationKnown(o) ? tile('pin', 'Where', 'To confirm', o.where ? E(o.where) : 'Check the map') : tile('pin', 'Where', `${dist.toFixed(1)} km`, `from ${mid ? 'your stays' : 'the centre'}${o.where ? ' · ' + E(o.where) : ''}`);
+  const from = o.src==='list' ? ['list',T('src.list')] : o.src==='community' ? ['people',T('src.people')] : o.src==='db' ? ['people',T('src.db')] : o.src==='added' ? ['list', T(o.by && o.by !== SELF ? 'src.friend' : 'src.you')] : null;
+  const pb = priceBits(o), dist = mid ? TL.km(mid, o) : km, place = from && !TL.locationKnown(o) ? tile('pin', T('tile.where'), T('loc.confirm'), o.where ? E(o.where) : T('loc.checkMap')) : tile('pin', T('tile.where'), `${dist.toFixed(1)} km`, `${T(mid ? 'loc.fromStays' : 'loc.fromCentre')}${o.where ? ' · ' + E(o.where) : ''}`);
   return `<div class="odet" style="--kc:${KCOL[o.kind] || KCOL.activity}">
    <div class="ograb" aria-hidden="true"></div><div class="ohero" aria-hidden="true"><span class="hb hb1"></span><span class="hb hb2"></span><span class="hicon">${ico(o.kind)}</span></div>
    <div class="otags"><span class="pill k k-${o.kind}">${ico(o.kind)}${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>
    <h2 id="odTitle">${E(o.name)}</h2><p class="oblurb2">${E(o.blurb)}</p>${awardChip(o)}
    ${why ? `<p class="owhy">${ico('people')}<span>${why}</span></p>` : ''}
-   <ul class="otiles">${tile(pb.icon, 'Price', pb.main, pb.sub, pb.cls)}${place}${info && info.n ? tile('star', 'Rating', info.rating.toFixed(1), `from ${info.n} traveller${info.n > 1 ? 's' : ''}`, 'rated') : ''}${from ? tile(from[0], 'Found on', from[1], '') : ''}</ul>
+   <ul class="otiles">${tile(pb.icon, T('tile.price'), pb.main, pb.sub, pb.cls)}${place}${info && info.n ? tile('star', T('tile.rating'), info.rating.toFixed(1), T(info.n > 1 ? 'rate.other' : 'rate.one', {n:info.n}), 'rated') : ''}${from ? tile(from[0], T('tile.found'), from[1], '') : ''}</ul>
    ${hoursBlock(o)}
    ${placeButtons(o)}
-   ${pics.length ? `<section class="ophotos" aria-labelledby="odPh"><h3 id="odPh">${ico('slides')}Photos from travellers <span class="meta">${pics.length}</span></h3>${carousel(pics, `Traveller photos of ${o.name}`, true)}</section>` : ''}
-   <footer class="ofoot"><span class="ovoters"><span class="avs">${avsOf(v)}</span><span class="meta">${v.length ? `${v.length} vote${v.length === 1 ? '' : 's'}` : 'No votes yet'}</span></span>
-    <button type="button" class="vote big" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ <span aria-hidden="true">${mine ? 'Voted' : 'Vote'}</span></button></footer></div>`; }
+   ${pics.length ? `<section class="ophotos" aria-labelledby="odPh"><h3 id="odPh">${ico('slides')}${T('photos.title')} <span class="meta">${pics.length}</span></h3>${carousel(pics, `Traveller photos of ${o.name}`, true)}</section>` : ''}
+   <footer class="ofoot"><span class="ovoters"><span class="avs">${avsOf(v)}</span><span class="meta">${v.length ? votesText(v.length) : T('vote.none')}</span></span>
+    <button type="button" class="vote big" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${E(T(mine ? 'vote.remove' : 'vote.add', {name:o.name, votes:votesText(v.length)}))}">♥ <span aria-hidden="true">${T(mine ? 'vote.yes' : 'vote.no')}</span></button></footer></div>`; }
 function paintOptDlg() { const d = $('#optDlg'), o = d && d.open && trip && trip.options.find(x => x.id === optDlgId); if (!o) return;
   const f = document.activeElement && d.contains(document.activeElement) && document.activeElement.dataset.vote; $('#odBody').innerHTML = optDetails(o);
   if (f) { const b = $(`#odBody [data-vote="${CSS.escape(f)}"]`); b && b.focus(); } }
+// Switching language repaints the option cards and any open details pop-up.
+document.addEventListener('langchange', () => { try { if (trip && $('#optList')) renderOptions(); if (trip && trip.days && trip.days.length && $('#days')) renderDays(); paintOptDlg(); } catch (x) {} });
 function openOptDlg(id, from) { const o = trip.options.find(x => x.id === id); if (!o) return; optDlgId = id; optDlgFrom = from;
   if (isFinite(o.lat) && isFinite(o.lon)) detailsFor(o, cityOf(o).id);
   const d = $('#optDlg'); d.showModal(); paintOptDlg(); $('#odClose').focus(); }
@@ -1215,7 +1222,7 @@ const realSpot = o => o.exact || o.src === 'db' || (o.source && /Foursquare|Open
 const detKey = (o, cid) => `${cid}|${o.name}|${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
 // Opening hours we already have for a place, without asking the server (cards on the options page).
 // Cards ask for their hours as they appear (a few at a time), then show them in place when they arrive.
-const hoursLine = h => h ? `<p class="hrs">${ico('clock')}<span class="sr">Opening hours: </span>${E(h)}</p>` : '';
+const hoursLine = h => h ? `<p class="hrs">${ico('clock')}<span class="sr">${T('opt.hours')} </span>${E(h)}</p>` : '';
 function paintCardHours(o) { const c = document.querySelector(`[data-ocard="${CSS.escape(o.id)}"]`), h = knownHours(o); if (!c || !h || c.querySelector('.hrs')) return;
   const at = c.querySelector('.oblurb'); if (at) at.insertAdjacentHTML('afterend', hoursLine(h)); }
 function warmHours(list) { list.filter(o => realSpot(o) && isFinite(o.lat) && isFinite(o.lon)).slice(0, 12).forEach(o => detailsFor(o, cityOf(o).id)); }
@@ -1254,14 +1261,14 @@ async function setGoing(id, yes) { const g = (trip.going = trip.going || {})[id]
   if (v === null) delete g[SELF]; else g[SELF] = v;
   const redraw = () => { renderDays(); const b = $(`[data-go="${CSS.escape(id)}"][data-v="${yes ? 1 : 0}"]`); b && b.focus(); }; redraw();
   if (LIVE && trip.dbId) try { await DB.setGoing(trip.dbId, id, v); } catch (x) { if (before === undefined) delete g[SELF]; else g[SELF] = before; redraw(); toast('That didn’t save. Try again.'); } }
-const LEG_MODES = [['walk','Walk'],['cycle','Cycle'],['transit','Transit'],['car','Taxi']];
+const LEG_MODES = ['walk','cycle','transit','car'].map(k => tPair(k, 'leg.' + k));
 $('#days').addEventListener('change', e => { const sel = e.target.closest('select.lm'); if (!sel) return; const key = sel.dataset.leg;
   trip.legModes = trip.legModes || {}; trip.legModes[key] = sel.value; renderDays(); if (LIVE) queueSave(trip);
   const again = $(`select.lm[data-leg="${CSS.escape(key)}"]`); again && again.focus(); });
 function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins(); trip.stops.forEach(s => { loadPlaceInfo(s.id); loadFoodPrices(s.id); }); $('#itDel').hidden = !trip.dbId || (LIVE && !trip.isOwner); $('#itLeave').hidden = !isMember(trip); $('#itPeople').hidden = !LIVE || !trip.dbId || !trip.isOwner; const started = parseDate(trip.start) <= today && (!LIVE || inTripMe(trip)); const t = trip, start = parseDate(t.start), used = new Set(t.days.flat().map(x => x.id));
   const plan = TL.planStops(t.stops), multi = t.stops.length > 1;
   $('#h-it').textContent = `${t.stops.map(s => C(s.id).name).join(' → ')}${t.nights ? ', ' + TL.lengthText(t.nights) : ' day trip'}`;
-  $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${l}, up to ${t.maxKm} km</option>`).join('');
+  $('#itMode').innerHTML = MODES.map(([k,l]) => `<option value="${k}" ${k===t.mode?'selected':''}>${T('mode.upTo', {mode:l, km:t.maxKm})}</option>`).join('');
   $('#undo').disabled = !t.hist.length;
   renderStayBox();
   let anyReal = false, spendAll = 0; const tier0 = tripTier(t);
@@ -1277,27 +1284,27 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
     const seq = [...(from0 ? [from0] : []), ...d, ...(tail ? [outA || base] : [])], real = TL.realLegs(est.filter(Boolean), routesFor(cid, seq, [...new Set(est.filter(Boolean).map(l => l.mode))]));
     let ri = 0; const lg = est.map(l => { if (!l) return null; const r = real[ri++], cost = TL.legCost(r.km, r.mode, fares); tMins += r.mins; tCost += cost; anyReal = anyReal || r.real;
       return {...l, km: r.km, mins: r.mins, cost, real: r.real, via: TL.viaText(r.via), over: r.km > t.maxKm && !/(^|>)air/.test(l.key)}; });
-    const tl = tail ? lg.pop() : null, legRow = (l, to) => `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(to)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)}${l.over ? ` · ${l.km.toFixed(1)} km, over your limit` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>`;
+    const tl = tail ? lg.pop() : null, legRow = (l, to) => `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="${E(T('leg.aria', {from:l.from, to:to}))}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${T('time.min', {n:l.mins})} · ${CT(l.cost)}${l.over ? ` · ${T('leg.over', {km:l.km.toFixed(1)})}` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>`;
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
     const wds = weekdaysOf(t), weeks = d.map(x => weekOf(x, cid)), meals = TL.mealOf(d, (x, i) => weeks[i] ? weeks[i][wds[di]] : undefined), tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map((x, i) => ({...((t.times && t.times.i[x.id]) || {}), ...(weeks[i] ? {open: weeks[i][wds[di]]} : {}), ...(meals[i] ? {meal: meals[i]} : {})})), mins, win[1], tl ? tl.mins : 0, landed != null), canT = canTime(t);
-    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 class="dh" id="dh${di}"><span class="dn">Day ${di+1}</span> <span class="dd">${dayStr(addDays(start,di))}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''}</span></h3>` +
-     `<div class="dtools">${canT ? `<button class="chipb dr" type="button" data-dr="${di}" aria-label="Day ${di+1} hours, ${hm(win[0])} to ${hm(win[1])}. Change">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? 'Edit check-in' : 'Check in'}<span class="sr"> for day ${di+1}</span></button>` : ''}` +
-     ((sp => { spendAll += sp; return `<p class="dsum">${d.length > 1 || base ? `<span>${ico('route')}${tMins} min<span class="sr"> travelling</span></span>` : ''}<span>${ico('coin')}~${M(sp)}<span class="sr"> each</span></span></p></div>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
-     (tms.over && d.length ? `<p class="meta tight" style="margin:-4px 0 8px">Runs until ${hm(tms.end % 1440)}, past ${hm(win[1])}. Shorten a stay or move something to another day.</p>` : '') + '<ol>' +
-     (inA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">Land at ${E(arrA.name)} (${E(arrA.code)})${fl.arr.time ? ' at ' + E(fl.arr.time) : ''}${fl.arr.flight ? ' · ' + E(fl.arr.flight) : ''}</span></li>`
-       : base && d.length ? `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Start: ${E(base.name)}</span></li>` : '') +
-     d.map((x,i) => { const l = lg[i], sl = tms.slots[i], time = `${hm(sl.start % 1440)}–${hm(sl.end % 1440)}`, tightTxt = sl.tight ? `Tight: you’d get there about ${hm(Math.ceil(sl.arrive / 5) * 5 % 1440)}` : '', clash = weeks[i] ? hoursClash(sl, weeks[i], di, wds) : '';
-      const lr = (l ? `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="Getting from ${E(l.from)} to ${E(x.name)}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${l.mins} min · ${CT(l.cost)}${l.over ? ` · ${l.km.toFixed(1)} km, over your limit` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>` : '');
+    return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 class="dh" id="dh${di}"><span class="dn">${T('day.n', {n:di+1})}</span> <span class="dd">${dayStr(addDays(start,di))}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''}</span></h3>` +
+     `<div class="dtools">${canT ? `<button class="chipb dr" type="button" data-dr="${di}" aria-label="${E(T('day.hoursAria', {n:di+1, from:hm(win[0]), to:hm(win[1])}))}">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? T('day.editCheckin') : T('day.checkin')}<span class="sr"> ${T('day.forDay', {n:di+1})}</span></button>` : ''}` +
+     ((sp => { spendAll += sp; return `<p class="dsum">${d.length > 1 || base ? `<span>${ico('route')}${T('time.min', {n:tMins})}<span class="sr"> ${T('day.travelling')}</span></span>` : ''}<span>${ico('coin')}~${M(sp)}<span class="sr"> ${T('price.plain')}</span></span></p></div>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
+     (tms.over && d.length ? `<p class="meta tight" style="margin:-4px 0 8px">${T('day.runs', {end:hm(tms.end % 1440), limit:hm(win[1])})}</p>` : '') + '<ol>' +
+     (inA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${E(T(fl.arr.time ? 'day.landAt' : 'day.land', {name:arrA.name, code:arrA.code, time:fl.arr.time || ''}))}${fl.arr.flight ? ' · ' + E(fl.arr.flight) : ''}</span></li>`
+       : base && d.length ? `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">${E(T('day.start', {name:base.name}))}</span></li>` : '') +
+     d.map((x,i) => { const l = lg[i], sl = tms.slots[i], time = `${hm(sl.start % 1440)}–${hm(sl.end % 1440)}`, tightTxt = sl.tight ? T('item.tightTxt', {time:hm(Math.ceil(sl.arrive / 5) * 5 % 1440)}) : '', clash = weeks[i] ? hoursClash(sl, weeks[i], di, wds) : '';
+      const lr = (l ? `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="${E(T('leg.aria', {from:l.from, to:x.name}))}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${T('time.min', {n:l.mins})} · ${CT(l.cost)}${l.over ? ` · ${T('leg.over', {km:l.km.toFixed(1)})}` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>` : '');
       const open = OPEN.has(x.id), xid = `xp-${di}-${i}`;
       return lr + `<li class="item cmp" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span>
-       <div class="im"><b>${E(x.name)}</b><span class="isub">${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(x.name)} from ${time.replace('–', ' to ')}${sl.set ? ', set by you' : ''}${tightTxt ? '. ' + tightTxt : ''}. Change timing">${time}${sl.tight ? ' <small>Tight</small>' : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}${priceBit(t, x, di, i, started)}${clash || (weeks[i] ? `<span class="hrs">${TL.dayHours(weeks[i], wds[di])}</span>` : '')}</span></div>
-       <span class="iact"><button type="button" class="xp" data-xp="${E(x.id)}" aria-expanded="${open}" aria-controls="${xid}" aria-label="Details for ${E(x.name)}">${ico('chev')}</button><details class="menu"><summary aria-label="Options for ${E(x.name)}">⋯</summary><div>
-       ${i?`<button type="button" data-mv="${di},${i-1}">Move up</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">Move down</button>`:''}
-       ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">Move to day ${j+1}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>Cancel removal request</button>` : `<button type="button" data-ask>Ask to remove</button>`) : `<button type="button" data-rmv>Remove</button>`}</div></details></span>${askBits(x, t)}
+       <div class="im"><b>${E(x.name)}</b><span class="isub">${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(T('item.timing', {name:x.name, from:hm(sl.start % 1440), to:hm(sl.end % 1440)}) + (sl.set ? ', ' + T('item.setByYou') : '') + (tightTxt ? '. ' + tightTxt : '') + '. ' + T('item.change'))}">${time}${sl.tight ? ` <small>${T('item.tight')}</small>` : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}${priceBit(t, x, di, i, started)}${clash || (weeks[i] ? `<span class="hrs">${TL.dayHours(weeks[i], wds[di])}</span>` : '')}</span></div>
+       <span class="iact"><button type="button" class="xp" data-xp="${E(x.id)}" aria-expanded="${open}" aria-controls="${xid}" aria-label="${E(T('opt.detailsFor', {name:x.name}))}">${ico('chev')}</button><details class="menu"><summary aria-label="${E(T('item.options', {name:x.name}))}">⋯</summary><div>
+       ${i?`<button type="button" data-mv="${di},${i-1}">${T('menu.up')}</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">${T('menu.down')}</button>`:''}
+       ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">${T('menu.toDay', {n:j+1})}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>${T('menu.cancelAsk')}</button>` : `<button type="button" data-ask>${T('menu.ask')}</button>`) : `<button type="button" data-rmv>${T('menu.remove')}</button>`}</div></details></span>${askBits(x, t)}
        <div class="ixp" id="${xid}"${open ? '' : ' hidden'}>${priceNote(t, x)}<span>${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${goingBits(x)}${started ? rateBits(x) : ''}</div></li>`; }).join('') +
-     (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? `Leave for ${E(depA.name)} by ${hm(Math.max(0, Math.floor(leaveBy / 15) * 15))}` : `Fly from ${E(depA.name)}`} · flight ${fl.dep.time ? 'at ' + E(fl.dep.time) : ''}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
-       : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">Check in: ${E(base.name)}</span></li>`) : '') +
-     `</ol>${d.length ? '' : inA || outA ? '<p class="meta">Travel day. Drag something here if you have time.</p>' : '<p class="meta">Free day. Drag something here, or use Add a stop above.</p>'}` + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
+     (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? E(T('day.leave', {name:depA.name, time:hm(Math.max(0, Math.floor(leaveBy / 15) * 15))})) : E(T('day.fly', {name:depA.name}))} · ${E(T(fl.dep.time ? 'day.flightAt' : 'day.flight', {time:fl.dep.time || ''}))}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
+       : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">${E(T('day.baseIn', {name:base.name}))}</span></li>`) : '') +
+     `</ol>${d.length ? '' : inA || outA ? `<p class="meta">${T('day.travelDay')}</p>` : `<p class="meta">${T('day.free')}</p>`}` + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
 // One "Add a stop" for the whole itinerary: back to options and votes, where places are picked.
 $('#itAdd').onclick = () => go('options');
 // The itinerary toolbar sticks below the header; it gets a backdrop once it is stuck so the days scroll under it cleanly.
