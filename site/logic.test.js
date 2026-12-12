@@ -1769,6 +1769,102 @@ test('flightsByPerson can map stored user ids to the keys used for people in the
   assert.equal(g[0].who, '~me'); assert.equal(g[0].list.length, 1); assert.equal(g[1].list.length, 0);
 });
 
+// ---- meals: lunch and dinner in every day, at sensible times ----
+const food = (id, over) => ({ id, name: id, kind: 'food', lat: 1, lon: 1, ...over }), sight = id => ({ id, name: id, kind: 'sight', lat: 1, lon: 1 });
+
+test('mealOf names lunch and dinner for a day’s food stops, by order and by opening hours', () => {
+  assert.deepEqual(L.mealOf([sight('a'), food('f1'), sight('b'), food('f2')]), [null, 'lunch', null, 'dinner']);
+  assert.deepEqual(L.mealOf([food('f1'), sight('a'), sight('b')]), ['lunch', null, null], 'a lone food stop early in the day is lunch');
+  assert.deepEqual(L.mealOf([sight('a'), sight('b'), food('f1')]), [null, null, 'dinner'], 'a lone food stop at the end is dinner');
+  const eveningOnly = food('e', { open: [[18 * 60, 23 * 60]] }), lunchOnly = food('l', { open: [[11 * 60, 15 * 60]] });
+  assert.deepEqual(L.mealOf([eveningOnly, sight('a'), lunchOnly]), ['dinner', null, 'lunch'], 'opening hours beat order');
+  assert.deepEqual(L.mealOf([]), []);
+});
+
+test('dayTimes holds lunch until midday and dinner until evening', () => {
+  const r = L.dayTimes([0, 0, 0, 0], [{ dur: 60 }, { meal: 'lunch', dur: 60 }, { dur: 60 }, { meal: 'dinner', dur: 90 }], 9 * 60, 22 * 60);
+  assert.equal(r.slots[0].start, 9 * 60);
+  assert.equal(r.slots[1].start, 12 * 60, 'lunch not at 10:00');
+  assert.equal(r.slots[3].start, 18 * 60 + 30, 'dinner not at 15:00');
+  const late = L.dayTimes([0, 0], [{ dur: 240 }, { meal: 'lunch', dur: 60 }], 11 * 60, 22 * 60);
+  assert.equal(late.slots[1].start, 15 * 60, 'a busy morning pushes lunch back rather than skipping it');
+  const hours = L.dayTimes([0], [{ meal: 'dinner', open: [[19 * 60, 23 * 60]], dur: 60 }], 9 * 60, 22 * 60);
+  assert.equal(hours.slots[0].start, 19 * 60, 'waits for the kitchen to open');
+});
+
+test('ensureMeals gives every busy day a lunch and a dinner, nearest unused food first', () => {
+  const near = food('near', { lat: 1.001 }), far = food('far', { lat: 1.5 }), near2 = food('near2', { lat: 1.002 });
+  const days = [[sight('a'), sight('b')], [], [sight('c')]];
+  const r = L.ensureMeals(days, [far, near, near2, food('far2', { lat: 1.6 })]);
+  assert.equal(r.days[1].length, 0, 'a free day stays free');
+  [0, 2].forEach(i => assert.deepEqual(L.mealOf(r.days[i]).filter(Boolean), ['lunch', 'dinner']));
+  assert.equal(r.days[0].at(-1).kind, 'food', 'dinner is last');
+  const ids = r.days.flat().map(x => x.id); assert.equal(new Set(ids).size, ids.length, 'no place used twice');
+  assert.equal(r.missing, 0);
+});
+
+test('ensureMeals keeps food people already chose and reports what it could not fill', () => {
+  const days = [[sight('a'), food('mine'), sight('b')]];
+  const r = L.ensureMeals(days, []);
+  assert.deepEqual(r.days[0].map(x => x.id).sort(), ['a', 'b', 'mine']);
+  assert.equal(r.missing, 1, 'dinner still missing');
+  assert.equal(days[0].length, 3, 'input not changed');
+  assert.deepEqual(L.ensureMeals([[sight('a')]], [food('x'), food('y')], { openOf: x => x.id === 'x' ? [[11 * 60, 15 * 60]] : [[18 * 60, 23 * 60]] }).days[0].map(x => x.id), ['a', 'x', 'y'], 'lunch place before dinner place by hours');
+});
+
+test('parseHours reads long split-service week rules and ignores holiday notes', () => {
+  const w = L.parseHours('Mo off; Tu-Fr 11:30-14:30,17:30-22:30; Sa,Su 12:00-23:00; PH off; SH off');
+  assert.deepEqual(w[1], []); assert.deepEqual(w[2], [[690, 870], [1050, 1350]]); assert.deepEqual(w[0], [[720, 1380]]);
+  assert.ok(L.parseHours('Mo off; ' + 'Tu-Fr 11:30-14:30,17:30-22:30; '.repeat(7) + 'Sa 12:00-23:00'), 'up to 300 characters');
+});
+
+// Michelin Guide awards: only shown when two independent trusted sources agree.
+test('cleanAward accepts a star or Bib Gourmand backed by two different trusted sources', () => {
+  const a = L.cleanAward({ award: 'michelin-2', year: 2026, sources: ['https://guide.michelin.com/en/x', 'https://www.theinfatuation.com/y'] });
+  assert.deepEqual(a, { award: 'michelin-2', year: 2026, verified: true });
+  assert.deepEqual(L.cleanAward({ award: 'bib', sources: ['https://guide.michelin.com/a', 'https://eater.com/b'] }), { award: 'bib', year: null, verified: true });
+});
+test('cleanAward flags Michelin-only awards as unverified, and rejects no sources, untrusted or non-https sources, and unknown awards', () => {
+  const m = 'https://guide.michelin.com/a';
+  assert.deepEqual(L.cleanAward({ award: 'bib', sources: [m] }), { award: 'bib', year: null, verified: false });
+  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'https://guide.michelin.com/b'] }).verified, false);
+  assert.equal(L.cleanAward({ award: 'bib', sources: [] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: ['https://evil.example/michelin'] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: ['http://guide.michelin.com/a'] }), null);
+  assert.equal(L.cleanAward({ award: 'bib', sources: [m, 'https://evil.example/michelin'] }).verified, false);
+  assert.equal(L.cleanAward({ award: 'michelin-4', sources: [m, 'https://eater.com/b'] }), null);
+  assert.equal(L.cleanAward(null), null);
+});
+test('awardView gives accessible text for stars and Bib Gourmand, and nothing for other values', () => {
+  assert.deepEqual(L.awardView('michelin-1'), { short: '1 Michelin star', label: 'Michelin Guide: 1 star', stars: 1 });
+  assert.equal(L.awardView('michelin-3').short, '3 Michelin stars');
+  assert.equal(L.awardView('michelin-3').label, 'Michelin Guide: 3 stars');
+  assert.deepEqual(L.awardView('bib'), { short: 'Bib Gourmand', label: 'Michelin Guide Bib Gourmand: good quality, good value', stars: 0 });
+  assert.equal(L.awardView('nope'), null);
+  assert.equal(L.awardView(undefined), null);
+});
+test('awardView only applies to food places', () => {
+  assert.equal(L.awardFor({ kind: 'sight', award: 'bib' }), null);
+  assert.equal(L.awardFor({ kind: 'food', award: 'bib' }).short, 'Bib Gourmand');
+});
+
+test('locationKnown: only unplaced traveller places ask to confirm the location', () => {
+  assert.equal(L.locationKnown({ exact: true }), true);
+  assert.equal(L.locationKnown({ source: ['Foursquare', 'https://x'] }), true);
+  assert.equal(L.locationKnown({ src: 'added', where: '12 Rue Cler, Paris' }), true);
+  assert.equal(L.locationKnown({ src: 'added', lat: 48.85, lon: 2.3, exact: false, where: '  ' }), false);
+  assert.equal(L.locationKnown({ src: 'list' }), false);
+  assert.equal(L.locationKnown(null), false);
+});
+
+test('more vibes: extra styles group places by how they feel', () => {
+  ['Artsy', 'Cosy', 'Lively', 'Scenic', 'Quirky', 'Sporty'].forEach(n => {
+    assert.equal(L.styleGroup(n), 'vibes', n);
+    assert.ok(L.TASTES[n].re instanceof RegExp, n);
+  });
+  assert.ok(L.scorePlace({ name: 'Murals and gallery walk', kind: 'sight' }, { trip: ['Artsy'], people: [], diet: [] }) !== undefined);
+});
+
 // ---- several workshops per activity ----
 const WS = [{ name: 'Pasta making', url: 'https://x.example/pasta' }, { name: 'Pizza night', url: 'https://x.example/pizza' }, { name: 'Gelato lab' }];
 const wsOpt = { id: 'o1', name: 'Cook School', kind: 'workshop', lat: 1, lon: 2, blurb: 'Classes', workshops: WS };
