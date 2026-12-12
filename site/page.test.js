@@ -165,12 +165,18 @@ test('rest stops are kept out of reviews, photos, check-ins and the places datab
 
 test('each day card has a + menu with rest options and a link to add activities', () => {
   const app = read('app.js');
-  assert.match(app, /details class="menu addm"/);
-  assert.match(app, /\['back','free','family'\]/);
+  assert.match(app, /data-addday=/);
+  assert.match(read('index.html'), /<dialog id="addDlg"/);
+  assert.match(read('index.html'), /data-rest="back,0"[\s\S]*data-rest="free,0"[\s\S]*data-rest="family,0"/);
   assert.match(app, /kind === 'more'\) \{ go\('options'\)/);
 });
 
 test('the + button draws its plus as an icon, centred, and its menu overlays the day card', () => {
-  assert.match(read('app.js'), /class="menu addm"><summary class="addbtn"[^>]*><svg/);
-  assert.match(read('index.html'), /details\.addm>div\{position:absolute/);
+  assert.match(read('app.js'), /class="addbtn"[^>]*data-addday="[^"]*"[^>]*><svg|data-addday="\$\{di\}"[^>]*><svg/);
+  assert.match(read('index.html'), /<dialog id="addDlg"/);
+});
+
+test('rest stops are timed by an end time, not a number of hours', () => {
+  assert.match(read('index.html'), /id="tmEnd" type="time"/);
+  assert.match(read('app.js'), /TL\.endToDur\(at, end\)/);
 });
