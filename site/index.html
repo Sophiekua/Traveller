@@ -549,10 +549,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 </style>
 </head>
 <body>
-<a class="sr" href="#main">Skip to content</a>
+<a class="sr" href="#main" data-i18n="skip">Skip to content</a>
 <header class="top"><div class="wrap">
   <a class="logo" href="#home" aria-label="Traveller home"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="var(--sky)"/><path d="M7 19l20-8-6 15-4-5-5 3z" fill="var(--act)"/><path d="M17 21l10-10" stroke="#fff" stroke-width="1.5"/></svg>Traveller</a>
-  <nav aria-label="Main" class="mainnav"><a class="btn sm nt" href="#home" data-nav="home"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 13h16"/></svg><span class="nl dsk">My trips</span><span class="nl mob">Trips</span></a><a class="btn sm nt" href="#friends" data-nav="friends"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2c2.8.3 5 2.3 5 5.8"/></svg><span class="nl dsk">My friends</span><span class="nl mob">Friends</span></a><button class="btn sm go nt nnew" type="button" data-new data-nav="new"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span class="nl">New trip</span></button>
+  <nav aria-label="Main" class="mainnav"><a class="btn sm nt" href="#home" data-nav="home"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 13h16"/></svg><span class="nl dsk" data-i18n="nav.trips">My trips</span><span class="nl mob" data-i18n="nav.tripsShort">Trips</span></a><a class="btn sm nt" href="#friends" data-nav="friends"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2c2.8.3 5 2.3 5 5.8"/></svg><span class="nl dsk" data-i18n="nav.friends">My friends</span><span class="nl mob" data-i18n="nav.friendsShort">Friends</span></a><button class="btn sm go nt nnew" type="button" data-new data-nav="new"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span class="nl" data-i18n="nav.new">New trip</span></button>
   <a class="me btn sm nt" href="#profile" data-nav="profile" aria-label="My profile, signed in as sk"><span id="navHandle">@sk</span><span class="av" id="navAv" style="background:var(--peach)" aria-hidden="true">SK</span><span class="nl mob">Profile</span></a></nav>
 </div></header>
 <div class="offbar" id="offBar" role="status" aria-live="polite" hidden><p></p><button class="btn sm go" type="button" hidden>Reload</button></div>
@@ -645,16 +645,17 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
     <div id="prLocked" class="panel" hidden><h2>This profile is private</h2><p class="meta">You can see someone’s profile once you’re friends. Send a request from My friends.</p><a class="btn go" href="#friends" style="margin-top:12px">Go to My friends</a></div>
     <div class="grid" id="prBody" style="margin-top:0">
       <div>
-        <section class="panel" aria-labelledby="h-map" style="margin-bottom:16px"><h2 id="h-map">Places visited</h2><div class="mapw" id="prMap"></div><p class="hint" id="prMapNote" style="margin-top:8px"></p></section>
-        <details class="panel fold" id="prSaved" open style="margin-bottom:16px"><summary><h2 id="h-sv">Saved itineraries</h2></summary><p class="meta" id="svNote"></p><div id="svList"></div></details>
-        <details class="panel fold" open><summary><h2 id="h-tr">Photos and ratings</h2></summary><p class="meta" id="prTripNote"></p><div id="prTrips"></div></details>
+        <section class="panel" aria-labelledby="h-map" style="margin-bottom:16px"><h2 id="h-map" data-i18n="pr.places">Places visited</h2><div class="mapw" id="prMap"></div><p class="hint" id="prMapNote" style="margin-top:8px"></p></section>
+        <details class="panel fold" id="prSaved" open style="margin-bottom:16px"><summary><h2 id="h-sv" data-i18n="pr.saved">Saved itineraries</h2></summary><p class="meta" id="svNote"></p><div id="svList"></div></details>
+        <details class="panel fold" open><summary><h2 id="h-tr" data-i18n="pr.photos">Photos and ratings</h2></summary><p class="meta" id="prTripNote"></p><div id="prTrips"></div></details>
       </div>
       <aside class="side">
         <section class="panel plan" aria-labelledby="h-plan" id="prPlan" hidden><h2 id="h-plan">Your plan</h2><div id="prPlanBody"></div><p class="err" id="planMsg" role="status" aria-live="polite"></p></section>
         <section class="panel" aria-labelledby="h-rw"><h2 id="h-rw">Level and rank</h2><div id="prLevel"></div></section>
-        <section class="panel" aria-labelledby="h-sty" id="prStyleBox"><h2 id="h-sty">Travel style</h2><div id="prStyle"></div></section>
-        <section class="panel" aria-labelledby="h-app" id="prApp"><h2 id="h-app">App and alerts</h2><p class="meta" id="appInstallTxt"></p><button class="btn sm" type="button" id="appInstall" hidden>Install Traveller</button><p class="meta" id="pushTxt" role="status" aria-live="polite" style="margin-top:10px"></p><button class="btn sm" type="button" id="pushBtn" aria-pressed="false" hidden>Turn on alerts</button></section>
-        <section class="panel repcard" aria-labelledby="h-rep"><h2 id="h-rep">Spotted a problem?</h2><p class="meta">Wrong info or something not working? Let us know.</p><button class="btn sm" type="button" data-problem="site" aria-haspopup="dialog">Report a problem</button></section>
+        <section class="panel" aria-labelledby="h-sty" id="prStyleBox"><h2 id="h-sty" data-i18n="pr.style">Travel style</h2><div id="prStyle"></div></section>
+        <section class="panel" aria-labelledby="h-lang" id="prLang"><h2 id="h-lang" data-i18n="lang.label">Language</h2><label class="sr" for="langSel" data-i18n="lang.label">Language</label><select id="langSel"></select><p class="meta" data-i18n="lang.hint">Changes the app’s menus and headings. Places and trips stay as written.</p></section>
+        <section class="panel" aria-labelledby="h-app" id="prApp"><h2 id="h-app" data-i18n="pr.app">App and alerts</h2><p class="meta" id="appInstallTxt"></p><button class="btn sm" type="button" id="appInstall" hidden>Install Traveller</button><p class="meta" id="pushTxt" role="status" aria-live="polite" style="margin-top:10px"></p><button class="btn sm" type="button" id="pushBtn" aria-pressed="false" hidden>Turn on alerts</button></section>
+        <section class="panel repcard" aria-labelledby="h-rep"><h2 id="h-rep" data-i18n="pr.problem">Spotted a problem?</h2><p class="meta">Wrong info or something not working? Let us know.</p><button class="btn sm" type="button" data-problem="site" aria-haspopup="dialog">Report a problem</button></section>
         <section class="panel planit" aria-labelledby="h-planit" id="prPlanit"><p class="meta">If you like this app, check out</p>
           <div class="pli"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" focusable="false"><g class="plb"><path d="M5 40A27 7 0 0 1 59 40" fill="none" stroke="#f2994a" stroke-width="3" stroke-linecap="round" transform="rotate(-12 32 40)"/><circle cx="32" cy="32" r="17" fill="#c9bff8"/><path d="M15.5 36a17 17 0 0 0 33 0c-6 3-27 3-33 0z" fill="#9d8df1"/><circle cx="26" cy="31" r="2" fill="#1e2b2f"/><circle cx="38" cy="31" r="2" fill="#1e2b2f"/><path d="M29 36q3 3 6 0" stroke="#1e2b2f" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="22" cy="35" r="2.2" fill="#ffb8a8"/><circle cx="42" cy="35" r="2.2" fill="#ffb8a8"/><path d="M5 40A27 7 0 0 0 59 40" fill="none" stroke="#f2994a" stroke-width="3" stroke-linecap="round" transform="rotate(-12 32 40)"/></g><path class="pls" d="M52 8l1.6 3.6L57 13l-3.4 1.4L52 18l-1.6-3.6L47 13l3.4-1.4z" fill="#f2c94c"/><circle class="pls" cx="10" cy="14" r="2" fill="#2a9d8f"/></svg>
           <div><h2 id="h-planit">Planit</h2><p class="meta">A cosmic little planner for work, daily life and travel. Tick off tasks, earn points, collect space stickers and share planners with friends.</p></div></div>
@@ -958,6 +959,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 <script src="airports.js"></script>
 <script src="logic.js"></script>
 <script src="styleicons.js"></script>
+<script src="lang.js"></script>
 <script src="notices.js"></script>
 <script src="report.js"></script>
 <script src="avatar.js"></script>
