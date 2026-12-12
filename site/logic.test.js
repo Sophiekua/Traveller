@@ -1994,3 +1994,86 @@ test('endToDur: an end time sets the length of stay, and must come after the sta
   assert.equal(L.endToDur(null, 500), null);
   assert.equal(L.endToDur(0, 1300), 720); // capped at 12 hours
 });
+
+// ---- Re-planning around rest days ----
+const WIN = [570, 1260]; // 9:30-21:00 = 690 min
+const R = (type, id) => ({ ...L.restStop(type, { lat: 1, lon: 2 }, []), id });
+const A = (id, lat = 1, lon = 2) => ({ id, name: id, kind: 'sight', lat, lon });
+
+test('restShare: the share of the day’s hours taken by rest stops (2 hrs each unless timed)', () => {
+  assert.equal(L.restShare([], WIN, {}), 0);
+  assert.equal(L.restShare([A('a')], WIN, {}), 0);
+  assert.equal(Math.round(L.restShare([R('back', 'r1')], WIN, {}) * 1000), Math.round(120 / 690 * 1000));
+  assert.equal(L.restShare([R('stay', 'r1')], WIN, { r1: { dur: 690 } }), 1);
+  assert.equal(L.restShare([R('stay', 'r1')], WIN, { r1: { dur: 5000 } }), 1); // never above 1
+  assert.equal(L.restShare([R('free', 'r1'), R('family', 'r2')], WIN, { r1: { dur: 300 }, r2: { dur: 300 } }) > 0.8, true);
+});
+test('lockedDays: more than 90% rest is locked; exactly 90% or less is not', () => {
+  const days = [[R('stay', 'r1')], [R('stay', 'r2')], [A('a')], []];
+  const times = { d: {}, i: { r1: { dur: 630 }, r2: { dur: 600 } } }; // 91.3% and 87%
+  assert.deepEqual(L.lockedDays(days, times, WIN), [true, false, false, false]);
+  const t2 = { d: { 0: [540, 1140] }, i: { r1: { dur: 540 } } }; // a shorter day window: 600 min, 90% exactly
+  assert.deepEqual(L.lockedDays([[R('stay', 'r1')]], t2, WIN), [false]);
+  assert.deepEqual(L.lockedDays([[R('stay', 'r1')]], null, WIN), [false]);
+});
+test('replanSplit: locked days keep their stops, rest stops stay put, caps shrink with rest time', () => {
+  const r1 = R('stay', 'r1'), r2 = R('back', 'r2'), a = A('a'), b = A('b'), c = A('c');
+  const days = [[r1, a], [r2, b], [c]];
+  const times = { d: {}, i: { r1: { dur: 690 } } };
+  const p = L.replanSplit(days, times, WIN, [1, 1, 1]);
+  assert.deepEqual(p.locked, [true, false, false]);
+  assert.deepEqual(p.pool.map(x => x.id).sort(), ['b', 'c']); // a sits on a locked day, so it stays there
+  assert.deepEqual(p.rest.map(d => d.map(e => e.item.id)), [[], ['r2'], []]); // locked days put nothing back
+  assert.equal(p.caps[0], 0); assert.equal(p.caps[2], 1);
+  assert.equal(p.caps[1] < 1 && p.caps[1] > 0.8, true);
+  const out = L.joinRest([[], [b], [c]], p, days);
+  assert.deepEqual(out.map(d => d.map(x => x.id)), [['r1', 'a'], ['r2', 'b'], ['c']]); // r2 was first on its day, so it stays first
+});
+test('a back-to-accommodation stop follows its activity when a re-plan moves it', () => {
+  const r = R('back', 'r1'), a = A('a'), b = A('b'), c = A('c');
+  const days = [[a, r, b], [c]];
+  const p = L.replanSplit(days, { d: {}, i: {} }, WIN, [1, 1]);
+  assert.deepEqual(L.joinRest([[b, c], [a]], p, days).map(d => d.map(x => x.id)), [['b', 'c'], ['a', 'r1']]);
+  assert.deepEqual(L.joinRest([[a, b], [c]], p, days).map(d => d.map(x => x.id)), [['a', 'r1', 'b'], ['c']]);
+  // two in a row stay in order
+  const r2 = R('free', 'r2'), d2 = [[a, r, r2, b]], p2 = L.replanSplit(d2, null, WIN, [1]);
+  assert.deepEqual(L.joinRest([[b, a]], p2, d2)[0].map(x => x.id), ['b', 'a', 'r1', 'r2']);
+  // the activity was deleted before the re-plan: the rest stop stays on its own day, at the end
+  assert.deepEqual(L.joinRest([[b], [c]], p, days).map(d => d.map(x => x.id)), [['b', 'r1'], ['c']]);
+  // a deleted rest stop is simply not in the days, so it doesn't come back
+  const gone = [[a, b], [c]], pg = L.replanSplit(gone, null, WIN, [1, 1]);
+  assert.deepEqual(L.joinRest([[b], [a, c]], pg, gone).flat().map(x => x.id), ['b', 'a', 'c']);
+});
+test('buildStops with a zero cap plans nothing on that day', () => {
+  const stops = [{ id: 'tokyo', nights: 2 }];
+  const picks = ['x1', 'x2', 'x3', 'x4'].map((id, i) => ({ id: 'tokyo-' + (i + 1), name: id, kind: 'sight', lat: 35 + i / 100, lon: 139 }));
+  const days = L.buildStops(picks, stops, [0, 1, 1]);
+  assert.equal(days[0].length, 0); assert.equal(days.flat().length, 4);
+});
+test('routeKeepRest: the others are routed, and each rest stop stays right after the stop it followed', () => {
+  const base = { lat: 0, lon: 0 }, far = A('far', 0, 1), near = A('near', 0, 0.1), r = R('free', 'r1');
+  const out = L.routeKeepRest(base, [far, r, near]);
+  assert.deepEqual(out.map(x => x.id), ['near', 'far', 'r1']);
+  assert.deepEqual(L.routeKeepRest(base, [r, far, near]).map(x => x.id), ['r1', 'near', 'far']);
+  assert.deepEqual(L.routeKeepRest(null, [far, r]).map(x => x.id), ['far', 'r1']);
+});
+test('ensureMeals skips days it is told to leave alone', () => {
+  const food = [{ id: 'f1', name: 'f1', kind: 'food', lat: 1, lon: 2 }, { id: 'f2', name: 'f2', kind: 'food', lat: 1, lon: 2 }];
+  const days = [[R('stay', 'r1')], [A('a')]];
+  const out = L.ensureMeals(days, food, { skip: [true, false] }).days;
+  assert.deepEqual(out[0].map(x => x.id), ['r1']); assert.equal(out[1].length > 1, true);
+});
+
+test('refineOrder: Claude’s order only reshuffles unlocked days; rest stops and locked days come back untouched', () => {
+  const r1 = R('stay', 'r1'), r2 = R('back', 'r2'), a = A('a'), b = A('b'), c = A('c');
+  const days = [[r1, a], [b, r2, c]];
+  const locked = [true, false];
+  assert.deepEqual(L.refineOrder(days, [[], ['c', 'b']], locked), [['r1', 'a'], ['c', 'b', 'r2']]); // r2 followed b
+  assert.deepEqual(L.refineOrder(days, [[], ['b', 'c']], locked), [['r1', 'a'], ['b', 'r2', 'c']]);
+  assert.throws(() => L.refineOrder(days, [['b'], ['c']], locked), /locked/i); // tried to put a stop on a locked day
+  assert.throws(() => L.refineOrder(days, [[], ['c']], locked)); // dropped a stop
+  assert.throws(() => L.refineOrder(days, [[], ['c', 'b', 'zzz']], locked)); // invented a stop
+  assert.throws(() => L.refineOrder(days, [[]], locked)); // wrong number of days
+  assert.throws(() => L.refineOrder(days, [[], ['r2', 'c', 'b']], locked)); // rest stops aren't Claude's to move
+  assert.deepEqual(L.refineOrder([[a, b]], [['b', 'a']], [false]), [['b', 'a']]);
+});
