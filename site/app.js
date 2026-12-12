@@ -3,12 +3,13 @@
 const SELF = '~me'; // internal key for the signed-in user (never a valid username)
 let LIVE = false;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], E = TL.esc;
-// Language: the saved choice (else the browser's) sets the menus and headings, lang and dir; the picker lives in the profile.
-(function () { const L = window.TLang; if (!L) return; let lang; try { lang = L.pickLang(localStorage.getItem('traveller-lang'), navigator.languages); } catch (x) { lang = 'en'; }
-  L.apply(document, lang); const sel = document.getElementById('langSel'); if (!sel) return;
+// Language: the saved choice (else the browser's) sets menus, headings and activity cards, lang and dir; the picker lives in the profile.
+let LANG = 'en'; const T = (k, p) => window.TLang.t(LANG, k, p);
+(function () { const L = window.TLang; if (!L) return; try { LANG = L.pickLang(localStorage.getItem('traveller-lang'), navigator.languages); } catch (x) {}
+  L.apply(document, LANG); const sel = document.getElementById('langSel'); if (!sel) return;
   L.LANGS.forEach(l => { const o = document.createElement('option'); o.value = l.code; o.lang = l.code; o.textContent = l.name; sel.appendChild(o); });
-  sel.value = lang; sel.removeAttribute('lang');
-  sel.addEventListener('change', () => { try { localStorage.setItem('traveller-lang', sel.value); } catch (x) {} L.apply(document, sel.value); });
+  sel.value = LANG;
+  sel.addEventListener('change', () => { LANG = sel.value; try { localStorage.setItem('traveller-lang', LANG); } catch (x) {} L.apply(document, LANG); document.dispatchEvent(new Event('langchange')); });
 })();
 // No inline handlers (the CSP blocks them): images marked data-drop-broken vanish if they fail to load, and [data-close-dialog] closes its dialog.
 document.addEventListener('error', e => { const t = e.target; if (t && t.matches && t.matches('img[data-drop-broken]')) t.remove(); }, true);
@@ -185,7 +186,8 @@ const placesFor = c => (PL[c.id] || GENERIC.map(([n,k,b],i)=>[n,k,c.lat+Math.sin
 const USERS = [['mia_travels','Mia','#ffc2cc'],['raj.k','Raj','#ffe08a'],['lena.w','Lena','#b5f0d3'],['tomo_t','Tomo','#d9d3ff'],['ade.o','Ade','#c9ebff'],['priya','Priya','#ffd6a8']].map(([h,n,c])=>({h,n,c}));
 const VIBES = ['Relaxed','Adventure','Foodie','Culture','Nightlife','Nature','Romantic','Family'], PREFS = ['Museums','Markets','Hidden gems','Shopping','Spa & beauty','Photo spots','Beaches','Live music','Hikes'], DIET = ['Vegetarian','Vegan','Halal','Kosher','Gluten-free','Nut allergy','Dairy-free'];
 const MODES = [['walk','Walking'],['cycle','Cycling'],['transit','Public transport'],['car','Car or taxi']];
-const KINDS = {food:'Food',sight:'Sights',nature:'Outdoors',activity:'Activities',workshop:'Workshops',shopping:'Shopping',beauty:'Beauty'};
+// Category names follow the chosen language: each is a getter, so Object.entries(KINDS) and KINDS[k] always give the current words.
+const KINDS = {}; ['food','sight','nature','activity','workshop','shopping','beauty'].forEach(k => Object.defineProperty(KINDS, k, { enumerable:true, get: () => T('kind.' + k) }));
 const KCOL = {food:'#f2994a',sight:'#9d8df1',nature:'#2a9d8f',activity:'#e9c46a',workshop:'#e76f8a',shopping:'#5b8def',beauty:'#c06bd6'};
 const SKIES = {tokyo:'#ffe4cc',reykjavik:'#dcebf5',paris:'#e9e4fb',bali:'#d4efe9',seoul:'#dcebf5',mexico:'#ffe4cc',hanoi:'#d4efe9',marrakech:'#fbefc6'};
 const today = new Date(); today.setHours(0,0,0,0);
@@ -637,7 +639,7 @@ function renderOptions() { steps(); const t = trip; t.stops.forEach(s => { loadP
   const g = groupTastes(t), ranked = TL.rankPlaces(list, g, o => { const m = mids[TL.stopOf(o)]; return {pricey:isPricey(o), rating:(placeInfoOf(o) || {}).rating, ...(m && typeof o.lat === 'number' ? {km:TL.km(m, o)} : {})}; }), size = g.people.length;
   const view = TL.optionView(ranked, kindFilter, q);
   // "Top 8" first, then each category with its count. Empty categories are hidden unless chosen.
-  $('#kinds').innerHTML = [['all', !q && ranked.length > TL.TOP_RECS ? `Top ${TL.TOP_RECS}` : 'All', ranked.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, view.counts[k] || 0])]
+  $('#kinds').innerHTML = [['all', !q && ranked.length > TL.TOP_RECS ? T('filter.top', {n:TL.TOP_RECS}) : T('filter.all'), ranked.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, view.counts[k] || 0])]
     .filter(([k, , n]) => k === 'all' || n || kindFilter === k)
     .map(([k, l, n]) => `<button type="button" class="chip" aria-pressed="${kindFilter===k}" data-kind="${k}">${k === 'all' ? '' : ico(k)}${l}${k === 'all' ? '' : ` <span class="cnt">${n}</span>`}</button>`).join('');
   $('#rankNote').hidden = !view.limited && !view.shown.some(r => r.top);
@@ -660,49 +662,52 @@ function priceChip(o) { const b = TL.cleanBudget(trip.budget), c = TL.itemCost(w
   return `<p class="oprice${b ? pricey ? ' pricey' : ' fits' : ''}">${ico(b ? pricey ? 'warn' : 'ok' : 'coin')}<span>${price}${b ? pricey ? ' · pricey' : '<span class="sr"> · fits your budget</span>' : ''}</span></p>`; }
 const votesOf = o => trip.votes[o.id] || [];
 const avsOf = v => v.map(h => faceOf(h, true)).join('');
-const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ ${v.length}</button>`; };
+const votesText = n => T(n === 1 ? 'votes.one' : 'votes.other', {n});
+const voteBtn = o => { const v = votesOf(o), mine = v.includes(SELF); return `<button type="button" class="vote" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${E(T(mine ? 'vote.remove' : 'vote.add', {name:o.name, votes:votesText(v.length)}))}">♥ ${v.length}</button>`; };
 const optHead = (o, badge) => `<div class="ohead"><span class="kicon">${ico(o.kind)}</span><span class="pill k k-${o.kind}">${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>`;
 // Cards keep to the essentials: photo, category, top pick, name, one line about it, price and votes. Everything else is in the details pop-up.
 function optCard(o, r, size) { const v = votesOf(o), mine = v.includes(SELF);
   r = r || TL.scorePlace(o, groupTastes(trip)); size = size || 1; OPT_R[o.id] = r;
   const badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
   return `<article class="opt ${mine?'voted':''}${pics.length?' has-car':''}" style="--kc:${KCOL[o.kind] || KCOL.activity}" data-ocard="${E(o.id)}">${carousel(pics, `Traveller photos of ${o.name}`, true)}${optHead(o, badge)}
-   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${(h => h ? `<p class="hrs">${ico('clock')}<span class="sr">Opening hours: </span>${E(h)}</p>` : '')(knownHours(o))}${priceChip(o)}
-   <footer><span class="avs">${avsOf(v)}</span><span class="oact"><button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog">Details<span class="sr"> for ${E(o.name)}</span></button>${voteBtn(o)}</span></footer></article>`; }
+   <h3><button type="button" class="oname" data-odet="${E(o.id)}" aria-haspopup="dialog">${E(o.name)}</button></h3><p class="oblurb">${E(o.blurb)}</p>${(h => h ? `<p class="hrs">${ico('clock')}<span class="sr">${T('opt.hours')} </span>${E(h)}</p>` : '')(knownHours(o))}${priceChip(o)}
+   <footer><span class="avs">${avsOf(v)}</span><span class="oact"><button type="button" class="link omore" data-odet="${E(o.id)}" aria-haspopup="dialog" aria-label="${E(T('opt.detailsFor', {name:o.name}))}">${T('opt.details')}</button>${voteBtn(o)}</span></footer></article>`; }
 // The details pop-up: everything about one option. A native modal dialog: Esc closes it, the page behind can't be reached, and focus goes back to the card.
 let optDlgId = null, optDlgFrom = null; const OPT_R = {};
 // Price for the details pop-up: the headline price, the detail under it, and whether it fits the budget.
 function priceBits(o) { const b = TL.cleanBudget(trip.budget), c = TL.itemCost(withPaid(o), TL.priceTier(cityOf(o).country)), own = o.cost && o.src !== 'rec' && c !== 0 && !/^free$/i.test(o.cost.trim());
-  const main = c === 0 ? 'Free' : own ? E(o.cost) : `~${M(c)}`, each = c === 0 ? '' : own ? `~${M(c)} each` : `each${o.cost ? '' : ' (typical)'}`, pricey = b && isPricey(o);
-  return {main, sub:[each, b ? pricey ? 'pricey for your budget' : 'fits your budget' : ''].filter(Boolean).join(' · '), cls:b ? pricey ? 'pricey' : 'fits' : '', icon:b ? pricey ? 'warn' : 'ok' : 'coin'}; }
+  const main = c === 0 ? T('price.free') : own ? E(o.cost) : `~${M(c)}`, each = c === 0 ? '' : own ? T('price.each', {amt:'~' + M(c)}) : T(o.cost ? 'price.plain' : 'price.typical'), pricey = b && isPricey(o);
+  return {main, sub:[each, b ? T(pricey ? 'price.pricey' : 'price.fits') : ''].filter(Boolean).join(' · '), cls:b ? pricey ? 'pricey' : 'fits' : '', icon:b ? pricey ? 'warn' : 'ok' : 'coin'}; }
 const tile = (icon, label, main, sub, cls) => `<li class="tile${cls ? ' ' + cls : ''}"><span class="ti">${ico(icon)}</span><span class="tt"><small>${label}</small><b>${main}</b>${sub ? `<small>${sub}</small>` : ''}</span></li>`;
 const LINK_ICON = {map:'map', web:'globe', book:'ticket', src:'list'};
 // Map, Website and Book as buttons: big enough to tap, Book filled so it stands out.
 const placeButtons = o => '<div class="obtns">' + TL.linkList(o, TL.mapsUrl(o.name, cityOf(o).name)).map(l =>
-  `<a href="${E(l.url)}" class="ob ob-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${ico(LINK_ICON[l.t])}<span>${E(l.t === 'book' ? 'Book now' : l.label)}</span><span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</div>';
+  `<a href="${E(l.url)}" class="ob ob-${l.t}" target="_blank" rel="noopener noreferrer${l.t === 'map' ? '' : ' nofollow'}">${ico(LINK_ICON[l.t])}<span>${E(l.t === 'book' ? T('link.book') : l.t === 'map' ? T('link.map') : l.t === 'web' ? T('link.web') : l.label)}</span><span class="sr"> ${l.t === 'map' ? 'of' : 'for'} ${E(o.name)}</span>${NEWTAB}</a>`).join('') + '</div>';
 // Opening and closing times, when the place's details have them (OpenStreetMap via /api/details). Today first, the week on request.
 function hoursBlock(o) { const d = isFinite(o.lat) && isFinite(o.lon) ? detailsFor(o, cityOf(o).id) : null, v = d && TL.hoursView(d.hours, new Date()); if (!v) return '';
-  if (!v.rows.length) return `<div class="ohours">${ico('clock')}<div><b>Opening times</b><p>${E(v.raw)}</p></div></div>`;
-  return `<details class="ohours"><summary>${ico('clock')}<span><b>${E(v.today)}</b><span class="meta">See the week</span></span></summary>
+  if (!v.rows.length) return `<div class="ohours">${ico('clock')}<div><b>${T('hours.title')}</b><p>${E(v.raw)}</p></div></div>`;
+  return `<details class="ohours"><summary>${ico('clock')}<span><b>${E(v.today)}</b><span class="meta">${T('hours.week')}</span></span></summary>
     <table><caption class="sr">Opening times for ${E(o.name)}</caption><tbody>${v.rows.map(r => `<tr${r.today ? ' class="today" aria-current="date"' : ''}><th scope="row">${r.day}</th><td>${E(r.text)}</td></tr>`).join('')}</tbody></table></details>`; }
 function optDetails(o) { const v = votesOf(o), mine = v.includes(SELF), size = members().length, r = OPT_R[o.id] || TL.scorePlace(o, groupTastes(trip)), km = TL.km(trip.city, o), mid = midFor(trip, TL.stopOf(o));
   const why = E(TL.whyText(r, size)), badge = TL.cardBadge(r, size), info = placeInfoOf(o), pics = info ? info.photos.map(p => ({...p, alt:`${o.name}, photo shared by a traveller`})) : [];
-  const from = o.src==='list' ? ['list','Your list'] : o.src==='community' ? ['people','Other travellers'] : o.src==='db' ? ['people','Traveller database'] : o.src==='added' ? ['list', o.by && o.by !== SELF ? 'Added by a friend' : 'Added by you'] : null;
-  const pb = priceBits(o), dist = mid ? TL.km(mid, o) : km, place = from && !TL.locationKnown(o) ? tile('pin', 'Where', 'To confirm', o.where ? E(o.where) : 'Check the map') : tile('pin', 'Where', `${dist.toFixed(1)} km`, `from ${mid ? 'your stays' : 'the centre'}${o.where ? ' · ' + E(o.where) : ''}`);
+  const from = o.src==='list' ? ['list',T('src.list')] : o.src==='community' ? ['people',T('src.people')] : o.src==='db' ? ['people',T('src.db')] : o.src==='added' ? ['list', T(o.by && o.by !== SELF ? 'src.friend' : 'src.you')] : null;
+  const pb = priceBits(o), dist = mid ? TL.km(mid, o) : km, place = from && !TL.locationKnown(o) ? tile('pin', T('tile.where'), T('loc.confirm'), o.where ? E(o.where) : T('loc.checkMap')) : tile('pin', T('tile.where'), `${dist.toFixed(1)} km`, `${T(mid ? 'loc.fromStays' : 'loc.fromCentre')}${o.where ? ' · ' + E(o.where) : ''}`);
   return `<div class="odet" style="--kc:${KCOL[o.kind] || KCOL.activity}">
    <div class="ograb" aria-hidden="true"></div><div class="ohero" aria-hidden="true"><span class="hb hb1"></span><span class="hb hb2"></span><span class="hicon">${ico(o.kind)}</span></div>
    <div class="otags"><span class="pill k k-${o.kind}">${ico(o.kind)}${KINDS[o.kind]}</span>${badge ? `<span class="vibe top" title="${badge.label}">${ico('star')}<span aria-hidden="true">${badge.text}</span><span class="sr">${badge.label}</span></span>` : ''}</div>
    <h2 id="odTitle">${E(o.name)}</h2><p class="oblurb2">${E(o.blurb)}</p>
    ${why ? `<p class="owhy">${ico('people')}<span>${why}</span></p>` : ''}
-   <ul class="otiles">${tile(pb.icon, 'Price', pb.main, pb.sub, pb.cls)}${place}${info && info.n ? tile('star', 'Rating', info.rating.toFixed(1), `from ${info.n} traveller${info.n > 1 ? 's' : ''}`, 'rated') : ''}${from ? tile(from[0], 'Found on', from[1], '') : ''}</ul>
+   <ul class="otiles">${tile(pb.icon, T('tile.price'), pb.main, pb.sub, pb.cls)}${place}${info && info.n ? tile('star', T('tile.rating'), info.rating.toFixed(1), T(info.n > 1 ? 'rate.other' : 'rate.one', {n:info.n}), 'rated') : ''}${from ? tile(from[0], T('tile.found'), from[1], '') : ''}</ul>
    ${hoursBlock(o)}
    ${placeButtons(o)}
-   ${pics.length ? `<section class="ophotos" aria-labelledby="odPh"><h3 id="odPh">${ico('slides')}Photos from travellers <span class="meta">${pics.length}</span></h3>${carousel(pics, `Traveller photos of ${o.name}`, true)}</section>` : ''}
-   <footer class="ofoot"><span class="ovoters"><span class="avs">${avsOf(v)}</span><span class="meta">${v.length ? `${v.length} vote${v.length === 1 ? '' : 's'}` : 'No votes yet'}</span></span>
-    <button type="button" class="vote big" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${mine?'Remove vote for':'Vote for'} ${E(o.name)}, ${v.length} vote${v.length===1?'':'s'}">♥ <span aria-hidden="true">${mine ? 'Voted' : 'Vote'}</span></button></footer></div>`; }
+   ${pics.length ? `<section class="ophotos" aria-labelledby="odPh"><h3 id="odPh">${ico('slides')}${T('photos.title')} <span class="meta">${pics.length}</span></h3>${carousel(pics, `Traveller photos of ${o.name}`, true)}</section>` : ''}
+   <footer class="ofoot"><span class="ovoters"><span class="avs">${avsOf(v)}</span><span class="meta">${v.length ? votesText(v.length) : T('vote.none')}</span></span>
+    <button type="button" class="vote big" aria-pressed="${mine}" data-vote="${E(o.id)}" aria-label="${E(T(mine ? 'vote.remove' : 'vote.add', {name:o.name, votes:votesText(v.length)}))}">♥ <span aria-hidden="true">${T(mine ? 'vote.yes' : 'vote.no')}</span></button></footer></div>`; }
 function paintOptDlg() { const d = $('#optDlg'), o = d && d.open && trip && trip.options.find(x => x.id === optDlgId); if (!o) return;
   const f = document.activeElement && d.contains(document.activeElement) && document.activeElement.dataset.vote; $('#odBody').innerHTML = optDetails(o);
   if (f) { const b = $(`#odBody [data-vote="${CSS.escape(f)}"]`); b && b.focus(); } }
+// Switching language repaints the option cards and any open details pop-up.
+document.addEventListener('langchange', () => { try { if (trip && $('#optList')) renderOptions(); paintOptDlg(); } catch (x) {} });
 function openOptDlg(id, from) { const o = trip.options.find(x => x.id === id); if (!o) return; optDlgId = id; optDlgFrom = from;
   if (isFinite(o.lat) && isFinite(o.lon)) detailsFor(o, cityOf(o).id);
   const d = $('#optDlg'); d.showModal(); paintOptDlg(); $('#odClose').focus(); }
