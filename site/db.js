@@ -140,6 +140,7 @@
     // Take one of your photos off a place's card (the file itself stays in your folder).
     async unsharePhoto(id) { return ok(await sb.from('place_photos').delete().eq('id', id).eq('user_id', this.user.id)); },
     async removePlacePhoto(path) { return ok(await sb.from('place_photos').delete().eq('path', path)); },
+    async cityAwards(cityId) { return ok(await sb.from('michelin_awards').select('name_key,award,url').eq('city_id', cityId)) || []; },
     async placeInfo(cityId) { return ok(await sb.rpc('place_info', { c: cityId })); },
     async reportPhoto(photoId) { return ok(await sb.from('photo_reports').upsert({ photo_id: photoId, user_id: this.user.id }, { onConflict: 'photo_id,user_id', ignoreDuplicates: true })); },
 
