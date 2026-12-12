@@ -162,3 +162,10 @@ test('rest stops are kept out of reviews, photos, check-ins and the places datab
   assert.match(app, /\(t\.days\[di\] \|\| \[\]\)\.filter\(TL\.reviewable\)/); // check-in lists skip them
   assert.match(app, /async function placeIdOf\(x\) \{ if \(TL\.isRest\(x\)\)/);
 });
+
+test('each day card has a + menu with rest options and a link to add activities', () => {
+  const app = read('app.js');
+  assert.match(app, /details class="menu addm"/);
+  assert.match(app, /\['back','free','family'\]/);
+  assert.match(app, /kind === 'more'\) \{ go\('options'\)/);
+});

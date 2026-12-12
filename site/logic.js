@@ -390,9 +390,9 @@
       });
       return out; });
   }
-  // Rest stops: "Back to accommodation" and "Stay in accommodation". They sit in the day like a stop (so travel and times work),
+  // Rest stops: "Back to accommodation", "Stay in accommodation", "Free time" and "Visiting family". They sit in the day like a stop (so travel and times work),
   // but they aren't places: no price, no points, no reviews, no photos, never shared to the places database.
-  const REST_NAMES = { back: 'Back to accommodation', stay: 'Stay in accommodation' };
+  const REST_NAMES = { back: 'Back to accommodation', stay: 'Stay in accommodation', free: 'Free time', family: 'Visiting family' };
   const isRest = x => !!x && typeof x === 'object' && (x.rest === true || x.kind === 'rest');
   const reviewable = x => !!x && typeof x === 'object' && !isRest(x);
   function restStop(type, base, usedIds) {

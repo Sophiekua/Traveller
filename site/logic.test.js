@@ -1953,7 +1953,11 @@ test('restStop: builds a stop at the stay with a safe unique id', () => {
   assert.equal(a.id, 'rest-back-2'); assert.equal(a.kind, 'rest'); assert.equal(a.rest, true);
   assert.equal(a.lat, 35.68); assert.equal(a.lon, 139.76); assert.equal(a.name, 'Back to accommodation');
   assert.equal(L.restStop('stay', base, []).name, 'Stay in accommodation');
+  assert.equal(L.restStop('free', base, []).name, 'Free time');
+  assert.equal(L.restStop('family', base, []).name, 'Visiting family');
+  assert.equal(L.restStop('free', base, []).id, 'rest-free-1');
   assert.equal(L.restStop('bogus', base, []), null);
+  assert.equal(L.restStop('__proto__', base, []), null);
   assert.equal(L.restStop('back', null, []), null);
   assert.equal(L.restStop('back', { lat: NaN, lon: 1 }, []), null);
 });
