@@ -1872,3 +1872,76 @@ test('awardMap keeps only valid award rows, keyed by place name key', () => {
   assert.deepEqual(L.awardMap(null), {});
   assert.equal(L.awardMap([{ name_key: 'a', award: 'bib', url: 'http://evil.example/' }]).a.url, undefined);
 });
+
+// ---- several workshops per activity ----
+const WS = [{ name: 'Pasta making', url: 'https://x.example/pasta' }, { name: 'Pizza night', url: 'https://x.example/pizza' }, { name: 'Gelato lab' }];
+const wsOpt = { id: 'o1', name: 'Cook School', kind: 'workshop', lat: 1, lon: 2, blurb: 'Classes', workshops: WS };
+
+test('cleanWorkshops keeps names and https links only, drops dupes and markup, caps the list', () => {
+  const out = L.cleanWorkshops([{ name: ' Pasta  making ', url: 'https://a.example/p' }, { name: 'pasta making' }, { name: '<b>x</b>' },
+    { name: 'Bad link', url: 'javascript:alert(1)' }, { name: 'Http link', url: 'http://a.example' }, null, 'str', { name: '' }]);
+  assert.deepEqual(out, [{ name: 'Pasta making', url: 'https://a.example/p' }, { name: 'Bad link' }, { name: 'Http link' }]);
+  assert.equal(L.cleanWorkshops(Array.from({ length: 30 }, (_, i) => ({ name: 'W' + i }))).length, 12);
+  assert.deepEqual(L.cleanWorkshops('nope'), []);
+});
+
+test('withWorkshops: each chosen workshop becomes its own card with its own link', () => {
+  const days = L.withWorkshops([[wsOpt], []], [wsOpt], { o1: ['pastamaking', 'pizzanight'] });
+  assert.equal(days[0].length, 2);
+  assert.deepEqual(days[0].map(x => x.name), ['Pasta making', 'Pizza night']);
+  assert.ok(days[0].every(x => x.base === 'o1' && x.lat === 1 && x.blurb === 'At Cook School'));
+  assert.equal(days[0][0].book, 'https://x.example/pasta');
+  assert.deepEqual(L.linkList(days[0][0], 'https://maps.example/m').map(l => l.t), ['map', 'book']);
+  assert.equal(days[0][1].id, 'o1~pizzanight');
+});
+
+test('withWorkshops: nothing chosen leaves the place as one card, and unchosen cards go back to it', () => {
+  assert.deepEqual(L.withWorkshops([[wsOpt]], [wsOpt], {}), [[wsOpt]]);
+  const split = L.withWorkshops([[wsOpt]], [wsOpt], { o1: ['pastamaking'] });
+  assert.deepEqual(L.withWorkshops(split, [wsOpt], {}), [[wsOpt]]);
+});
+
+test('withWorkshops: re-running keeps a card the user moved, drops unchosen ones, adds new ones beside the place', () => {
+  let days = L.withWorkshops([[wsOpt], []], [wsOpt], { o1: ['pastamaking', 'pizzanight'] });
+  days = [[days[0][0]], [days[0][1]]]; // user moved Pizza night to day 2
+  const next = L.withWorkshops(days, [wsOpt], { o1: ['pizzanight', 'gelatolab'] });
+  assert.deepEqual(next.map(d => d.map(x => x.name)), [['Gelato lab'], ['Pizza night']]);
+});
+
+test('withWorkshops: a card the user removed does not come back', () => {
+  const days = L.withWorkshops([[wsOpt]], [wsOpt], { o1: ['pastamaking', 'pizzanight'] }, ['o1~pizzanight']);
+  assert.deepEqual(days[0].map(x => x.name), ['Pasta making']);
+});
+
+test('withWorkshops leaves places without workshops alone', () => {
+  const plain = { id: 'p', name: 'Park', lat: 0, lon: 0 };
+  assert.deepEqual(L.withWorkshops([[plain]], [plain], { p: ['x'] }), [[plain]]);
+});
+
+test('addMissing does not re-add a place that is in the plan as workshop cards', () => {
+  const days = L.withWorkshops([[wsOpt]], [wsOpt], { o1: ['pastamaking'] });
+  assert.equal(L.addMissing(days, [wsOpt], []).added.length, 0);
+});
+
+test('packDays keeps the workshop card link back to its place', () => {
+  const days = L.withWorkshops([[wsOpt]], [wsOpt], { o1: ['pastamaking'] });
+  assert.equal(L.packDays(days)[0][0].base, 'o1');
+});
+
+test('cleanPlace keeps a tidy workshop list and leaves it out when there is none', () => {
+  const c = { lat: 1, lon: 2 };
+  assert.deepEqual(L.cleanPlace({ name: 'Cook School', lat: 1, lon: 2, workshops: [{ name: 'Pasta', url: 'https://a.example' }, { name: '<i>' }] }, c).workshops, [{ name: 'Pasta', url: 'https://a.example' }]);
+  assert.equal('workshops' in L.cleanPlace({ name: 'Cook School', lat: 1, lon: 2 }, c), false);
+});
+
+test('chosenWorkshops: a workshop joins the plan when half the group voted for it; a solo traveller needs one vote', () => {
+  const v = { 'o1~pastamaking': ['a', 'b'], 'o1~pizzanight': ['a'], 'o1~gelatolab': ['c', 'd', 'a'] };
+  assert.deepEqual(L.chosenWorkshops([wsOpt], v, 4), { o1: ['pastamaking', 'gelatolab'] });
+  assert.deepEqual(L.chosenWorkshops([wsOpt], { 'o1~pizzanight': ['me'] }, 1), { o1: ['pizzanight'] });
+  assert.deepEqual(L.chosenWorkshops([wsOpt], { 'o1~pizzanight': [] }, 1), {});
+  assert.deepEqual(L.chosenWorkshops([{ id: 'p', name: 'Park' }], { 'p~x': ['a'] }, 1), {});
+});
+test('workshopVoteId keeps vote ids within the database limit', () => {
+  assert.equal(L.workshopVoteId('rome-3123', WS[0]), 'rome-3123~pastamaking');
+  assert.ok(L.workshopVoteId('x'.repeat(30), { name: 'y'.repeat(80) }).length <= 60);
+});
