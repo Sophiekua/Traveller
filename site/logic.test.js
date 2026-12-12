@@ -1815,3 +1815,11 @@ test('more vibes: extra styles group places by how they feel', () => {
   });
   assert.ok(L.scorePlace({ name: 'Murals and gallery walk', kind: 'sight' }, { trip: ['Artsy'], people: [], diet: [] }) !== undefined);
 });
+
+test('awardMap keeps only valid award rows, keyed by place name key', () => {
+  const m = L.awardMap([{ name_key: 'core', award: 'michelin-3', url: 'https://guide.michelin.com/en/x' }, { name_key: 'bad key!', award: 'bib' }, { name_key: 'x', award: 'michelin-9' }, null]);
+  assert.deepEqual(Object.keys(m), ['core']);
+  assert.deepEqual(m.core, { award: 'michelin-3', url: 'https://guide.michelin.com/en/x' });
+  assert.deepEqual(L.awardMap(null), {});
+  assert.equal(L.awardMap([{ name_key: 'a', award: 'bib', url: 'http://evil.example/' }]).a.url, undefined);
+});
