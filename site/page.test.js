@@ -190,3 +190,8 @@ test('re-plan and refine leave rest days alone and keep rest stops after their a
   assert.match(app, /TL\.routeKeepRest\(/);
   assert.match(app, /locked:lockedD\[di\]/); // Claude is told which days are locked
 });
+
+test('Rebuild itinerary (build) keeps rest days and rest stops', () => {
+  const app = read('app.js');
+  assert.match(app, /function build\(keepRemoved\)[\s\S]*TL\.replanSplit\(old, t\.times[\s\S]*TL\.joinRest\(planned, p, old\)/);
+});
