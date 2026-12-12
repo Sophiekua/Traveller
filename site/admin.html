@@ -123,7 +123,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin:12px 0 6px}fi
   <div id="admin" hidden>
     <div class="hero"><div><h1 id="h-admin" tabindex="-1">Hello, admin</h1><p id="whoAmI"></p></div></div>
     <nav aria-label="Admin sections"><div class="tabs" id="tabs">
-      <a href="#overview" data-tab="overview">Overview</a><a href="#members" data-tab="members">Members</a><a href="#reports" data-tab="reports" id="repTab">Reports</a><a href="#updates" data-tab="updates">Updates</a><a href="#admins" data-tab="admins">Admins</a><a href="#settings" data-tab="settings">Settings</a>
+      <a href="#overview" data-tab="overview">Overview</a><a href="#members" data-tab="members">Members</a><a href="#reports" data-tab="reports" id="repTab">Reports</a><a href="#places" data-tab="places">Places</a><a href="#updates" data-tab="updates">Updates</a><a href="#admins" data-tab="admins">Admins</a><a href="#settings" data-tab="settings">Settings</a>
     </div></nav>
 
     <section id="t-overview" data-panel="overview" aria-labelledby="h-ov">
@@ -153,6 +153,14 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin:12px 0 6px}fi
       <p class="meta" id="repCountMsg" role="status" style="margin-top:12px"></p>
       <p class="msg" id="repMsg" role="status" aria-live="polite"></p>
       <ul id="repList" class="reps"></ul>
+    </section>
+
+    <section id="t-places" data-panel="places" class="panel" aria-labelledby="h-pl" hidden>
+      <h2 id="h-pl">Place cards</h2>
+      <p class="meta">Fix the details travellers see on place cards. Changes are saved for everyone straight away.</p>
+      <form id="plForm" class="row" role="search" style="margin-top:12px"><div><label for="plQ">Search by name, area or city</label><input id="plQ" type="search" maxlength="60" autocomplete="off"></div><button class="btn small" type="submit">Search</button></form>
+      <p class="meta" id="plCount" role="status" style="margin-top:12px"></p>
+      <ul id="plList" class="reps"></ul>
     </section>
 
     <section id="t-updates" data-panel="updates" class="panel" aria-labelledby="h-upd" hidden>

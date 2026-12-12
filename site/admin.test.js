@@ -126,3 +126,66 @@ test('page: posting an update asks the server to send alerts, but only after it 
   assert.ok(i > 0 && src.slice(i, i + 300).includes('sendAlerts()'), 'sendAlerts runs right after the post is saved');
   assert.match(src, /sendAlerts = [^\n]*fetch\('\/api\/push', \{ method: 'POST', headers: \{ Authorization: 'Bearer '/);
 });
+
+test('placeProblem checks an edited activity card the same way the database does', () => {
+  const ok = { name: 'Pottery class', area: 'Shoreditch', cost: '£45', note: 'Book ahead', url: 'https://example.com/pottery', vibes: 'Creative, Hands-on' };
+  assert.equal(K.placeProblem(ok), null);
+  assert.equal(K.placeProblem({ name: 'Park' }), null, 'everything but the name is optional');
+  assert.equal(K.placeProblem({ ...ok, name: '  ' }), 'Add a name.');
+  assert.equal(K.placeProblem({ ...ok, name: 'x'.repeat(81) }), 'Keep the name to 80 characters.');
+  assert.equal(K.placeProblem({ ...ok, area: 'x'.repeat(61) }), 'Keep the area to 60 characters.');
+  assert.equal(K.placeProblem({ ...ok, cost: 'x'.repeat(31) }), 'Keep the cost to 30 characters.');
+  assert.equal(K.placeProblem({ ...ok, note: 'x'.repeat(121) }), 'Keep the note to 120 characters.');
+  for (const u of ['http://example.com', 'javascript:alert(1)', 'https://a b.com', 'https://x.com/<b>', 'example.com'])
+    assert.equal(K.placeProblem({ ...ok, url: u }), 'Use a full https:// link, or leave it blank.', u);
+  assert.equal(K.placeProblem({ ...ok, url: 'https://e.com/' + 'x'.repeat(290) }), 'Use a full https:// link, or leave it blank.');
+  assert.equal(K.placeProblem({ ...ok, vibes: 'Fun, Cosy, Arty, Calm, Wild, Lively, Quiet, Foodie, One too many' }), 'Use up to 8 vibes.');
+  assert.equal(K.placeProblem({ ...ok, vibes: 'Fun <b>' }), 'Vibes can only use letters, spaces, & and -.');
+});
+
+test('placeArgs trims the form into the values the server function takes, blank meaning cleared', () => {
+  const a = K.placeArgs({ id: '7', name: '  Pottery  ', area: ' ', cost: '£45', note: '', url: ' https://e.com ', vibes: ' Fun ,Cosy,, ', listed: true });
+  assert.deepEqual(a, { p: 7, n: 'Pottery', a: null, c: '£45', t: null, u: 'https://e.com', v: ['Fun', 'Cosy'], l: true });
+  assert.deepEqual(K.placeArgs({ id: 1, name: 'A', vibes: '' }).v, []);
+});
+
+test('friendly passes on short place-edit messages from the server', () => {
+  assert.equal(K.friendly({ code: 'P0001', message: 'That activity no longer exists.' }), 'That activity no longer exists.');
+});
+
+test('admin.html has a Places tab with a search and a list; admin.js sends edits only through admin_update_place', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8'), js = fs.readFileSync(path.join(__dirname, 'admin.js'), 'utf8');
+  assert.match(html, /<a href="#places" data-tab="places"/);
+  assert.match(html, /data-panel="places"/); assert.match(html, /<label for="plQ">/); assert.match(html, /id="plList"/);
+  assert.match(js, /rpc\('admin_update_place'/); assert.match(js, /rpc\('admin_places'/);
+  assert.doesNotMatch(js, /\.from\(['"]places['"]\)/, 'never writes the table directly');
+});
+
+test('migration: place edits are admin-only, validated, and never touch ownership or location', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261213000000_admin_edit_places.sql'), 'utf8');
+  for (const fn of ['admin_places', 'admin_update_place']) {
+    const body = sql.slice(sql.indexOf('function public.' + fn));
+    assert.ok(body.indexOf('private.need_admin()') > 0 && body.indexOf('private.need_admin()') < body.indexOf('$$;'), fn + ' checks admin first');
+    assert.match(sql, new RegExp(`revoke execute on function[^;]*${fn}[^;]*from public, anon`));
+    assert.match(sql, new RegExp(`grant execute on function[^;]*${fn}[^;]*to authenticated`));
+  }
+  assert.match(sql, /security definer set search_path = ''/);
+  assert.doesNotMatch(sql, /set\s+[^;]*\b(lat|lon|added_by|name_key|kind)\s*=/i, 'only card text fields are updated');
+});
+
+test('parseHash reads the tab and an optional search from the address; placeLink builds one for a report', () => {
+  assert.deepEqual(K.parseHash('#members'), { tab: 'members', q: '' });
+  assert.deepEqual(K.parseHash(''), { tab: 'overview', q: '' });
+  assert.deepEqual(K.parseHash('#nonsense'), { tab: 'overview', q: '' });
+  assert.deepEqual(K.parseHash('#places?q=Caf%C3%A9%20Lune'), { tab: 'places', q: 'Café Lune' });
+  assert.deepEqual(K.parseHash('#places?q=%E0%A4%A'), { tab: 'places', q: '' }, 'a broken search never throws');
+  assert.equal(K.parseHash('#places?q=' + 'x'.repeat(200)).q.length, 60, 'search is capped like the server');
+  assert.equal(K.placeLink('Café Lune & Co'), '#places?q=Caf%C3%A9%20Lune%20%26%20Co');
+  assert.equal(K.placeLink('  '), null, 'no name, no link');
+});
+
+test('page: a place report links to its card in the Places tab', () => {
+  const js = fs.readFileSync(path.join(__dirname, 'admin.js'), 'utf8');
+  assert.match(js, /K\.placeLink\(r\.place_name\)/); assert.match(js, /Edit this card/);
+  assert.match(js, /K\.parseHash\(location\.hash\)/);
+});
