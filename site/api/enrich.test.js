@@ -97,12 +97,8 @@ test('a look-up that finds nothing gives the Claude request back, and a paused o
   } finally { console.error = saved; global.fetch = f; if (k === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = k; E.makeClient = E.realClient; }
 });
 
-test('enrich returns the workshops a place runs and saves them under the place', env(async () => {
-  const calls = []; const f = global.fetch;
-  global.fetch = async (u, o) => { calls.push([String(u), o && o.body]); return f(u, o); };
-  E.makeClient = () => ({ beta: { messages: { create: async p => { assert.match(p.messages[0].content, /workshops/); return reply('{"found":true,"name":"Cook School","kind":"workshop","lat":41.9,"lon":12.5,"workshops":[{"name":"Pasta making","url":"https://cook.example/pasta"},{"name":"Bad","url":"javascript:x"}]}'); } } } });
-  const r = res(); const save = process.env.PLACES_KEY; process.env.PLACES_KEY = 'k'.repeat(24);
-  try { await E(req({ c: 'rome', name: 'Cook School' }), r); } finally { global.fetch = f; if (save === undefined) delete process.env.PLACES_KEY; else process.env.PLACES_KEY = save; }
-  assert.deepEqual(r.body.place.workshops, [{ name: 'Pasta making', url: 'https://cook.example/pasta' }, { name: 'Bad' }]);
-  assert.ok(calls.some(([u, b]) => u.endsWith('/rpc/place_set_workshops') && /"key":"cookschool"/.test(b) && /Pasta making/.test(b)));
+test('enrich does not ask Claude for workshops or pass on unchecked ones; workshops.js checks them on the place’s own website', env(async () => {
+  E.makeClient = () => ({ beta: { messages: { create: async p => { assert.doesNotMatch(p.messages[0].content, /workshops/); return reply('{"found":true,"name":"Cook School","kind":"workshop","lat":41.9,"lon":12.5,"workshops":[{"name":"Pasta making","url":"https://evil.example/x"}]}'); } } } });
+  const r = res(); await E(req({ c: 'rome', name: 'Cook School' }), r);
+  assert.equal(r.code, 200); assert.equal(r.body.place.workshops, undefined);
 }));

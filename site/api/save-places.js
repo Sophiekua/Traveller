@@ -19,7 +19,15 @@ function toRow(key, r) {
   return { city_id: c, name: name.slice(0, 80), name_key, kind, lat, lon, url, cost: typeof cost === 'string' ? cost.slice(0, 30) : null, note: typeof note === 'string' ? note.slice(0, 120) : null };
 }
 
-async function handler(req, res, env = process.env) {
+// Activities and workshops just saved are checked for the workshops they run (never eating places). It's best effort and
+// stops after 6 seconds, so a slow website can't hold up or break saving.
+async function checkWorkshops(rows, run) {
+  const by = {}; rows.filter(r => ['activity', 'workshop'].includes(r.kind)).slice(0, 5).forEach(r => { (by[r.city_id] = by[r.city_id] || []).push(r.name_key); });
+  const work = Promise.all(Object.entries(by).map(([c, keys]) => Promise.resolve().then(() => run(c, keys)).catch(e => console.error('Workshops:', e && e.message))));
+  await Promise.race([work, new Promise(ok => setTimeout(ok, 6000).unref())]);
+}
+
+async function handler(req, res, env = process.env, deps = {}) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'POST only' }); }
   const key = env.PLACES_KEY; if (!key) return res.status(503).json({ error: 'not_configured' });
@@ -38,7 +46,9 @@ async function handler(req, res, env = process.env) {
       headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ rows, k: dbKey(key) }) });
     if (r.status === 401 || r.status === 403) return res.status(401).json({ error: 'Sign in to save places' });
     if (!r.ok) { console.error('save_signed_places:', r.status); return res.status(502).json({ error: 'Couldn’t save places' }); }
-    return res.status(200).json({ saved: Number(await r.json()) || 0 });
+    const saved = Number(await r.json()) || 0;
+    if (saved) await checkWorkshops(rows, deps.workshops || require('./workshops.js').run);
+    return res.status(200).json({ saved });
   } catch (e) { console.error('save-places:', e && e.message); return res.status(502).json({ error: 'Couldn’t save places' }); }
 }
 
