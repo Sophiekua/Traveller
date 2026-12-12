@@ -1050,7 +1050,7 @@ const stayName = st => st.text && !/^https?:/i.test(st.text) ? st.text : 'where 
 const baseFor = (t, id) => { const st = (t.stays || {})[id]; return st && st.lat !== undefined ? {id:'base', lat:st.lat, lon:st.lon, name:stayName(st)} : null; };
 // In group trips each person's days start from where they are staying (if they've said); the shared order still uses the trip's base.
 const myBase = (t, id) => { if (groupStayMode(t)) { const r = ((t.mstays || {})[id] || {})[SELF]; if (r && typeof r.lat === 'number') return {id:'base', lat:r.lat, lon:r.lon, name:/^https?:/i.test(r.text) ? 'Where you’re staying' : TL.shortName(r.text)}; } return baseFor(t, id); };
-const routeDays = (t, days) => { const plan = TL.planStops(t.stops); return days.map((d, di) => TL.routeFrom(baseFor(t, plan[di] || t.stops[0].id), d)); };
+const routeDays = (t, days) => { const plan = TL.planStops(t.stops); return days.map((d, di) => TL.routeKeepRest(baseFor(t, plan[di] || t.stops[0].id), d)); };
 function renderStays() { const t = trip; t.stays = t.stays || {};
   $('#stayList').innerHTML = t.stops.map(s => { const c = C(s.id), id = s.id, st = t.stays[id] || {kind:'none', text:''}, k = st.kind;
     return `<fieldset class="stay"><legend class="lbl">${t.stops.length > 1 ? E(c.name) : 'In ' + E(c.name)}</legend><div class="seg">` +
@@ -1168,11 +1168,11 @@ function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.ext
   const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id));
   t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = withMeals(t, routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, dayCaps(t))), t.options, wsChosen(t), removed))); }
 // Every day with stops gets a lunch and a dinner: food from the trip's options that nobody picked fills any gap, nearest first, using hours already loaded.
-function withMeals(t, days) { const used = new Set(days.flat().map(x => x.id)), removed = t.removed || [], wds = weekdaysOf({ days, start: t.start }), plan = TL.planStops(t.stops);
-  return TL.ensureMeals(days, t.options.filter(o => o.kind === 'food' && !used.has(o.id) && !removed.includes(o.id)), { openOf: (x, di) => { const w = realSpot(x) && isFinite(x.lat) ? weekOf(x, plan[di] || t.stops[0].id) : null; return w ? w[wds[di]] : undefined; } }).days; }
+function withMeals(t, days, skip) { const used = new Set(days.flat().map(x => x.id)), removed = t.removed || [], wds = weekdaysOf({ days, start: t.start }), plan = TL.planStops(t.stops);
+  return TL.ensureMeals(days, t.options.filter(o => o.kind === 'food' && !used.has(o.id) && !removed.includes(o.id)), { skip, openOf: (x, di) => { const w = realSpot(x) && isFinite(x.lat) ? weekOf(x, plan[di] || t.stops[0].id) : null; return w ? w[wds[di]] : undefined; } }).days; }
 // Stops closed on their planned day move to the nearest day they're open (only within the same city), using hours already loaded.
-function openOnly(t, days) { const plan = TL.planStops(t.stops), wds = days.map((_, di) => addDays(parseDate(t.start), di).getDay());
-  return t.stops.reduce((acc, s) => { const idx = days.map((_, di) => (plan[di] || t.stops[0].id) === s.id ? di : -1).filter(di => di >= 0);
+function openOnly(t, days, locked) { const plan = TL.planStops(t.stops), wds = days.map((_, di) => addDays(parseDate(t.start), di).getDay());
+  return t.stops.reduce((acc, s) => { const idx = days.map((_, di) => (plan[di] || t.stops[0].id) === s.id && !(locked && locked.has(di)) ? di : -1).filter(di => di >= 0);
     const sub = idx.map(di => acc[di]), moved = TL.openDays(sub, x => weekOf(x, s.id), idx.map(di => wds[di]));
     return moved === sub ? acc : acc.map((d, di) => idx.includes(di) ? moved[idx.indexOf(di)] : d); }, days); }
 const isMember = t => !!(LIVE && t.dbId && !t.isOwner);
@@ -1449,7 +1449,11 @@ $('#days').addEventListener('drop', e => { const d = e.target.closest('.day'); i
   const items = [...d.querySelectorAll('.item')].filter(x => x.dataset.id !== dragId); let idx = items.findIndex(x => e.clientY < x.getBoundingClientRect().top + x.offsetHeight/2); if (idx < 0) idx = items.length;
   moveStop(dragId, trip.days.findIndex(x => x.some(y => y.id === dragId)), +d.dataset.day, idx); });
 $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.hist.pop(); renderDays(); if (isMember(trip)) memberMove(trip); else if (LIVE) queueSave(trip); toast('Undone'); };
-$('#rebuild').onclick = () => { const all = trip.days.flat(); setDays(withMeals(trip, routeDays(trip, openOnly(trip, TL.buildStops(all, trip.stops))))); toast('Re-planned by distance'); };
+// Re-plan by distance: days that are mostly rest (over 90% accommodation, free time or family) are left alone, other days keep their
+// rest stops right after the stop they followed, and only the free time left on a day is filled.
+$('#rebuild').onclick = () => { const t = trip, p = TL.replanSplit(t.days, t.times, DAYWIN, t.days.map(() => 1)), lock = new Set(p.locked.flatMap((l, i) => l ? [i] : []));
+  const planned = routeDays(t, openOnly(t, TL.buildStops(p.pool, t.stops, p.caps), lock));
+  setDays(withMeals(t, TL.joinRest(planned, p, t.days), p.locked)); toast(lock.size ? `Re-planned by distance. ${lock.size} rest day${lock.size > 1 ? 's were' : ' was'} left as they are.` : 'Re-planned by distance'); };
 // Claude's ideas (Traveller Plus): up to 6 extra places that fit the finished plan, shown under the days.
 // Asked for only when the traveller presses the button (one Claude request), then kept on this device for the trip.
 let ideasFresh = false;
@@ -1483,14 +1487,14 @@ function paintRefine() { const b = $('#refine'); if (!b) return;
   b.hidden = !(apiSite() && LIVE && window.DB && DB.user && (PRICE || plusOn())); b.textContent = plusOn() ? 'Refine with Claude' : 'Refine with Claude (Plus)'; }
 $('#refine').onclick = async () => { const b = $('#refine'), note = $('#refineNote');
   if (!plusOn()) { toast('Refining with Claude is part of Traveller Plus'); location.hash = 'profile'; return; }
-  const plan = TL.planStops(trip.stops), okId = x => /^[A-Za-z0-9_.:-]{1,80}$/.test(String(x.id)) && Object.keys(KINDS).includes(x.kind) && isFinite(x.lat) && isFinite(x.lon);
-  if (!trip.days || !trip.days.length || trip.days.length > 31 || trip.days.some(d => d.length > 20 || !d.every(okId))) { toast('Claude can’t refine this itinerary. Try Re-plan instead.'); return; }
-  const days = trip.days.map((d, di) => ({city:plan[di] || trip.stops[0].id, items:d.map(x => ({id:String(x.id), name:x.name, kind:x.kind, lat:x.lat, lon:x.lon}))}));
+  const plan = TL.planStops(trip.stops), lockedD = TL.lockedDays(trip.days, trip.times, DAYWIN), okId = x => /^[A-Za-z0-9_.:-]{1,80}$/.test(String(x.id)) && Object.keys(KINDS).includes(x.kind) && isFinite(x.lat) && isFinite(x.lon);
+  if (!trip.days || !trip.days.length || trip.days.length > 31 || trip.days.some(d => d.length > 20 || !d.filter(TL.reviewable).every(okId))) { toast('Claude can’t refine this itinerary. Try Re-plan instead.'); return; }
+  const days = trip.days.map((d, di) => ({city:plan[di] || trip.stops[0].id, locked:lockedD[di], items:lockedD[di] ? [] : d.filter(TL.reviewable).map(x => ({id:String(x.id), name:x.name, kind:x.kind, lat:x.lat, lon:x.lon}))}));
   b.disabled = true; b.setAttribute('aria-busy', 'true'); note.hidden = false; note.textContent = 'Claude is refining your days…';
   try { const j = await claudePlus('refine', {days, mode:$('#itMode').value, tastes:tasteList(trip), group:groupOf(trip)});
     if (j && j.capped) { note.textContent = TL.CLAUDE_CAP_MSG; return; }
     if (!j || !Array.isArray(j.order)) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; return; }
-    setDays(TL.arrangeDays(trip.days, j.order));
+    setDays(TL.arrangeDays(trip.days, TL.refineOrder(trip.days, j.order, lockedD)));
     const tips = (j.notes || []).map((n, i) => n ? `Day ${i + 1}: ${n}` : '').filter(Boolean);
     note.textContent = 'Refined by Claude. Undo puts it back.' + (tips.length ? ' ' + tips.join(' ') : ''); toast('Refined by Claude');
   } catch (x) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; }

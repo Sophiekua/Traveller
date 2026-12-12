@@ -181,3 +181,12 @@ test('rest stops are timed by an end time, not a number of hours', () => {
   assert.match(read('index.html'), /id="tmEnd" type="time"/);
   assert.match(read('app.js'), /TL\.endToDur\(at, end\)/);
 });
+
+test('re-plan and refine leave rest days alone and keep rest stops after their activity', () => {
+  const app = read('app.js');
+  assert.match(app, /TL\.replanSplit\(t\.days/);
+  assert.match(app, /TL\.joinRest\(planned, p, t\.days\)/);
+  assert.match(app, /TL\.refineOrder\(trip\.days, j\.order, lockedD\)/);
+  assert.match(app, /TL\.routeKeepRest\(/);
+  assert.match(app, /locked:lockedD\[di\]/); // Claude is told which days are locked
+});
