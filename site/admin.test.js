@@ -172,3 +172,20 @@ test('migration: place edits are admin-only, validated, and never touch ownershi
   assert.match(sql, /security definer set search_path = ''/);
   assert.doesNotMatch(sql, /set\s+[^;]*\b(lat|lon|added_by|name_key|kind)\s*=/i, 'only card text fields are updated');
 });
+
+test('parseHash reads the tab and an optional search from the address; placeLink builds one for a report', () => {
+  assert.deepEqual(K.parseHash('#members'), { tab: 'members', q: '' });
+  assert.deepEqual(K.parseHash(''), { tab: 'overview', q: '' });
+  assert.deepEqual(K.parseHash('#nonsense'), { tab: 'overview', q: '' });
+  assert.deepEqual(K.parseHash('#places?q=Caf%C3%A9%20Lune'), { tab: 'places', q: 'Café Lune' });
+  assert.deepEqual(K.parseHash('#places?q=%E0%A4%A'), { tab: 'places', q: '' }, 'a broken search never throws');
+  assert.equal(K.parseHash('#places?q=' + 'x'.repeat(200)).q.length, 60, 'search is capped like the server');
+  assert.equal(K.placeLink('Café Lune & Co'), '#places?q=Caf%C3%A9%20Lune%20%26%20Co');
+  assert.equal(K.placeLink('  '), null, 'no name, no link');
+});
+
+test('page: a place report links to its card in the Places tab', () => {
+  const js = fs.readFileSync(path.join(__dirname, 'admin.js'), 'utf8');
+  assert.match(js, /K\.placeLink\(r\.place_name\)/); assert.match(js, /Edit this card/);
+  assert.match(js, /K\.parseHash\(location\.hash\)/);
+});

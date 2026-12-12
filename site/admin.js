@@ -99,6 +99,15 @@
       return { p: Number(f.id), n: String(f.name || '').trim(), a: t(f.area), c: t(f.cost), t: t(f.note), u: t(f.url), v: K.vibeList(f.vibes), l: f.listed === true };
     },
 
+    TABS: ['overview', 'members', 'reports', 'places', 'updates', 'admins', 'settings'],
+    // "#places?q=Café" opens the Places tab already searching for Café.
+    parseHash(h) {
+      const [t, qs = ''] = String(h || '').replace(/^#/, '').split('?'); let q = '';
+      const m = /(?:^|&)q=([^&]*)/.exec(qs); if (m) { try { q = decodeURIComponent(m[1]).slice(0, 60); } catch (e) { q = ''; } }
+      return { tab: K.TABS.includes(t) ? t : 'overview', q };
+    },
+    placeLink: name => { name = String(name || '').trim().slice(0, 60); return name ? '#places?q=' + encodeURIComponent(name) : null; },
+
     friendly(e) {
       const code = e && e.code, msg = String((e && e.message) || '');
       if (code === '42501') return 'Only admins can do that. Try signing in again.';
@@ -148,9 +157,10 @@ function start(K) {
   }
 
   // Tabs follow the URL hash, so the back button and links work.
-  const TABS = ['overview', 'members', 'reports', 'places', 'updates', 'admins', 'settings'], loaded = {};
+  const loaded = {};
   function tab() {
-    const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+    const { tab: t, q } = K.parseHash(location.hash);
+    if (t === 'places' && q && $('#plQ').value !== q) { $('#plQ').value = q; loaded.places = false; }
     document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== t; });
     document.querySelectorAll('[data-tab]').forEach(a => { if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (!loaded[t]) { loaded[t] = true; ({ overview, members, reports, places, updates, admins, settings })[t](); }
@@ -202,6 +212,7 @@ function start(K) {
       box.innerHTML = list.length ? list.map(r => `<li class="rep pop"><div class="rephd"><span class="pill${r.status === 'new' ? ' warn' : ''}">${E(K.reportStatus(r.status))}</span>
           <b>${E(RL(r.kind, r.category))}</b><span class="meta">${r.kind === 'place' ? `Place: ${E(r.place_name || 'unknown')}${r.place_id ? ` · id ${E(r.place_id)}` : ''}` : 'Site'}</span></div>
         <p class="repbody">${E(r.details)}</p>
+        ${r.kind === 'place' && K.placeLink(r.place_name) ? `<p><a class="btn small" href="${E(K.placeLink(r.place_name))}">Edit this card<span class="sr"> for ${E(r.place_name)}</span></a></p>` : ''}
         <p class="meta">From ${r.username ? `@${E(r.username)}` : 'a deleted account'} · ${E(K.ago(r.created_at))}${r.page ? ` · on ${E(r.page)}` : ''}</p>
         ${r.ua ? `<details class="meta"><summary>Device</summary>${E(r.ua)}</details>` : ''}
         <form class="row repform" data-rep="${E(r.id)}"><div><label for="rs-${E(r.id)}">Status</label><select id="rs-${E(r.id)}">${K.REPORT_STATUSES.map(s => `<option value="${s.id}"${s.id === r.status ? ' selected' : ''}>${s.label}</option>`).join('')}</select></div>
