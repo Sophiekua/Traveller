@@ -25,12 +25,12 @@ begin
 
   -- The admin sees activities only, and can edit them.
   update auth.cur set u = boss;
-  assert (select count(*) from public.admin_places('')) = 1, 'only activities and workshops are listed';
+  assert (select count(*) from public.admin_places('')) = 2, 'every kind is listed';
   assert (select count(*) from public.admin_places('soho')) = 1, 'search matches area';
   assert (select count(*) from public.admin_places('zzz')) = 0;
   pid := (select id from public.admin_places('') limit 1);
   perform public.admin_update_place(pid, '  Pottery night ', 'Shoreditch', '£45', null, 'https://example.com/p', array['Creative','Hands-on'], true);
-  select * into r from public.admin_places('pottery'); assert r.name = 'Pottery night' and r.area = 'Shoreditch' and r.note is null and r.listed and r.vibes = array['Creative','Hands-on'], 'edit saved';
+  select * into r from public.admin_places('pottery night'); assert r.name = 'Pottery night' and r.area = 'Shoreditch' and r.note is null and r.listed and r.vibes = array['Creative','Hands-on'], 'edit saved';
 
   -- Bad values are refused; nothing else about the place changes.
   begin perform public.admin_update_place(pid, ''); raise exception 'empty name'; exception when check_violation then null; end;
@@ -38,7 +38,8 @@ begin
   begin perform public.admin_update_place(pid, 'x', null, null, null, 'javascript:alert(1)'); raise exception 'js url'; exception when check_violation then null; end;
   begin perform public.admin_update_place(pid, 'x', null, null, null, null, array['<b>']); raise exception 'bad vibe'; exception when check_violation then null; end;
   begin perform public.admin_update_place(pid, 'x', null, null, repeat('x', 121)); raise exception 'long note'; exception when check_violation then null; end;
-  begin perform public.admin_update_place(2, 'Cafe renamed'); raise exception 'food edited'; exception when others then assert sqlstate = 'P0001', 'food refused'; end;
+  perform public.admin_update_place(2, 'Cafe Lune 2'); assert (select count(*) from public.admin_places('lune 2')) = 1, 'food cards are editable too';
+  begin perform public.admin_update_place(999, 'Nope'); raise exception 'missing'; exception when others then assert sqlstate = 'P0001', 'missing place refused'; end;
   raise notice 'admin_places: all checks passed';
 end $$;
 reset role;

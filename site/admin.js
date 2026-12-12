@@ -78,7 +78,7 @@
       const d = new Date(t); return `Shown until ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
     },
 
-    // Activity cards (public.places of kind activity/workshop). Limits mirror the table's checks; the database enforces them again.
+    // Place cards (public.places, any kind). Limits mirror the table's checks; the database enforces them again.
     urlOk: u => /^https:\/\/[^\s<>"']+$/.test(u) && u.length <= 298,
     vibeList: v => String(v || '').split(',').map(x => x.trim()).filter(Boolean),
     placeProblem({ name, area, cost, note, url, vibes } = {}) {
@@ -223,10 +223,10 @@ function start(K) {
   let found = [];
   async function places() {
     const q = $('#plQ').value.trim(), box = $('#plList');
-    $('#plCount').textContent = 'Loading activities…';
+    $('#plCount').textContent = 'Loading places…';
     try {
       found = await rpc('admin_places', { q });
-      $('#plCount').textContent = `${found.length}${found.length >= 100 ? '+' : ''} activit${found.length === 1 ? 'y' : 'ies'}${q ? ` matching “${q}”` : ''}.`;
+      $('#plCount').textContent = `${found.length}${found.length >= 100 ? '+' : ''} place${found.length === 1 ? '' : 's'}${q ? ` matching “${q}”` : ''}.`;
       box.innerHTML = found.length ? found.map(p => `<li class="rep"><form class="plform" data-pl="${E(p.id)}" novalidate>
         <div class="rephd"><b>${E(p.name)}</b><span class="meta">${E(p.city_id)} · ${E(p.kind)}</span></div>
         <div class="row"><div><label for="pn-${E(p.id)}">Name</label><input id="pn-${E(p.id)}" name="name" maxlength="80" required value="${E(p.name)}" autocomplete="off"></div>
@@ -237,7 +237,7 @@ function start(K) {
           <div><label for="pv-${E(p.id)}">Vibes <span class="meta">(comma separated)</span></label><input id="pv-${E(p.id)}" name="vibes" value="${E((p.vibes || []).join(', '))}" autocomplete="off"></div></div>
         <label class="check"><input id="pl-${E(p.id)}" name="listed" type="checkbox"${p.listed ? ' checked' : ''}> Suggest to travellers</label>
         <p class="msg" role="status" aria-live="polite"></p>
-        <button class="btn small" type="submit" aria-label="Save changes to ${E(p.name)}">Save</button></form></li>`).join('') : '<li class="meta">No activities found.</li>';
+        <button class="btn small" type="submit" aria-label="Save changes to ${E(p.name)}">Save</button></form></li>`).join('') : '<li class="meta">No places found.</li>';
     } catch (e) { box.innerHTML = ''; $('#plCount').textContent = K.friendly(e); }
   }
   $('#plForm').addEventListener('submit', e => { e.preventDefault(); places(); });
