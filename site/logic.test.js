@@ -2115,3 +2115,68 @@ test('rebuilding from the top picks keeps rest days and rest stops, and adds not
   assert.equal(all.includes('rb'), true); // back-to-accommodation survives
   const d = ids.findIndex(day => day.includes('rb')); assert.equal(ids[d][ids[d].indexOf('rb') - 1], 'tokyo-1'); // still after the stop it followed
 });
+
+// ---- Moving stops off days that run over their time limit ----
+const S = (id, lat = 35, lon = 139) => ({ id, name: id, kind: 'sight', lat, lon });
+const RB = (type, id) => ({ ...L.restStop(type, { lat: 35, lon: 139 }, []), id });
+const many = (p, n) => Array.from({ length: n }, (_, i) => S(p + (i + 1)));
+const ids = days => days.map(d => d.map(x => x.id));
+const base0 = { lat: 35, lon: 139 }, opts = (o = {}) => ({ bases: [base0, base0, base0], wins: [WIN, WIN, WIN], mode: 'walk', timesI: {}, plan: ['t', 't', 't'], ...o });
+
+test('dayEnd: estimated finish time of a day (90 min per stop, 2 hrs per rest stop, travel from the stay)', () => {
+  assert.equal(L.dayEnd(many('a', 2), base0, WIN, 'walk', {}), 570 + 180);
+  assert.equal(L.dayEnd([RB('back', 'r1')], base0, WIN, 'walk', {}), 570 + 120);
+  assert.equal(L.dayEnd(many('a', 1), base0, WIN, 'walk', { a1: { dur: 30 } }), 570 + 30);
+  assert.equal(L.dayEnd(many('a', 1), base0, WIN, 'walk', { a1: { at: 700 } }), 700 + 90); // a set start time is kept
+  assert.equal(L.dayEnd([], base0, WIN, 'walk', {}), 570); // nothing planned
+  assert.equal(L.dayEnd([S('far', 36, 139)], base0, WIN, 'walk', {}) > 570 + 90, true); // travel counts
+});
+test('shedOverrun: a day 45+ minutes over its limit gives stops to other days; 44 minutes over is left alone', () => {
+  const day = () => many('d', 8); // 8 x 90 = 720 min: ends at 1290
+  const win = end => [WIN[0], end], w3 = end => [win(end), WIN, WIN];
+  assert.equal(L.shedOverrun([day(), [], []], opts({ wins: w3(1246) })).moved, 0); // 44 minutes over
+  const r = L.shedOverrun([day(), [], []], opts({ wins: w3(1245) })); // exactly 45 over
+  assert.equal(r.moved >= 1, true);
+  assert.equal(L.dayEnd(r.days[0], base0, win(1245), 'walk', {}) - 1245 < 45, true);
+  assert.equal(r.days.flat().length, 8); // nothing lost or duplicated
+  assert.deepEqual(r.days.flat().map(x => x.id).sort(), day().map(x => x.id).sort());
+});
+test('shedOverrun: moves the last stops, spreads them out, and keeps every other day under the limit', () => {
+  const r = L.shedOverrun([many('a', 10), [], many('c', 2)], opts());
+  assert.equal(r.days.every((d, i) => L.dayEnd(d, base0, WIN, 'walk', {}) - WIN[1] < 45), true);
+  assert.deepEqual(ids(r.days)[0].slice(0, 5), ['a1', 'a2', 'a3', 'a4', 'a5']); // the early stops stay
+});
+test('shedOverrun: only moves to days in the same city', () => {
+  const r = L.shedOverrun([many('a', 10), [], []], opts({ plan: ['x', 'y', 'y'] }));
+  assert.equal(r.moved, 0); assert.equal(r.days[0].length, 10);
+});
+test('shedOverrun: locked and frozen days are never touched, as source or destination', () => {
+  const locked = [false, true, false], r = L.shedOverrun([many('a', 10), [RB('stay', 'r1')], []], opts({ locked, timesI: { r1: { dur: 690 } } }));
+  assert.deepEqual(ids(r.days)[1], ['r1']);
+  assert.equal(r.days[2].length > 0, true); // went to the open day instead
+  const f = L.shedOverrun([many('a', 10), [], []], opts({ frozen: [true, false, false] }));
+  assert.equal(f.moved, 0); // a past day is left as it was
+  const f2 = L.shedOverrun([many('a', 10), [], []], opts({ frozen: [false, true, true] }));
+  assert.equal(f2.moved, 0); // nowhere allowed to go
+});
+test('shedOverrun: a rest stop goes with the stop it followed', () => {
+  const day = [...many('a', 9), RB('back', 'rb')];
+  day.splice(9, 0); // rb is after a9
+  const r = L.shedOverrun([day, [], []], opts());
+  const d = r.days.findIndex(x => x.some(y => y.id === 'rb')), i = r.days[d].findIndex(y => y.id === 'rb');
+  assert.equal(r.days[d][i - 1].id, 'a9'); // still directly after a9
+  assert.equal(r.days.flat().filter(x => x.id === 'rb').length, 1);
+});
+test('shedOverrun: never moves rest stops on their own, or stops with a time you set', () => {
+  const rests = [RB('free', 'r1'), RB('free', 'r2'), RB('free', 'r3'), RB('free', 'r4'), RB('free', 'r5'), RB('free', 'r6')]; // 12 hrs of rest
+  const r = L.shedOverrun([rests, [], []], opts({ timesI: { r1: { dur: 690 } } }));
+  assert.equal(r.moved, 0);
+  const set = many('s', 10), ti = {}; set.forEach(x => { ti[x.id] = { at: 600 }; });
+  assert.equal(L.shedOverrun([set, [], []], opts({ timesI: ti })).moved, 0);
+});
+test('shedOverrun: respects canGo (e.g. closed days) and stops when nowhere fits, without looping', () => {
+  const r = L.shedOverrun([many('a', 10), [], []], opts({ canGo: () => false }));
+  assert.equal(r.moved, 0);
+  const full = L.shedOverrun([many('a', 10), many('b', 10), many('c', 10)], opts());
+  assert.equal(full.days.flat().length, 30); // everything is overfull: nothing lost
+});

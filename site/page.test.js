@@ -205,3 +205,11 @@ test('Rebuild itinerary (build) keeps rest days and rest stops', () => {
   const app = read('app.js');
   assert.match(app, /function build\(keepRemoved\)[\s\S]*TL\.replanSplit\(old, t\.times[\s\S]*TL\.joinRest\(planned, p, old\)/);
 });
+
+test('Re-plan and Rebuild move stops off days that run 45+ minutes over, leaving rest days and past days alone', () => {
+  const app = read('app.js');
+  assert.match(app, /function shedDays\(t, days, locked\)/);
+  assert.match(app, /frozen: days\.map\(\(_, di\) => addDays\(start, di\) < today\)/);
+  assert.match(app, /shedDays\(t, TL\.joinRest\(planned, p, t\.days\), p\.locked\)/); // Re-plan
+  assert.match(app, /shedDays\(t, p \? TL\.joinRest\(planned, p, old\) : planned/); // Rebuild
+});

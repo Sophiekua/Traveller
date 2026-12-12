@@ -1171,10 +1171,16 @@ function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.ext
   // Rebuilding keeps rest days locked and puts rest stops back after the stop they followed; only the picks fill the rest.
   const old = t.days && t.days.length === TL.planStops(t.stops).length ? t.days : null, p = old ? TL.replanSplit(old, t.times, DAYWIN, dayCaps(t)) : null, lock = new Set(p ? p.locked.flatMap((l, i) => l ? [i] : []) : []);
   const planned = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, p ? p.caps : dayCaps(t)), lock), t.options, wsChosen(t), removed));
-  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); t.days = withMeals(t, p ? TL.joinRest(planned, p, old) : planned, p ? p.locked : undefined); }
+  t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); const shed = shedDays(t, p ? TL.joinRest(planned, p, old) : planned, p ? p.locked : []); t.days = withMeals(t, shed.days, p ? p.locked : undefined); }
 // Lunch and dinner are placed among the places already in the day (a chosen food stop becomes lunch or dinner). Nothing the group didn't pick is ever added.
 function withMeals(t, days, skip) { const wds = weekdaysOf({ days, start: t.start }), plan = TL.planStops(t.stops);
   return TL.ensureMeals(days, [], { skip, openOf: (x, di) => { const w = realSpot(x) && isFinite(x.lat) ? weekOf(x, plan[di] || t.stops[0].id) : null; return w ? w[wds[di]] : undefined; } }).days; }
+// A day that would run 45+ minutes past its hours gives stops to other days of the same city (not locked or past days, not stops you timed).
+function shedDays(t, days, locked) { const plan = TL.planStops(t.stops), wds = weekdaysOf({ days, start: t.start }), cid = di => plan[di] || t.stops[0].id, start = parseDate(t.start);
+  return TL.shedOverrun(days, { bases: days.map((_, di) => baseFor(t, cid(di))), wins: days.map((_, di) => (t.times && t.times.d[di]) || DAYWIN), plan: days.map((_, di) => cid(di)),
+    mode: t.mode, timesI: (t.times && t.times.i) || {}, locked, frozen: days.map((_, di) => addDays(start, di) < today),
+    canGo: (x, di) => { const w = realSpot(x) && isFinite(x.lat) ? weekOf(x, cid(di)) : null, o = w ? w[wds[di]] : undefined; return !(Array.isArray(o) && !o.length); } }); }
+const movedNote = n => n ? ` ${n} stop${n > 1 ? 's were' : ' was'} moved off a day that ran too long.` : '';
 // Stops closed on their planned day move to the nearest day they're open (only within the same city), using hours already loaded.
 function openOnly(t, days, locked) { const plan = TL.planStops(t.stops), wds = days.map((_, di) => addDays(parseDate(t.start), di).getDay());
   return t.stops.reduce((acc, s) => { const idx = days.map((_, di) => (plan[di] || t.stops[0].id) === s.id && !(locked && locked.has(di)) ? di : -1).filter(di => di >= 0);
@@ -1458,7 +1464,8 @@ $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.his
 // rest stops right after the stop they followed, and only the free time left on a day is filled.
 $('#rebuild').onclick = () => { const t = trip, p = TL.replanSplit(t.days, t.times, DAYWIN, t.days.map(() => 1)), lock = new Set(p.locked.flatMap((l, i) => l ? [i] : []));
   const planned = routeDays(t, openOnly(t, TL.buildStops(p.pool, t.stops, p.caps), lock));
-  setDays(withMeals(t, TL.joinRest(planned, p, t.days), p.locked)); toast(lock.size ? `Re-planned by distance. ${lock.size} rest day${lock.size > 1 ? 's were' : ' was'} left as they are.` : 'Re-planned by distance'); };
+  const shed = shedDays(t, TL.joinRest(planned, p, t.days), p.locked); setDays(withMeals(t, shed.days, p.locked));
+  toast((lock.size ? `Re-planned by distance. ${lock.size} rest day${lock.size > 1 ? 's were' : ' was'} left as they are.` : 'Re-planned by distance.') + movedNote(shed.moved)); };
 // Claude's ideas (Traveller Plus): up to 6 extra places that fit the finished plan, shown under the days.
 // Asked for only when the traveller presses the button (one Claude request), then kept on this device for the trip.
 let ideasFresh = false;
