@@ -128,4 +128,4 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-Object.assign(module.exports, { handler, isPrivateIp, safeLookup, pageInfo, check });
+Object.assign(module.exports, { handler, isPrivateIp, safeLookup, pageInfo, check, fetchPage });

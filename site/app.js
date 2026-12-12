@@ -1553,6 +1553,7 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
     if (!point && !found) { const g = await geocode(c.id, `${name}, ${c.name}`); if (g) point = {lat:g.lat, lon:g.lon}; }
     const p = TL.cleanPlace({...(found || {}), name:(found && found.name) || name, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)), ...(point || {})}, c);
     const r = await DB.contributePlace({...p, vibes:TL.dbVibes(p.vibes), city_id:c.id, name_key:TL.placeKey(p.name).slice(0, 80), checked:found ? 'claude' : 'traveller'}); coinCheck();
+    if (apiSite() && ['activity', 'workshop'].includes(p.kind)) DB.token().then(t => t && fetch('/api/workshops', {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + t}, body:JSON.stringify({c:c.id, name:p.name})})).catch(() => {}); // find the workshops it runs, from its own website
     const added = photo && r.id != null && await growPhoto(r.id, photo); delete DBP[c.id]; delete PINFO[c.id];
     msg.textContent = (r.added ? `Added ${p.name} to ${c.name}.` : `${p.name} was already there, so we filled in what was missing.`) + (photo ? added ? ' Your photo is on its card.' : ' Your photo didn’t upload, so try again later.' : '') + ' Thanks for helping other travellers!';
     toast(`Added ${p.name}`); ['#grName', '#grLink', '#grWhere', '#grCost', '#grPhoto'].forEach(i => { $(i).value = ''; }); $('#grName').focus();

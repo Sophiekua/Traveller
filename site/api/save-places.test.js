@@ -57,3 +57,18 @@ test('rejects a body that is not a list', async () => {
   const { r } = await call({ rows: 'x' }); assert.equal(r.code, 400);
   const { r: r2 } = await call('{bad json'); assert.equal(r2.code, 400);
 });
+
+test('after saving, activities and workshops are checked for workshops, but eating places are not', async () => {
+  const act = ['Pasta class', 'workshop', 48.86, 2.33, '', null, null], food = ['Le Bistro', 'food', 48.86, 2.34, '', null, null];
+  const seen = []; const saved = global.fetch; global.fetch = async () => ({ ok: true, status: 200, json: async () => 2 });
+  const r = res();
+  try { await H.handler({ method: 'POST', headers: { authorization: TOKEN }, body: { rows: [row(act), row(food)] } }, r, { PLACES_KEY: KEY }, { workshops: async (c, keys) => { seen.push([c, keys]); } }); } finally { global.fetch = saved; }
+  assert.equal(r.code, 200); assert.deepEqual(seen, [['paris', ['pastaclass']]]);
+});
+
+test('a failing workshop check never stops places being saved', async () => {
+  const act = ['Pasta class', 'workshop', 48.86, 2.33, '', null, null]; const saved = global.fetch; global.fetch = async () => ({ ok: true, status: 200, json: async () => 1 });
+  const r = res();
+  try { await H.handler({ method: 'POST', headers: { authorization: TOKEN }, body: { rows: [row(act)] } }, r, { PLACES_KEY: KEY }, { workshops: async () => { throw new Error('boom'); } }); } finally { global.fetch = saved; }
+  assert.equal(r.code, 200); assert.equal(r.body.saved, 1);
+});
