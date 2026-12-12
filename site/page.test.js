@@ -191,6 +191,16 @@ test('re-plan and refine leave rest days alone and keep rest stops after their a
   assert.match(app, /locked:lockedD\[di\]/); // Claude is told which days are locked
 });
 
+test('planning never adds eating spots nobody picked, and cards show the shared average rating', () => {
+  const app = read('app.js');
+  assert.match(app, /TL\.ensureMeals\(days, \[\], \{/);
+  assert.doesNotMatch(app, /ensureMeals\(days, t\.options/);
+  assert.match(app, /const ratingChip = o =>/);
+  assert.equal((app.match(/\$\{ratingChip\(o\)\}/g) || []).length, 2); // option card and details
+  assert.match(app, /ratingChip\(x\) \+ priceBit/); // itinerary rows
+  assert.match(app, /const refreshInfo = cid =>/); // averages reload after someone rates
+});
+
 test('Rebuild itinerary (build) keeps rest days and rest stops', () => {
   const app = read('app.js');
   assert.match(app, /function build\(keepRemoved\)[\s\S]*TL\.replanSplit\(old, t\.times[\s\S]*TL\.joinRest\(planned, p, old\)/);
