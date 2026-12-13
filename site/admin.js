@@ -99,6 +99,7 @@
       return { p: Number(f.id), n: String(f.name || '').trim(), a: t(f.area), c: t(f.cost), t: t(f.note), u: t(f.url), v: K.vibeList(f.vibes), l: f.listed === true };
     },
 
+    hoursText: h => String(h || '').trim().slice(0, 300) || 'No opening hours saved yet.',
     TABS: ['overview', 'members', 'reports', 'places', 'updates', 'admins', 'settings'],
     // "#places?q=Café" opens the Places tab already searching for Café.
     parseHash(h) {
@@ -261,11 +262,13 @@ function start(K) {
         <div class="row"><div><label for="pt-${E(p.id)}">Note</label><input id="pt-${E(p.id)}" name="note" maxlength="120" value="${E(p.note || '')}" autocomplete="off"></div>
           <div><label for="pu-${E(p.id)}">Website <span class="meta">(https://)</span></label><input id="pu-${E(p.id)}" name="url" type="url" maxlength="298" value="${E(p.url || '')}" autocomplete="off"></div>
           <div><label for="pv-${E(p.id)}">Vibes <span class="meta">(comma separated)</span></label><input id="pv-${E(p.id)}" name="vibes" value="${E((p.vibes || []).join(', '))}" autocomplete="off"></div></div>
+        <p class="meta"><b>Opening hours:</b> ${E(K.hoursText(p.hours))}${p.found_website && !p.url ? `<br>Website found by lookup: ${E(p.found_website)}` : ''}</p>
         <label class="check"><input id="pl-${E(p.id)}" name="listed" type="checkbox"${p.listed ? ' checked' : ''}> Suggest to travellers</label>
         <p class="msg" role="status" aria-live="polite"></p>
         <button class="btn small" type="submit" aria-label="Save changes to ${E(p.name)}">Save</button></form></li>`).join('') : '<li class="meta">No places found.</li>';
     } catch (e) { box.innerHTML = ''; $('#plCount').textContent = K.friendly(e); }
   }
+  $('#plRefresh').addEventListener('click', places);
   $('#plForm').addEventListener('submit', e => { e.preventDefault(); places(); });
   $('#plList').addEventListener('submit', async e => {
     const f = e.target.closest('[data-pl]'); if (!f) return;
