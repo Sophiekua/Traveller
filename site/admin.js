@@ -108,6 +108,21 @@
     },
     placeLink: name => { name = String(name || '').trim().slice(0, 60); return name ? '#places?q=' + encodeURIComponent(name) : null; },
 
+    // Google audit button (Places tab): one plain sentence per result, and counts for the summary line.
+    auditLine(r) {
+      const name = r && r.name ? r.name : 'This place';
+      if (!r || !r.found) return r && r.error ? `${name}: Couldn’t check this one. Try again later.` : `${name}: No safe match on Google, so it was left alone.`;
+      if (r.closed) return `${name}: Google says it’s permanently closed. Check it, then unlist it if so.`;
+      const bits = [r.hours ? `hours ${r.hours}` : 'no opening hours on Google'];
+      if (r.moved >= 100) bits.push(`moved ${r.moved} m`);
+      return `${name}: ${bits.join(', ')}.`;
+    },
+    auditSummary(rs) {
+      const a = Array.isArray(rs) ? rs : [];
+      return { total: a.length, withHours: a.filter(r => r.found && !r.closed && r.hours).length, closed: a.filter(r => r.found && r.closed).length, unmatched: a.filter(r => !r.found).length };
+    },
+    auditFriendly: code => code === 429 ? 'The monthly limit for Google lookups has been reached.' : code === 503 ? 'Google lookups are switched off.' : code === 401 || code === 403 ? 'Only admins can do that. Try signing in again.' : 'Something went wrong. Please try again.',
+
     friendly(e) {
       const code = e && e.code, msg = String((e && e.message) || '');
       if (code === '42501') return 'Only admins can do that. Try signing in again.';
@@ -262,6 +277,26 @@ function start(K) {
     try { await rpc('admin_update_place', K.placeArgs(vals)); say(msg, 'Saved. Travellers will see the change.', true); f.querySelector('.rephd b').textContent = vals.name.trim(); }
     catch (x) { say(msg, K.friendly(x)); } finally { busy(f, false); }
   });
+
+  // Google audit: preview first (saves nothing), then save the same batch. The database backs every row up, so it can be undone.
+  let auditN = 5;
+  const auditRun = async dry => {
+    const msg = $('#auAudMsg'), out = $('#auOut'), { data } = await sb.auth.getSession();
+    if (!data.session) return say(msg, 'Sign in again.');
+    ['#auPrev', '#auSave'].forEach(i => { $(i).disabled = true; });
+    say(msg, dry ? 'Checking with Google…' : 'Saving…', true); out.innerHTML = '';
+    try {
+      const r = await fetch('/api/plus?do=audit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify({ n: auditN, dry: dry ? '1' : '0' }) });
+      if (!r.ok) { say(msg, K.auditFriendly(r.status)); return; }
+      const j = await r.json(), s = K.auditSummary(j.results);
+      if (j.done || !s.total) { say(msg, 'Every place has been checked. Nothing left.', true); return; }
+      out.innerHTML = j.results.map(x => `<li>${E(K.auditLine(x))}</li>`).join('');
+      say(msg, dry ? `Preview of ${s.total}: ${s.withHours} with hours, ${s.closed} closed, ${s.unmatched} left alone. Nothing saved yet.` : `Saved ${s.total} places.`, true);
+      $('#auSave').hidden = !dry;
+    } catch (e) { say(msg, K.auditFriendly(0)); } finally { $('#auPrev').disabled = false; $('#auSave').disabled = false; }
+  };
+  $('#auPrev').addEventListener('click', () => { auditN = Math.max(1, Math.min(20, parseInt($('#auN').value, 10) || 5)); auditRun(true); });
+  $('#auSave').addEventListener('click', () => auditRun(false));
 
   // Site updates: post one, see what's been posted, delete a mistake (two clicks, like removing an admin).
   async function updates() {
