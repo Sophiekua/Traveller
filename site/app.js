@@ -1327,7 +1327,7 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
        ${TL.isRest(x) ? '' : `<div class="ixp" id="${xid}"${open ? '' : ' hidden'}>${priceNote(t, x)}<span>${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${goingBits(x)}${started ? rateBits(x) : ''}</div>`}</li>`; }).join('') +
      (tl ? legRow(tl, outA ? outA.name : base.name) + (outA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${leaveBy != null ? E(T('day.leave', {name:depA.name, time:hm(Math.max(0, Math.floor(leaveBy / 15) * 15))})) : E(T('day.fly', {name:depA.name}))} · ${E(T(fl.dep.time ? 'day.flightAt' : 'day.flight', {time:fl.dep.time || ''}))}${fl.dep.flight ? ' ' + E(fl.dep.flight) : ''}</span></li>`
        : `<li class="base"><span aria-hidden="true">⌂</span><span class="bn">${E(T('day.baseIn', {name:base.name}))}</span></li>`) : '') +
-     `</ol>${d.length ? '' : inA || outA ? `<p class="meta">${T('day.travelDay')}</p>` : `<p class="meta">${T('day.free')}</p>`}` + (base && !isMember(t) ? `<div class="addm"><button class="addbtn" type="button" data-addday="${di}" aria-haspopup="dialog" aria-label="${E(T('rest.add', {n:di+1}))}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button></div>` : '') + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
+     `</ol>${d.length ? '' : inA || outA ? `<p class="meta">${T('day.travelDay')}</p>` : `<p class="meta">${T('day.free')}</p>`}` + (base ? `<div class="addm"><button class="addbtn" type="button" data-addday="${di}" aria-haspopup="dialog" aria-label="${E(T('rest.add', {n:di+1}))}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button></div>` : '') + '</section>'; }).join(''); renderBudBar(spendAll); renderBackups(t); applyView(t); renderIdeas(t); }
 // One "Add a stop" for the whole itinerary: back to options and votes, where places are picked.
 $('#itAdd').onclick = () => go('options');
 // The itinerary toolbar sticks below the header; it gets a backdrop once it is stuck so the days scroll under it cleanly.
@@ -1414,7 +1414,8 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; cons
 $('#addDlg').addEventListener('click', e => { const b = e.target.closest('[data-rest]'); if (!b || !trip) return;
   const [kind, di] = b.dataset.rest.split(','), d = +di; $('#addDlg').close();
   if (kind === 'more') { go('options'); return; }
-  const cid = TL.planStops(trip.stops)[d] || trip.stops[0].id, r = TL.restStop(kind, myBase(trip, cid), trip.days.flat().map(x => x.id)); if (!r || isMember(trip) || !trip.days[d]) return;
+  const cid = TL.planStops(trip.stops)[d] || trip.stops[0].id, r = TL.restStop(kind, myBase(trip, cid), trip.days.flat().map(x => x.id)); if (!r || !trip.days[d]) return;
+  if (isMember(trip)) { DB.addRest(trip.dbId, d, kind, r.lat, r.lon).then(days => { trip.hist.push(trip.days); trip.days = days; renderDays(); toast(T('rest.added', {name:r.name, n:d + 1})); }).catch(() => toast('That didn’t save. Try again.')); return; }
   setDays(trip.days.map((x, j) => j === d ? [...x, r] : x)); toast(T('rest.added', {name:r.name, n:d + 1})); });
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
   if (b.dataset.addday) { const d = +b.dataset.addday; $('#addTitle').textContent = T('rest.add', {n:d + 1});

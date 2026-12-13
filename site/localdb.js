@@ -135,6 +135,10 @@
         const byId = new Map(old.flat().map(x => [x.id, x])), want = order.flat();
         if (want.length !== byId.size || new Set(want).size !== want.length || !want.every(id => byId.has(id))) fail('Stops can only be moved. Ask the organiser to add or remove one.');
         t.days = order.map(d => d.map(id => copy(byId.get(id)))); t.updated_at = new Date().toISOString(); save(); return copy(t.days); },
+      async addRest(tripId, day, kind, lat, lon) { const t = inTrip(tripId, true), old = copy(t.days || []), names = { back: 'Back to accommodation', stay: 'Stay in accommodation', free: 'Free time', family: 'Visiting family' };
+        if (!Object.prototype.hasOwnProperty.call(names, kind) || !Number.isInteger(day) || day < 0 || day >= old.length || typeof lat !== 'number' || typeof lon !== 'number' || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) fail('That stop is not valid');
+        const used = new Set(old.flat().map(x => x.id)); let n = 1; while (used.has('rest-' + kind + '-' + n)) n++;
+        old[day].push({ id: 'rest-' + kind + '-' + n, name: names[kind], kind: 'rest', rest: true, lat, lon }); t.days = old; t.updated_at = new Date().toISOString(); save(); return copy(t.days); },
       async stays(tripId) { const u = me().id, t = s.trips.find(x => x.id === tripId);
         if (!t || (t.owner !== u && !s.members.some(m => m.trip_id === tripId && m.user_id === u))) return [];
         return copy((s.stays || []).filter(x => x.trip_id === tripId)); },
