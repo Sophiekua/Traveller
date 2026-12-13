@@ -62,6 +62,7 @@
     async removals(tripId) { return ok(await sb.from('removal_requests').select('item_id,requested_by').eq('trip_id', tripId)); },
     async askRemove(tripId, itemId) { return ok(await sb.from('removal_requests').upsert({ trip_id: tripId, item_id: itemId, requested_by: this.user.id }, { onConflict: 'trip_id,item_id,requested_by', ignoreDuplicates: true })); },
     async clearRemoval(tripId, itemId) { return ok(await sb.from('removal_requests').delete().eq('trip_id', tripId).eq('item_id', itemId)); },
+    async addRest(tripId, day, kind, lat, lon) { return ok(await sb.rpc('member_add_rest', { t: tripId, day, kind, lat, lon })); },
     async moveDays(tripId, order) { return ok(await sb.rpc('member_move_days', { t: tripId, ids: order })); },
     async stays(tripId) { return ok(await sb.from('trip_stays').select('trip_id,user_id,stop_id,text,lat,lon,label').eq('trip_id', tripId)) || []; },
     async setStay(tripId, stopId, v) { const text = String((v && v.text) || '').trim().slice(0, 120); if (!text) throw new Error('Type where you’re staying');

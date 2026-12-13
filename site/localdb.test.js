@@ -299,6 +299,27 @@ test('members can move stops but not add or remove them, and share where they ar
   await db.clearStay(t.id, 'rome'); assert.equal((await db.stays(t.id)).length, 1);
 });
 
+test('members can add rest stops (visiting family, free time...) but only the fixed kinds', async () => {
+  const st = memStore(), db = makeLocalDB(st);
+  await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
+  await db.signUp({ ...ACCT, email: 'c@example.com', username: 'outsider.c' }); await db.signOut();
+  await db.signUp(ACCT);
+  const t = await db.insertTrip({ city_id: 'rome', start_date: '2030-01-01', nights: 2, people: 2, prefs: {}, mode: 'walk', max_km: 5, options: [], days: [[{ id: 'a', name: 'A' }], [{ id: 'c', name: 'C' }]], guests: [], saved: false });
+  await db.invite(t.id, [memberId]); await db.signOut();
+  await db.signIn('c@example.com', ACCT.password);
+  await assert.rejects(db.addRest(t.id, 0, 'family', 41.9, 12.5), /Only people/);
+  await db.signOut();
+  await db.signIn('b@example.com', ACCT.password); await db.join(t.id);
+  const days = await db.addRest(t.id, 1, 'family', 41.9, 12.5);
+  assert.deepEqual(days[1][1], { id: 'rest-family-1', name: 'Visiting family', kind: 'rest', rest: true, lat: 41.9, lon: 12.5 });
+  assert.equal((await db.addRest(t.id, 1, 'family', 41.9, 12.5))[1][2].id, 'rest-family-2', 'ids stay unique');
+  await assert.rejects(db.addRest(t.id, 0, 'bogus', 41.9, 12.5), /not valid/);
+  await assert.rejects(db.addRest(t.id, 0, '__proto__', 41.9, 12.5), /not valid/);
+  await assert.rejects(db.addRest(t.id, 5, 'free', 41.9, 12.5), /not valid/);
+  await assert.rejects(db.addRest(t.id, 0, 'free', NaN, 12.5), /not valid/);
+  await assert.rejects(db.addRest(t.id, 0, 'free', 91, 12.5), /not valid/);
+});
+
 test('people check in a finished day; future days are refused; friends can read check-ins', async () => {
   const st = memStore(), db = makeLocalDB(st);
   await db.signUp({ ...ACCT, email: 'b@example.com', username: 'member.b' }); const memberId = db.user.id; await db.signOut();
