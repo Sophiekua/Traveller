@@ -46,6 +46,8 @@ function fromHtml(html, base) {
   return out;
 }
 
+// The website /api/details already saved for this place (a database read), so Geoapify is only asked when we have none.
+async function savedSite(c, k) { const rows = await S.rpc('place_details_get', { c, k }); return Array.isArray(rows) && rows[0] && rows[0].website || null; }
 async function geoSite(p) {
   if (!process.env.GEOAPIFY_KEY || !isFinite(p.lat) || !isFinite(p.lon)) return null;
   const r = await fetch(`https://api.geoapify.com/v2/place-details?lat=${p.lat}&lon=${p.lon}&features=details&lang=en&apiKey=${encodeURIComponent(process.env.GEOAPIFY_KEY)}`, { signal: AbortSignal.timeout(6000) });
@@ -73,6 +75,7 @@ async function find(p, deps = {}) {
   if (!eligible(p && p.kind)) return { workshops: [], checked: false };
   const get = deps.fetchPage || check.fetchPage;
   let site = ownSite(p.url) ? p.url : null;
+  if (!site && p.cid && p.name_key) { try { const w = await (deps.savedSite || savedSite)(p.cid, p.name_key); site = ownSite(w) ? w : null; } catch (e) { console.error('Saved site:', e && e.message); } }
   if (!site) { try { const w = await (deps.siteOf || geoSite)(p); site = ownSite(w) ? w : null; } catch (e) { console.error('Workshop site:', e && e.message); } }
   let down = false;
   if (site) {
@@ -103,7 +106,7 @@ async function run(city, keys, deps = {}) {
   let rows; try { rows = await rpc('places_to_check_workshops', { k: key, c: city, keys: ks }); } catch (e) { console.error('Workshops todo:', e && e.message); return; }
   if (!Array.isArray(rows)) return;
   await Promise.all(rows.slice(0, 5).map(async r => {
-    try { const f = await find({ ...r, city: (CITIES[city] && city.charAt(0).toUpperCase() + city.slice(1)) || city }, deps); if (f.checked) await rpc('place_set_workshops', { k: key, c: city, key: r.name_key, w: f.workshops }); }
+    try { const f = await find({ ...r, cid: city, city: (CITIES[city] && city.charAt(0).toUpperCase() + city.slice(1)) || city }, deps); if (f.checked) await rpc('place_set_workshops', { k: key, c: city, key: r.name_key, w: f.workshops }); }
     catch (e) { console.error('Workshops:', e && e.message); }
   }));
 }

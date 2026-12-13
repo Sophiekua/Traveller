@@ -108,6 +108,19 @@ async function saveToDb(id, rows) {
 }
 async function remember(deps, id, picks) { try { await (deps.save || saveToDb)(id, placeRowsFor(id, picks)); } catch (e) { console.error('Saving places:', e && e.message); } }
 
+// Each part of a city's list (food at a budget level, sights, shops, and every interest on its own) is saved once in our database and
+// reused by every other combination, so a new combination of interests only asks the outside services for what is new.
+// Only non-empty lists are saved; a saved part is checked again when read. Without the server key, nothing is saved or read.
+const okPart = v => Array.isArray(v) && v.length > 0 && v.length <= 40 && v.every(p => p && typeof p.name === 'string' && p.name.length <= 80 && num(p.lat) !== null && num(p.lon) !== null && typeof p.kind === 'string');
+async function dbPartGet(c, k) { if (!process.env.PLACES_KEY) return null; const S = require('./stripe.js'); return await S.rpc('search_part_get', { c, k }); }
+async function dbPartPut(c, k, v) { if (!process.env.PLACES_KEY) return; const S = require('./stripe.js'); await S.rpc('search_part_put', { k: S.serverKey(process.env), c, part: k, v }); }
+async function part(deps, id, name, make) {
+  try { const hit = await (deps.partGet || dbPartGet)(id, name); if (okPart(hit)) return hit; } catch (e) { console.error('Saved part:', e && e.message); }
+  const got = await make();
+  if (okPart(got)) { try { await (deps.partPut || dbPartPut)(id, name, got); } catch (e) { console.error('Saving part:', e && e.message); } }
+  return got;
+}
+
 async function handler(req, res, deps = {}) {
   const id = String((req.query && req.query.c) || ''), c = /^[a-z]{2,20}$/.test(id) && Object.prototype.hasOwnProperty.call(CITIES, id) ? CITIES[id] : null;
   if (!c) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'Unknown city' }); }
@@ -124,15 +137,15 @@ async function handler(req, res, deps = {}) {
   const wants = cleanInterests(req.query.i), level = /^[1-4]$/.test(String(req.query.p)) ? Number(req.query.p) : 0;
   const price = level && level <= 2 ? '&max_price=' + level : '';
   const [food, sights, shops, ...liked] = await Promise.all([
-    fk ? (async () => { const get = pr => getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=restaurant&sort=POPULARITY&limit=8${pr}&fields=fsq_place_id,name,latitude,longitude,categories`, fh).then(j => fromFoursquare(j, 'food'));
-      try { const got = await get(price); return price && got.length < 3 ? await get('') : got; } catch (e) { console.error('Foursquare:', e.message); return []; } })() : [],
-    gk ? getJSON(`${GEO}?categories=tourism.sights,tourism.attraction,entertainment.museum,entertainment.zoo,entertainment.aquarium,heritage,leisure.park&filter=circle:${lon},${lat},8000&bias=proximity:${lon},${lat}&limit=200&lang=en&apiKey=${encodeURIComponent(gk)}`)
-      .then(fromGeoapify, e => (console.error('Geoapify:', e.message), [])) : [],
+    fk ? part(deps, id, 'food' + (price ? level : 0), async () => { const get = pr => getJSON(`${FSQ}?ll=${lat},${lon}&radius=8000&query=restaurant&sort=POPULARITY&limit=8${pr}&fields=fsq_place_id,name,latitude,longitude,categories`, fh).then(j => fromFoursquare(j, 'food'));
+      try { const got = await get(price); return price && got.length < 3 ? await get('') : got; } catch (e) { console.error('Foursquare:', e.message); return []; } }) : [],
+    gk ? part(deps, id, 'sights', () => getJSON(`${GEO}?categories=tourism.sights,tourism.attraction,entertainment.museum,entertainment.zoo,entertainment.aquarium,heritage,leisure.park&filter=circle:${lon},${lat},8000&bias=proximity:${lon},${lat}&limit=200&lang=en&apiKey=${encodeURIComponent(gk)}`)
+      .then(fromGeoapify, e => (console.error('Geoapify:', e.message), []))) : [],
     // Shops, spas and workshops are thin in popular lists, so every trip gets a few of each.
-    fk ? Promise.all(EXTRA_KINDS.map(([kind, queries]) => Promise.all(queries.map(q => getJSON(`${FSQ}?ll=${lat},${lon}&radius=10000&query=${encodeURIComponent(q)}&sort=RELEVANCE&limit=6&fields=fsq_place_id,name,latitude,longitude,categories`, fh)
-      .then(j => fromFoursquare(j, null).filter(p => p.kind === kind), e => (console.error('Foursquare ' + q + ':', e.message), [])))).then(lists => mix(lists[0], lists[1] || []).slice(0, 3)))).then(l => l.flat()) : [],
-    ...wants.map(k => fk ? getJSON(`${FSQ}?ll=${lat},${lon}&radius=10000&query=${encodeURIComponent(INTERESTS[k])}&sort=RELEVANCE&limit=4${/restaurant/.test(INTERESTS[k]) ? price : ''}&fields=fsq_place_id,name,latitude,longitude,categories`,
-      fh).then(j => fromFoursquare(j, null), e => (console.error('Foursquare ' + k + ':', e.message), [])) : []),
+    fk ? part(deps, id, 'shops', () => Promise.all(EXTRA_KINDS.map(([kind, queries]) => Promise.all(queries.map(q => getJSON(`${FSQ}?ll=${lat},${lon}&radius=10000&query=${encodeURIComponent(q)}&sort=RELEVANCE&limit=6&fields=fsq_place_id,name,latitude,longitude,categories`, fh)
+      .then(j => fromFoursquare(j, null).filter(p => p.kind === kind), e => (console.error('Foursquare ' + q + ':', e.message), [])))).then(lists => mix(lists[0], lists[1] || []).slice(0, 3)))).then(l => l.flat())) : [],
+    ...wants.map(k => fk ? part(deps, id, 'i:' + k + (/restaurant/.test(INTERESTS[k]) && price ? ':' + level : ''), () => getJSON(`${FSQ}?ll=${lat},${lon}&radius=10000&query=${encodeURIComponent(INTERESTS[k])}&sort=RELEVANCE&limit=4${/restaurant/.test(INTERESTS[k]) ? price : ''}&fields=fsq_place_id,name,latitude,longitude,categories`,
+      fh).then(j => fromFoursquare(j, null), e => (console.error('Foursquare ' + k + ':', e.message), []))) : []),
   ]);
   // Interest picks first so the group's tastes survive the cap; the app ranks them all again for the group.
   const base = mix(sights, food), seen = new Set(), picks = [...liked.flat(), ...base.slice(0, 8), ...shops, ...base.slice(8)].filter(p => { const k = p.name.toLowerCase(); return seen.has(k) ? false : seen.add(k); }).slice(0, 28);
@@ -142,4 +155,4 @@ async function handler(req, res, deps = {}) {
 }
 
 module.exports = handler;
-Object.assign(module.exports, { handler, placeRowsFor, CITIES, fromFoursquare, fromGeoapify, mix, cleanQuery, cleanInterests, cleanCharge, kindOf, cleanName, isNonActivity });
+Object.assign(module.exports, { handler, okPart, placeRowsFor, CITIES, fromFoursquare, fromGeoapify, mix, cleanQuery, cleanInterests, cleanCharge, kindOf, cleanName, isNonActivity });
