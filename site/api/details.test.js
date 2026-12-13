@@ -24,7 +24,7 @@ test('handler answers with details and caches them', async () => {
   const r = await call({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { features: [{ properties: { name: 'Louvre', website: 'https://www.louvre.fr/' } }] });
   assert.equal(r.code, 200);
   assert.deepEqual(r.body, { website: 'https://www.louvre.fr/' });
-  assert.match(r.h['Cache-Control'], /s-maxage=2592000/);
+  assert.match(r.h['Cache-Control'], /s-maxage=\d+/);
   assert.equal((await call({ c: 'paris', lat: '40', lon: '2', n: 'Louvre' }, null)).code, 400);
   assert.equal((await call({ c: 'paris', lat: '48.86', lon: '2.33', n: '' }, null)).code, 400);
 });
@@ -76,4 +76,13 @@ test('fromDetails keeps long opening hours (split lunch and dinner services) up 
   assert.equal(D.fromDetails(j, 'Trattoria Roma').hours, h);
   const j2 = { features: [{ properties: { name: 'Trattoria Roma', opening_hours: 'x'.repeat(301) } }] };
   assert.equal(D.fromDetails(j2, 'Trattoria Roma').hours, undefined);
+});
+
+test('answers without opening hours are only cached briefly, so hours added later (admin Google audit) show up', async () => {
+  const none = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { row: { hours: '', website: 'https://www.louvre.fr/' } });
+  assert.match(none.r.h['Cache-Control'], /s-maxage=300\b/);
+  const have = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { row: { hours: 'Tu-Su 09:00-18:00' } });
+  assert.match(have.r.h['Cache-Control'], /s-maxage=86400\b/);
+  const fresh = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { answer: { features: [] } });
+  assert.match(fresh.r.h['Cache-Control'], /s-maxage=300\b/);
 });

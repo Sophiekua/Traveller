@@ -1,6 +1,6 @@
 // GET /api/details?c=<city>&lat=&lon=&n=<name>: website, opening hours and phone for a place, from Geoapify (OpenStreetMap).
 // With b=1 (a place people book: classes, tours, tables), its website is opened safely (see check-link.js) to find the booking page.
-// Only answers when the place found at that spot has the same name, so we never show another place's details. Cached 30 days.
+// Only answers when the place found at that spot has the same name, so we never show another place's details. Cached a day (5 minutes when there are no hours yet, so hours added later by the admin audit appear soon).
 const { CITIES } = require('./places.js');
 const { placeKey } = require('../logic.js');
 
@@ -29,6 +29,7 @@ const clean = d => { const o = {}; if (!d || typeof d !== 'object') return o;
 async function dbGet(c, k) { if (!process.env.PLACES_KEY) return null; const S = require('./stripe.js'), rows = await S.rpc('place_details_get', { c, k }); return Array.isArray(rows) ? rows[0] || null : null; }
 async function dbPut(c, k, d) { if (!process.env.PLACES_KEY) return; const S = require('./stripe.js'); await S.rpc('place_details_put', { k: S.serverKey(process.env), c, key: k, d }); }
 
+const cacheFor = out => `public, s-maxage=${out.hours ? 86400 : 300}, stale-while-revalidate=${out.hours ? 86400 : 60}`;
 async function handler(req, res, deps = {}) {
   const q = req.query || {}, id = String(q.c || ''), name = String(q.n || '').trim().slice(0, 80);
   const fail = (code, error) => { res.setHeader('Cache-Control', 'no-store'); return res.status(code).json({ error }); };
@@ -41,15 +42,15 @@ async function handler(req, res, deps = {}) {
   let row = null; try { row = key ? await (deps.cacheGet || dbGet)(id, key) : null; } catch (e) { row = null; }
   if (row && typeof row === 'object') {
     const out = clean(row); await bookingLink(out, q, name, deps);
-    res.setHeader('Cache-Control', 'public, s-maxage=2592000, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', cacheFor(out));
     return res.status(200).json(out);
   }
   if (!process.env.GEOAPIFY_KEY) return fail(503, 'Details are off');
   try {
     const r = await fetch(`https://api.geoapify.com/v2/place-details?lat=${lat}&lon=${lon}&features=details&lang=en&apiKey=${encodeURIComponent(process.env.GEOAPIFY_KEY)}`, { signal: AbortSignal.timeout(6000) });
     if (!r.ok) throw new Error('Upstream ' + r.status);
-    res.setHeader('Cache-Control', 'public, s-maxage=2592000, stale-while-revalidate=86400');
     const out = fromDetails(await r.json(), name);
+    res.setHeader('Cache-Control', cacheFor(out));
     if (key) { try { await (deps.cachePut || dbPut)(id, key, { ...out }); } catch (e) { console.error('Saving details:', e && e.message); } }
     await bookingLink(out, q, name, deps);
     return res.status(200).json(out);
