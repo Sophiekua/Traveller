@@ -1235,7 +1235,7 @@ function faresFor(cid) { if (FARES_CITY[cid]) return FARES_CITY[cid];
 // Details (website, opening hours) from Geoapify / OpenStreetMap, for places with real coordinates and no website yet.
 // Places people usually book ahead: their own site is read for a Book link.
 const BOOKABLE = new Set(['workshop', 'activity', 'sight', 'beauty', 'food']);
-const realSpot = o => o.exact || o.src === 'db' || (o.source && /Foursquare|OpenStreetMap/.test(o.source[0]));
+const realSpot = o => TL.realCoords(o);
 const detKey = (o, cid) => `${cid}|${o.name}|${o.lat.toFixed(4)},${o.lon.toFixed(4)}`;
 // Opening hours we already have for a place, without asking the server (cards on the options page).
 // Cards ask for their hours as they appear (a few at a time), then show them in place when they arrive.
