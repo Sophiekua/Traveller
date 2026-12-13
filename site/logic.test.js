@@ -2180,3 +2180,14 @@ test('shedOverrun: respects canGo (e.g. closed days) and stops when nowhere fits
   const full = L.shedOverrun([many('a', 10), many('b', 10), many('c', 10)], opts());
   assert.equal(full.days.flat().length, 30); // everything is overfull: nothing lost
 });
+
+test('locationKnown and realCoords: places from our database or other travellers never say "To confirm"', () => {
+  assert.equal(L.locationKnown({ src: 'db', lat: 1, lon: 2 }), true);
+  assert.equal(L.locationKnown({ src: 'community', lat: 1, lon: 2 }), true);
+  assert.equal(L.locationKnown({ src: 'list', lat: 1, lon: 2 }), false, 'a pasted list item with a guessed spot still needs confirming');
+  assert.equal(L.locationKnown({ src: 'community', name: 'x' }), false, 'no coordinates');
+  assert.equal(L.locationKnown({ src: 'list', where: 'Shibuya' }), true);
+  assert.equal(L.realCoords({ src: 'community', lat: 1, lon: 2 }), true, 'so their hours are looked up');
+  assert.equal(L.realCoords({ src: 'list', where: 'Shibuya', lat: 1, lon: 2 }), false, 'a typed area is not a map spot');
+  assert.equal(L.realCoords({ exact: true, lat: 1, lon: 2 }), true);
+});
