@@ -63,7 +63,9 @@ async function handler(req, res, deps = {}) {
   for (const place of rows) {
     try {
       const g = pick(await search(place, env.GOOGLE_PLACES_KEY), place);
-      if (!g) { results.push({ id: place.id, name: place.name, found: false }); continue; }
+      if (!g) { // checked, nothing to save: marking it (an empty backup row, no changes) keeps the next batch from picking it again
+        if (!dry) await rpc('places_audit_apply', { k, p: place.id, h: null, la: null, lo: null, gid: '' }, null);
+        results.push({ id: place.id, name: place.name, found: false }); continue; }
       const o = proposal(g, place);
       if (!dry) await rpc('places_audit_apply', { k, p: place.id, h: o.hours, la: o.lat, lo: o.lon, gid: o.gid }, null);
       results.push({ id: place.id, found: true, ...o });
