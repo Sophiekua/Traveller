@@ -212,3 +212,26 @@ test('auditFriendly gives a plain reason for each failure', () => {
   assert.match(K.auditFriendly(403), /admins/i);
   assert.match(K.auditFriendly(500), /try again/i);
 });
+
+test('hoursText shows saved opening hours, or says none are saved', () => {
+  assert.equal(K.hoursText('Mo-Fr 09:00-17:00; Sa 10:00-14:00'), 'Mo-Fr 09:00-17:00; Sa 10:00-14:00');
+  assert.equal(K.hoursText('  '), 'No opening hours saved yet.');
+  assert.equal(K.hoursText(null), 'No opening hours saved yet.');
+  assert.equal(K.hoursText('x'.repeat(400)).length, 300, 'capped like the database');
+});
+
+test('page: the Places tab has a Refresh button that reloads from the database and cards show opening hours', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8'), js = fs.readFileSync(path.join(__dirname, 'admin.js'), 'utf8');
+  assert.match(html, /<button[^>]*id="plRefresh"[^>]*>Refresh<\/button>/);
+  assert.match(js, /\$\('#plRefresh'\)\.addEventListener\('click', places\)/);
+  assert.match(js, /K\.hoursText\(p\.hours\)/);
+});
+
+test('migration: admin_places also returns saved hours, still admin-only', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261213140000_admin_places_hours.sql'), 'utf8');
+  assert.match(sql, /drop function if exists public\.admin_places\(text\)/);
+  assert.ok(sql.indexOf('private.need_admin()') > 0 && sql.indexOf('private.need_admin()') < sql.indexOf('return query'));
+  assert.match(sql, /hours text/); assert.match(sql, /private\.place_details/);
+  assert.match(sql, /revoke execute on function public\.admin_places\(text\) from public, anon/);
+  assert.match(sql, /grant execute on function public\.admin_places\(text\) to authenticated/);
+});
