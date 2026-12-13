@@ -264,3 +264,44 @@ test('fromFoursquare skips non-activities and cleans names', () => {
   ] }, null);
   assert.deepEqual(out.map(p => p.name), ['Café De Flore']);
 });
+
+// ---- fewer outside calls: each part of a city's list is saved once and reused by every other combination ----
+async function suggest(query, deps) {
+  const saved = global.fetch, fk = process.env.FOURSQUARE_KEY, gk = process.env.GEOAPIFY_KEY, urls = [];
+  process.env.FOURSQUARE_KEY = 'k'; process.env.GEOAPIFY_KEY = 'g';
+  global.fetch = async u => { urls.push(String(u)); const n = urls.length;
+    const q = decodeURIComponent((/query=([^&]*)/.exec(String(u)) || [])[1] || ''), cat = /boutique|^market/.test(q) ? 'Boutique' : /spa|massage/.test(q) ? 'Day Spa' : /cooking|craft/.test(q) ? 'Cooking School' : /museum/.test(q) ? 'Museum' : 'Restaurant';
+    return { ok: true, status: 200, json: async () => String(u).includes('geoapify') ? { features: [{ properties: { name: 'Old Fort', lat: 41.9, lon: 12.5, categories: ['tourism.sights'], datasource: { raw: { osm_type: 'n', osm_id: 1 } } } }] } : { results: [{ fsq_place_id: 'p' + n, name: 'Place ' + n, latitude: 41.9, longitude: 12.5, categories: [{ name: cat }] }] } }; };
+  const r = res();
+  try { await P.handler({ query }, r, deps); }
+  finally { global.fetch = saved; if (fk === undefined) delete process.env.FOURSQUARE_KEY; else process.env.FOURSQUARE_KEY = fk; if (gk === undefined) delete process.env.GEOAPIFY_KEY; else process.env.GEOAPIFY_KEY = gk; }
+  return { r, urls };
+}
+const memory = () => { const m = new Map(); return { m, partGet: async (c, k) => m.get(c + '|' + k) || null, partPut: async (c, k, v) => { m.set(c + '|' + k, v); }, save: async () => {} }; };
+
+test('a second request for the same city with other interests only asks for the interests it has not seen', async () => {
+  const deps = memory();
+  const first = await suggest({ c: 'rome', i: 'museums' }, deps);
+  assert.ok(first.urls.length >= 9, 'first request fetches food, sights, shops and the interest');
+  const second = await suggest({ c: 'rome', i: 'museums,spa' }, deps);
+  assert.equal(second.urls.length, 1, 'only the new interest (spa) is fetched');
+  assert.match(decodeURIComponent(second.urls[0]), /query=.*(spa|massage)/i);
+  const third = await suggest({ c: 'rome', i: 'spa' }, deps);
+  assert.equal(third.urls.length, 0, 'everything is already saved');
+  assert.equal(third.r.code, 200); assert.ok(third.r.body.picks.length > 0);
+});
+
+test('parts that came back empty are not saved, and a broken saved part is ignored', async () => {
+  const deps = memory(); deps.m.set('rome|sights', [{ nope: 1 }]);
+  const a = await suggest({ c: 'rome' }, deps);
+  assert.ok(a.urls.some(u => u.includes('geoapify')), 'a saved part that is not a list of places is fetched again');
+  assert.ok([...deps.m.values()].every(v => Array.isArray(v) && v.length), 'nothing empty is saved');
+});
+
+test('a different budget level only re-asks for food, not sights or shops', async () => {
+  const deps = memory();
+  await suggest({ c: 'rome', p: '1' }, deps);
+  const again = await suggest({ c: 'rome', p: '3' }, deps);
+  assert.ok(again.urls.length >= 1 && again.urls.length <= 2, String(again.urls.length));
+  assert.ok(again.urls.every(u => u.includes('query=restaurant')));
+});

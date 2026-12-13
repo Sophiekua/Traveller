@@ -130,3 +130,14 @@ test('an unreadable website never lets Claude save links on another site', async
   const ask = async () => ({ site: 'https://evil.example/', workshops: [{ name: 'Evil class', url: 'https://evil.example/c' }] });
   assert.deepEqual((await W.find({ name: 'Cook School', kind: 'workshop', url: SITE }, { fetchPage: blocked, ask })).workshops, []);
 });
+
+test('find reads the website already saved by /api/details before asking Geoapify again', async () => {
+  const calls = [];
+  const fetchPage = async () => ({ status: 200, headers: { 'content-type': 'text/html' }, body: '<a href="/classes/pottery">Pottery workshop</a>' });
+  const r = await W.find({ name: 'Cook School', kind: 'workshop', lat: 1, lon: 2, cid: 'rome', name_key: 'cookschool' }, { fetchPage, savedSite: async (c, k) => (calls.push('saved:' + c + ':' + k), SITE), siteOf: async () => { calls.push('geo'); return null; } });
+  assert.deepEqual(calls, ['saved:rome:cookschool'], 'Geoapify not called');
+  assert.equal(r.checked, true);
+  const none = await W.find({ name: 'Cook School', kind: 'workshop', lat: 1, lon: 2, cid: 'rome', name_key: 'cookschool' }, { fetchPage, savedSite: async () => null, siteOf: async () => { calls.push('geo'); return SITE; } });
+  assert.ok(calls.includes('geo'), 'no saved website: Geoapify is still asked');
+  assert.equal(none.checked, true);
+});
