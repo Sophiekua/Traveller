@@ -41,7 +41,7 @@ const ICON_PATHS = {
   list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   people:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/>',
-  chev:'<path d="M6 9l6 6 6-6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', chev:'<path d="M6 9l6 6 6-6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   route:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>', check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   slides:'<rect x="3" y="5" width="5" height="14" rx="1.5"/><rect x="9.5" y="5" width="5" height="14" rx="1.5"/><rect x="16" y="5" width="5" height="14" rx="1.5"/>',
   oneday:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16M9 13h6"/>', alldays:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>',
@@ -1167,10 +1167,10 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
 
 /* ---------- itinerary ---------- */
 function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), removed = keepRemoved ? (t.removed || []) : [];
-  const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id));
-  // Rebuilding keeps rest days locked and puts rest stops back after the stop they followed; only the picks fill the rest.
+  // Rebuilding keeps locked and rest days as they are and puts rest stops back after the stop they followed; only the picks fill the rest.
   const old = t.days && t.days.length === TL.planStops(t.stops).length ? t.days : null, p = old ? TL.replanSplit(old, t.times, DAYWIN, dayCaps(t)) : null, lock = new Set(p ? p.locked.flatMap((l, i) => l ? [i] : []) : []);
-  const planned = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, p ? p.caps : dayCaps(t)), lock), t.options, wsChosen(t), removed));
+  const kept = p ? TL.keptOnLocked(old, p.locked) : new Set(), top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id) && !kept.has(o.id));
+  const planned = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()).filter(o => !kept.has(o.id)), t.stops, p ? p.caps : dayCaps(t)), lock), t.options, wsChosen(t), removed));
   t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); const shed = shedDays(t, p ? TL.joinRest(planned, p, old) : planned, p ? p.locked : []); t.days = withMeals(t, shed.days, p ? p.locked : undefined); }
 // Lunch and dinner are placed among the places already in the day (a chosen food stop becomes lunch or dinner). Nothing the group didn't pick is ever added.
 function withMeals(t, days, skip) { const wds = weekdaysOf({ days, start: t.start }), plan = TL.planStops(t.stops);
@@ -1311,7 +1311,7 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
     const wds = weekdaysOf(t), weeks = d.map(x => TL.isRest(x) ? null : weekOf(x, cid)), meals = TL.mealOf(d, (x, i) => weeks[i] ? weeks[i][wds[di]] : undefined), tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map((x, i) => ({...(TL.isRest(x) ? {dur:120} : {}), ...((t.times && t.times.i[x.id]) || {}), ...(weeks[i] ? {open: weeks[i][wds[di]]} : {}), ...(meals[i] ? {meal: meals[i]} : {})})), mins, win[1], tl ? tl.mins : 0, landed != null), canT = canTime(t);
     return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 class="dh" id="dh${di}"><span class="dn">${T('day.n', {n:di+1})}</span> <span class="dd">${dayStr(addDays(start,di))}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''}</span></h3>` +
-     `<div class="dtools">${canT ? `<button class="chipb dr" type="button" data-dr="${di}" aria-label="${E(T('day.hoursAria', {n:di+1, from:hm(win[0]), to:hm(win[1])}))}">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? T('day.editCheckin') : T('day.checkin')}<span class="sr"> ${T('day.forDay', {n:di+1})}</span></button>` : ''}` +
+     `<div class="dtools">${canT ? `<button class="chipb lk" type="button" data-lock="${di}" aria-pressed="${!!(t.times && t.times.k && t.times.k.includes(di))}" aria-label="${E(T('day.lockAria', {n:di+1}))}">${ico('lock')}${T(t.times && t.times.k && t.times.k.includes(di) ? 'day.locked' : 'day.lock')}</button><button class="chipb dr" type="button" data-dr="${di}" aria-label="${E(T('day.hoursAria', {n:di+1, from:hm(win[0]), to:hm(win[1])}))}">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? T('day.editCheckin') : T('day.checkin')}<span class="sr"> ${T('day.forDay', {n:di+1})}</span></button>` : ''}` +
      ((sp => { spendAll += sp; return `<p class="dsum">${d.length > 1 || base ? `<span>${ico('route')}${T('time.min', {n:tMins})}<span class="sr"> ${T('day.travelling')}</span></span>` : ''}<span>${ico('coin')}~${M(sp)}<span class="sr"> ${T('price.plain')}</span></span></p></div>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
      (tms.over && d.length ? `<p class="meta tight" style="margin:-4px 0 8px">${T('day.runs', {end:hm(tms.end % 1440), limit:hm(win[1])})}</p>` : '') + '<ol>' +
      (inA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${E(T(fl.arr.time ? 'day.landAt' : 'day.land', {name:arrA.name, code:arrA.code, time:fl.arr.time || ''}))}${fl.arr.flight ? ' · ' + E(fl.arr.flight) : ''}</span></li>`
@@ -1472,7 +1472,7 @@ $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.his
 $('#rebuild').onclick = () => { const t = trip, p = TL.replanSplit(t.days, t.times, DAYWIN, t.days.map(() => 1)), lock = new Set(p.locked.flatMap((l, i) => l ? [i] : []));
   const planned = routeDays(t, openOnly(t, TL.buildStops(p.pool, t.stops, p.caps), lock));
   const shed = shedDays(t, TL.joinRest(planned, p, t.days), p.locked); setDays(withMeals(t, shed.days, p.locked));
-  toast((lock.size ? `Re-planned by distance. ${lock.size} rest day${lock.size > 1 ? 's were' : ' was'} left as they are.` : 'Re-planned by distance.') + movedNote(shed.moved)); };
+  toast((lock.size ? `Re-planned by distance. ${lock.size} locked or rest day${lock.size > 1 ? "s were" : " was"} left as they are.` : 'Re-planned by distance.') + movedNote(shed.moved)); };
 // Claude's ideas (Traveller Plus): up to 6 extra places that fit the finished plan, shown under the days.
 // Asked for only when the traveller presses the button (one Claude request), then kept on this device for the trip.
 let ideasFresh = false;
@@ -1574,6 +1574,10 @@ const toHHMM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m %
 const fromHHMM = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 const durTxt = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m >= 120 ? 's' : ''}${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
 let tmNow = null;
+// Lock a day: Re-plan, Rebuild and Refine with Claude leave it exactly as it is. Owner only (same as day hours); saved with the trip's times.
+document.addEventListener('click', e => { const b = e.target.closest('[data-lock]'); if (!b || !trip || !canTime(trip)) return; const t = trip, di = +b.dataset.lock;
+  t.times = TL.cleanTimes(TL.toggleLock(t.times, di), t.days.length); const on = !!(t.times.k && t.times.k.includes(di)); renderDays(); if (LIVE && t.dbId) queueSave(t);
+  toast(T(on ? 'day.lockOn' : 'day.lockOff', {n:di + 1})); const nb = $(`[data-lock="${di}"]`); nb && nb.focus(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-tm],[data-dr]'); if (!b || !trip) return; const t = trip; t.times = t.times || {d:{}, i:{}};
   if (b.dataset.dr) { const di = +b.dataset.dr, w = t.times.d[di] || DAYWIN; tmNow = {di, b:`[data-dr="${di}"]`};
     $('#tmTitle').textContent = `Day ${di + 1} hours`; $('#tmText').textContent = 'When you want to head out and be back. Stops are timed to fit.'; $('#tmFrom').value = toHHMM(w[0]); $('#tmTo').value = toHHMM(w[1]); }

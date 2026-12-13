@@ -409,9 +409,19 @@
     return Math.min(1, mins / len);
   }
   const dayWin = (times, di, defWin) => (times && times.d && Array.isArray(times.d[di]) ? times.d[di] : defWin);
+  // Days the user locked (times.k) are locked too, whatever is on them.
   function lockedDays(days, times, defWin) {
-    return (days || []).map((d, di) => restShare(d, dayWin(times, di, defWin), times && times.i) > LOCK_ABOVE);
+    const mine = new Set(times && Array.isArray(times.k) ? times.k : []);
+    return (days || []).map((d, di) => mine.has(di) || restShare(d, dayWin(times, di, defWin), times && times.i) > LOCK_ABOVE);
   }
+  // Locks or unlocks a day; returns new times, the input is untouched.
+  function toggleLock(times, di) {
+    const out = { ...(times || { d: {}, i: {} }) }, k = new Set(out.k || []); k.has(di) ? k.delete(di) : k.add(di);
+    if (k.size) out.k = [...k].sort((a, z) => a - z); else delete out.k;
+    return out;
+  }
+  // Ids of the stops on locked days, so a re-plan does not place them a second time.
+  const keptOnLocked = (days, locked) => new Set((days || []).flatMap((d, di) => locked && locked[di] ? d.map(x => x.id) : []));
   // A rest stop remembers the stop it came after (null if it was first). Re-planning puts it straight after that stop wherever
   // the stop lands; if the stop is gone it stays on its own day (first if it had no stop before it, otherwise last).
   function restEntries(days) {
@@ -1463,6 +1473,7 @@
     Object.entries(t.i || {}).slice(0, 300).forEach(([k, v]) => { if (!/^[\w-]{1,80}$/.test(k) || !v || typeof v !== 'object') return; const o = {};
       if (isMin(v.at)) o.at = v.at; if (Number.isFinite(v.dur)) o.dur = Math.min(720, Math.max(15, Math.round(v.dur / 15) * 15));
       if (Object.keys(o).length) out.i[k] = o; });
+    const k = [...new Set(Array.isArray(t.k) ? t.k : [])].filter(n => Number.isInteger(n) && n >= 0 && n < nDays).sort((a, z) => a - z); if (k.length) out.k = k;
     return out;
   }
   const CHECK_KINDS = ['food', 'sight', 'nature', 'activity', 'workshop', 'shopping', 'beauty'];
@@ -1651,6 +1662,6 @@
   }
   const awardFor = o => o && o.kind === 'food' ? awardView(o.award) : null;
 
-  const api = { dayEnd, shedOverrun, OVERRUN_MINS, ratingView, placeRest, restEntries, refineOrder, restShare, lockedDays, replanSplit, joinRest, routeKeepRest, endToDur, REST_NAMES, isRest, reviewable, restStop, cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, awardMap, cleanAward, awardView, awardFor, AWARD_HOSTS, flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, locationKnown, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, realCoords, dayTimes, mealOf, ensureMeals, MEAL_FROM, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { dayEnd, shedOverrun, OVERRUN_MINS, ratingView, placeRest, restEntries, refineOrder, restShare, lockedDays, toggleLock, keptOnLocked, replanSplit, joinRest, routeKeepRest, endToDur, REST_NAMES, isRest, reviewable, restStop, cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, awardMap, cleanAward, awardView, awardFor, AWARD_HOSTS, flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, locationKnown, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, realCoords, dayTimes, mealOf, ensureMeals, MEAL_FROM, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);

@@ -213,3 +213,11 @@ test('Re-plan and Rebuild move stops off days that run 45+ minutes over, leaving
   assert.match(app, /shedDays\(t, TL\.joinRest\(planned, p, t\.days\), p\.locked\)/); // Re-plan
   assert.match(app, /shedDays\(t, p \? TL\.joinRest\(planned, p, old\) : planned/); // Rebuild
 });
+
+test('day lock: owner-only toggle button with pressed state, kept through re-plan, build and refine', () => {
+  const app = read('app.js');
+  assert.match(app, /data-lock="\$\{di\}"[^`]*aria-pressed/);
+  assert.match(app, /TL\.toggleLock\(/);
+  assert.match(app, /canT \? `<button[^`]*data-lock=/);
+  assert.match(app, /TL\.keptOnLocked\(/);
+});
