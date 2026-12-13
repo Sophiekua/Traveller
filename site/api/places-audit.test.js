@@ -43,7 +43,7 @@ async function call(over = {}, o = {}) {
       if (name === 'places_audit_next') return [{ id: 7, city_id: 'london', name: 'Borough Market', name_key: 'boroughmarket', lat: 51.5055, lon: -0.0904 }];
       return null; } };
   global.fetch = async (url, init) => { calls.push(['google', init.headers['X-Goog-FieldMask']]);
-    return { ok: true, json: async () => ({ places: [{ id: 'g1', displayName: { text: 'Borough Market' }, location: { latitude: 51.5056, longitude: -0.0905 }, regularOpeningHours: { periods: [p(1, 10, 0, 1, 17, 0)] } }] }) }; };
+    return { ok: true, json: async () => o.google ? { places: o.google } : ({ places: [{ id: 'g1', displayName: { text: 'Borough Market' }, location: { latitude: 51.5056, longitude: -0.0905 }, regularOpeningHours: { periods: [p(1, 10, 0, 1, 17, 0)] } }] }) }; };
   const r = res();
   try { await A({ method: 'POST', query: o.query || { n: '1' }, headers: o.noAuth ? {} : { authorization: 'Bearer ' + 'a'.repeat(30) } }, r, deps); } finally { global.fetch = saved; process.env = env; }
   return { r, calls };
@@ -71,4 +71,21 @@ test('a real run saves each checked place and respects the monthly cap', async (
 
 test('the Google key is never in the answer', async () => {
   assert.ok(!JSON.stringify((await call()).r.body).includes('gk'));
+});
+
+test('a place Google cannot match is marked as checked, so the next batch moves on instead of repeating it', async () => {
+  const { r, calls } = await call({}, { google: [], query: { n: '1' } });
+  assert.equal(r.body.results[0].found, false);
+  const a = calls.find(c => c[0] === 'places_audit_apply');
+  assert.ok(a, 'saved a checked marker'); assert.deepEqual([a[1].p, a[1].h, a[1].la, a[1].lo], [7, null, null, null]);
+  const dry = await call({}, { google: [], query: { n: '1', dry: '1' } });
+  assert.ok(!dry.calls.some(c => c[0] === 'places_audit_apply'), 'a dry run still saves nothing');
+});
+
+test('a Google error is not marked as checked, so that place is tried again', async () => {
+  const saved = global.fetch; global.fetch = async () => ({ ok: false, status: 500 });
+  const calls = []; process.env.GOOGLE_PLACES_KEY = 'gk'; process.env.PLACES_KEY = 'pk';
+  const deps = { rpc: async (name, args) => { calls.push(name); return name === 'use_google_server' ? args.want : name === 'places_audit_next' ? [{ id: 7, name: 'X Place', lat: 51.5, lon: -0.1 }] : []; } };
+  const r = res(); try { await A({ method: 'POST', query: { n: '1' }, headers: { authorization: 'Bearer ' + 'a'.repeat(30) } }, r, deps); } finally { global.fetch = saved; }
+  assert.equal(r.body.results[0].error, true); assert.ok(!calls.includes('places_audit_apply'));
 });
