@@ -1242,7 +1242,13 @@ const detKey = (o, cid) => `${cid}|${o.name}|${o.lat.toFixed(4)},${o.lon.toFixed
 const hoursLine = h => h ? `<p class="hrs">${ico('clock')}<span class="sr">${T('opt.hours')} </span>${E(h)}</p>` : '';
 function paintCardHours(o) { const c = document.querySelector(`[data-ocard="${CSS.escape(o.id)}"]`), h = knownHours(o); if (!c || !h || c.querySelector('.hrs')) return;
   const at = c.querySelector('.oblurb'); if (at) at.insertAdjacentHTML('afterend', hoursLine(h)); }
-function warmHours(list) { list.filter(o => realSpot(o) && isFinite(o.lat) && isFinite(o.lon)).slice(0, 12).forEach(o => detailsFor(o, cityOf(o).id)); }
+// Hours are asked for as each card scrolls near the screen (every card, not just the first few); without IntersectionObserver the first 12.
+let HOURS_IO = null;
+function warmHours(list) { const by = new Map(list.filter(o => realSpot(o) && isFinite(o.lat) && isFinite(o.lon)).map(o => [o.id, o]));
+  if (HOURS_IO) HOURS_IO.disconnect();
+  if (typeof IntersectionObserver === 'undefined') { [...by.values()].slice(0, 12).forEach(o => detailsFor(o, cityOf(o).id)); return; }
+  HOURS_IO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; HOURS_IO.unobserve(e.target); const o = by.get(e.target.dataset.ocard); if (o) detailsFor(o, cityOf(o).id); }), { rootMargin: '300px' });
+  document.querySelectorAll('[data-ocard]').forEach(c => { if (by.has(c.dataset.ocard)) HOURS_IO.observe(c); }); }
 const knownHours = o => { if (!realSpot(o) || !isFinite(o.lat) || !isFinite(o.lon)) return ''; const d = DETAILS[detKey(o, cityOf(o).id)]; return d && d.hours ? TL.hoursShort(TL.parseHours(d.hours)) : ''; };
 function detailsFor(o, cid) { if (!apiSite() || !realSpot(o)) return null; const k = detKey(o, cid);
   if (DETAILS[k] === undefined) { DETAILS[k] = null;
