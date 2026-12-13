@@ -161,6 +161,14 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin:12px 0 6px}fi
       <form id="plForm" class="row" role="search" style="margin-top:12px"><div><label for="plQ">Search by name, area or city</label><input id="plQ" type="search" maxlength="60" autocomplete="off"></div><button class="btn small" type="submit">Search</button></form>
       <p class="meta" id="plCount" role="status" style="margin-top:12px"></p>
       <ul id="plList" class="reps"></ul>
+      <section class="panel" aria-labelledby="h-au" style="margin-top:16px">
+        <h3 id="h-au">Check places against Google</h3>
+        <p class="meta">Looks up opening hours and exact spots for places that have none. Preview first; nothing is saved until you press Save. Each saved place is backed up so it can be undone. Uses your monthly Google allowance.</p>
+        <div class="row"><div><label for="auN">How many places</label><input id="auN" type="number" min="1" max="20" value="5" inputmode="numeric" style="width:6em"></div>
+          <button class="btn small" type="button" id="auPrev">Preview</button><button class="btn small go" type="button" id="auSave" hidden>Save these results</button></div>
+        <p class="msg" id="auAudMsg" role="status" aria-live="polite"></p>
+        <ul id="auOut" class="reps"></ul>
+      </section>
     </section>
 
     <section id="t-updates" data-panel="updates" class="panel" aria-labelledby="h-upd" hidden>

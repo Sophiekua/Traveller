@@ -189,3 +189,26 @@ test('page: a place report links to its card in the Places tab', () => {
   assert.match(js, /K\.placeLink\(r\.place_name\)/); assert.match(js, /Edit this card/);
   assert.match(js, /K\.parseHash\(location\.hash\)/);
 });
+
+test('auditLine describes each Google result in plain words and flags what needs a person', () => {
+  assert.match(K.auditLine({ found: false, name: 'X' }), /No safe match/);
+  assert.match(K.auditLine({ found: false, error: true, name: 'X' }), /Couldn’t check/);
+  const ok = K.auditLine({ found: true, name: 'Cafe', hours: 'Mo-Su 09:00-17:00', moved: 12, closed: false });
+  assert.match(ok, /Mo-Su 09:00-17:00/); assert.doesNotMatch(ok, /Check/);
+  assert.match(K.auditLine({ found: true, name: 'Cafe', closed: true, moved: 5 }), /permanently closed/i);
+  assert.match(K.auditLine({ found: true, name: 'Park', hours: null, moved: 400 }), /moved 400 m/);
+  assert.match(K.auditLine({ found: true, name: 'Park', hours: null, moved: 0 }), /no opening hours/i);
+});
+
+test('auditSummary counts what was found, closed and unmatched', () => {
+  const s = K.auditSummary([{ found: true, hours: 'Mo 9-5', moved: 3 }, { found: true, closed: true, moved: 1 }, { found: false }, { found: false, error: true }]);
+  assert.deepEqual(s, { total: 4, withHours: 1, closed: 1, unmatched: 2 });
+  assert.deepEqual(K.auditSummary(null), { total: 0, withHours: 0, closed: 0, unmatched: 0 });
+});
+
+test('auditFriendly gives a plain reason for each failure', () => {
+  assert.match(K.auditFriendly(429), /monthly limit/);
+  assert.match(K.auditFriendly(503), /switched off/);
+  assert.match(K.auditFriendly(403), /admins/i);
+  assert.match(K.auditFriendly(500), /try again/i);
+});
