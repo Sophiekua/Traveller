@@ -1,0 +1,11 @@
+-- DO NOT RUN BLINDLY. Marks repo migrations as applied in the live history table.
+-- The live database already contains these objects but records only 17 of the repo's migrations.
+-- 1. Review the list below against `select version from supabase_migrations.schema_migrations`.
+-- 2. Prefer the CLI: supabase migration repair --status applied <version> ...
+-- Versions in the repo but absent from live history (as of 2026-12-12):
+--   20261207004000 20261207010000 20261207100000 20261207101000 20261207110000 20261207120000
+--   20261207130000 20261207140000 20261207150000 20261207160000 20261207170000 20261207210000
+--   20261207230000 20261208020000 20261208020100 20261209000000 20261209010000 20261209100000
+--   20261209110000 20261210100000 20261210110000 20261211170000 20261211170100 20261212220000
+--   20261212230000 20261213000000
+-- Note: live history uses different timestamps for some applied files (e.g. live 20261207003711 = repo 20261207004000 fix_place_limit_trigger), so match by name, not version.
