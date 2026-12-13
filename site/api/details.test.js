@@ -82,7 +82,7 @@ test('answers without opening hours are only cached briefly, so hours added late
   const none = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { row: { hours: '', website: 'https://www.louvre.fr/' } });
   assert.match(none.r.h['Cache-Control'], /s-maxage=300\b/);
   const have = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { row: { hours: 'Tu-Su 09:00-18:00' } });
-  assert.match(have.r.h['Cache-Control'], /s-maxage=86400\b/);
+  assert.match(have.r.h['Cache-Control'], /s-maxage=604800\b/);
   const fresh = await cached({ c: 'paris', lat: '48.8606', lon: '2.3376', n: 'Louvre' }, { answer: { features: [] } });
   assert.match(fresh.r.h['Cache-Control'], /s-maxage=300\b/);
 });
