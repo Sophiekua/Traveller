@@ -218,6 +218,20 @@ test('day lock: owner-only toggle button with pressed state, kept through re-pla
   const app = read('app.js');
   assert.match(app, /data-lock="\$\{di\}"[^`]*aria-pressed/);
   assert.match(app, /TL\.toggleLock\(/);
-  assert.match(app, /canT \? `<button[^`]*data-lock=/);
+  assert.match(app, /canLock\(t\) \? `<button[^`]*data-lock=/);
   assert.match(app, /TL\.keptOnLocked\(/);
+});
+
+test('group members add spots and change timings; others are told; only the organiser locks and deletes', () => {
+  const app = read('app.js'), db = read('db.js');
+  assert.match(app, /const canTime = t => [^\n]*isMember\(t\)/);
+  assert.match(app, /canLock = t => !LIVE \|\| !t\.dbId \|\| t\.isOwner/);
+  assert.match(app, /canLock\(trip\)\) return; const t = trip, di = \+b\.dataset\.lock/);
+  assert.match(app, /TL\.addedOnly\(/);
+  assert.match(app, /DB\.editDays\(/);
+  assert.match(app, /DB\.setTimes\(/);
+  assert.match(app, /DB\.notify\([^\n]*'edited'/);
+  assert.match(db, /async editDays\(/);
+  assert.match(db, /async setTimes\(/);
+  assert.match(app, /Ask the organiser to remove stops/);
 });

@@ -840,7 +840,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 </section>
 </main>
 
-<dialog id="addDlg" aria-labelledby="addTitle"><h2 id="addTitle"></h2><div class="addlist"><button class="btn" type="button" data-rest="back,0"></button><button class="btn" type="button" data-rest="free,0"></button><button class="btn" type="button" data-rest="family,0"></button><button class="btn go" type="button" data-rest="more,0"></button><button class="btn" type="button" id="addClose" data-close-dialog></button></div></dialog>
+<dialog id="addDlg" aria-labelledby="addTitle"><h2 id="addTitle"></h2><div class="addlist"><button class="btn" type="button" data-rest="back,0"></button><button class="btn" type="button" data-rest="free,0"></button><button class="btn" type="button" data-rest="family,0"></button><div id="addSpots" class="addlist" hidden></div><button class="btn go" type="button" data-rest="more,0"></button><button class="btn" type="button" id="addClose" data-close-dialog></button></div></dialog>
 <dialog id="confirm" aria-labelledby="cTitle"><h2 id="cTitle"></h2><p id="cText" class="meta"></p>
   <div class="chips" style="margin-top:18px"><button class="btn go" type="button" id="cYes">Yes, plan here</button><button class="btn" type="button" id="cNo">Pick again</button></div></dialog>
 <dialog id="delDlg" role="alertdialog" aria-labelledby="dTitle" aria-describedby="dText"><h2 id="dTitle">Delete this itinerary?</h2><p id="dText" class="meta"></p>

@@ -2218,3 +2218,20 @@ test('keptOnLocked: ids on locked days, so picks already there are not planned a
   assert.deepEqual([...L.keptOnLocked(days, [true, false])], ['a', 'b']);
   assert.deepEqual([...L.keptOnLocked(days, [false, false])], []);
 });
+
+test('addedOnly: members may add stops but never remove any', () => {
+  const a = A('a'), b = A('b'), c = A('c');
+  assert.deepEqual(L.addedOnly([[a], [b]], [[a], [b, c]]).map(x => [x.id, x.day]), [['c', 1]]);
+  assert.deepEqual(L.addedOnly([[a], [b]], [[b], [a]]), []); // only moved
+  assert.equal(L.addedOnly([[a], [b]], [[a], []]), null); // removed b
+  assert.equal(L.addedOnly([[a], [b]], [[a, c]]), null); // day count changed
+  assert.equal(L.addedOnly([[a]], [[a, a]]), null); // duplicate id
+});
+test('editNote: short readable summary of a change, trimmed and safe', () => {
+  assert.equal(L.editNote('added', 'Senso-ji', 2), 'added Senso-ji to day 2');
+  assert.equal(L.editNote('timed', 'Senso-ji'), 'changed the time of Senso-ji');
+  assert.equal(L.editNote('hours', null, 3), 'changed the hours of day 3');
+  assert.equal(L.editNote('moved'), 'moved stops between days');
+  assert.equal(L.editNote('added', 'x'.repeat(500), 1).length <= 200, true);
+  assert.equal(L.editNote('added', '<b>Hi</b>', 1).includes('<'), false);
+});
