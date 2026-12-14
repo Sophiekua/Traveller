@@ -41,7 +41,7 @@ const ICON_PATHS = {
   list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   people:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/>',
-  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', chev:'<path d="M6 9l6 6 6-6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', chev:'<path d="M6 9l6 6 6-6"/>', opt:'<circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/><path d="M12 8v8M8 12h8"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   route:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>', check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   slides:'<rect x="3" y="5" width="5" height="14" rx="1.5"/><rect x="9.5" y="5" width="5" height="14" rx="1.5"/><rect x="16" y="5" width="5" height="14" rx="1.5"/>',
   oneday:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16M9 13h6"/>', alldays:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>',
@@ -1169,7 +1169,7 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
 function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), removed = keepRemoved ? (t.removed || []) : [];
   // Rebuilding keeps locked and rest days as they are and puts rest stops back after the stop they followed; only the picks fill the rest.
   const old = t.days && t.days.length === TL.planStops(t.stops).length ? t.days : null, p = old ? TL.replanSplit(old, t.times, DAYWIN, dayCaps(t)) : null, lock = new Set(p ? p.locked.flatMap((l, i) => l ? [i] : []) : []);
-  const kept = p ? TL.keptOnLocked(old, p.locked) : new Set(), top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id) && !kept.has(o.id));
+  const kept = p ? new Set([...TL.keptOnLocked(old, p.locked), ...p.pinned]) : new Set(), top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id) && !kept.has(o.id));
   const planned = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()).filter(o => !kept.has(o.id)), t.stops, p ? p.caps : dayCaps(t)), lock), t.options, wsChosen(t), removed));
   t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); const shed = shedDays(t, p ? TL.joinRest(planned, p, old) : planned, p ? p.locked : []); t.days = withMeals(t, shed.days, p ? p.locked : undefined); }
 // Lunch and dinner are placed among the places already in the day (a chosen food stop becomes lunch or dinner). Nothing the group didn't pick is ever added.
@@ -1321,9 +1321,9 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
      d.map((x,i) => { const l = lg[i], sl = tms.slots[i], time = `${hm(sl.start % 1440)}–${hm(sl.end % 1440)}`, tightTxt = sl.tight ? T('item.tightTxt', {time:hm(Math.ceil(sl.arrive / 5) * 5 % 1440)}) : '', clash = weeks[i] ? hoursClash(sl, weeks[i], di, wds) : '';
       const lr = (l ? `<li class="leg cmp${l.over?' over':''}"><select class="lm" data-leg="${E(l.key)}" aria-label="${E(T('leg.aria', {from:l.from, to:x.name}))}">${LEG_MODES.map(([k,n]) => `<option value="${k}" ${k===l.mode?'selected':''}>${n}</option>`).join('')}</select><span>${l.real ? '' : '~'}${T('time.min', {n:l.mins})} · ${CT(l.cost)}${l.over ? ` · ${T('leg.over', {km:l.km.toFixed(1)})}` : ''}${l.via ? `<span class="via" title="${E(l.via)}">${E(l.via)}</span>` : ''}</span></li>` : '');
       const open = OPEN.has(x.id), xid = `xp-${di}-${i}`;
-      return lr + `<li class="item cmp" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span>
+      return lr + `<li class="item cmp${TL.isOptional(t.times, x.id) ? ' optl' : ''}" draggable="true" data-id="${E(x.id)}"><span class="dot kdot" style="--kc:${KCOL[x.kind] || KCOL.activity}" title="${KINDS[x.kind] || ''}">${ico(x.kind)}</span>
        <div class="im"><b>${E(x.name)}</b><span class="isub">${canT ? `<button type="button" class="tm${sl.tight ? ' tight' : ''}" data-tm="${di},${i}" aria-label="${E(T('item.timing', {name:x.name, from:hm(sl.start % 1440), to:hm(sl.end % 1440)}) + (sl.set ? ', ' + T('item.setByYou') : '') + (tightTxt ? '. ' + tightTxt : '') + '. ' + T('item.change'))}">${time}${sl.tight ? ` <small>${T('item.tight')}</small>` : ''}</button>` : `<time${sl.tight ? ' class="tight"' : ''}>${time}</time>`}${TL.isRest(x) ? '' : ratingChip(x) + priceBit(t, x, di, i, started)}${clash || (weeks[i] ? `<span class="hrs">${TL.dayHours(weeks[i], wds[di])}</span>` : '')}</span></div>
-       <span class="iact">${TL.isRest(x) ? '' : `<button type="button" class="xp" data-xp="${E(x.id)}" aria-expanded="${open}" aria-controls="${xid}" aria-label="${E(T('opt.detailsFor', {name:x.name}))}">${ico('chev')}</button>`}<details class="menu"><summary aria-label="${E(T('item.options', {name:x.name}))}">⋯</summary><div>
+       <span class="iact">${TL.isRest(x) || !canT ? '' : itemFlags(t, x)}${TL.isRest(x) ? '' : `<button type="button" class="xp" data-xp="${E(x.id)}" aria-expanded="${open}" aria-controls="${xid}" aria-label="${E(T('opt.detailsFor', {name:x.name}))}">${ico('chev')}</button>`}<details class="menu"><summary aria-label="${E(T('item.options', {name:x.name}))}">⋯</summary><div>
        ${i?`<button type="button" data-mv="${di},${i-1}">${T('menu.up')}</button>`:''}${i<d.length-1?`<button type="button" data-mv="${di},${i+2}">${T('menu.down')}</button>`:''}
        ${t.days.map((_,j) => j===di?'':`<button type="button" data-mv="${j},99">${T('menu.toDay', {n:j+1})}</button>`).join('')}${isMember(t) ? (asked(x.id).includes(SELF) ? `<button type="button" data-unask>${T('menu.cancelAsk')}</button>` : `<button type="button" data-ask>${T('menu.ask')}</button>`) : `<button type="button" data-rmv>${T('menu.remove')}</button>`}</div></details></span>${askBits(x, t)}
        ${TL.isRest(x) ? '' : `<div class="ixp" id="${xid}"${open ? '' : ' hidden'}>${priceNote(t, x)}<span>${placeLinks(x)}</span>${hoursBit(x, cid)}${distBits(x, cid)}${goingBits(x)}${started ? rateBits(x) : ''}</div>`}</li>`; }).join('') +
@@ -1517,12 +1517,12 @@ $('#refine').onclick = async () => { const b = $('#refine'), note = $('#refineNo
   if (!plusOn()) { toast('Refining with Claude is part of Traveller Plus'); location.hash = 'profile'; return; }
   const plan = TL.planStops(trip.stops), lockedD = TL.lockedDays(trip.days, trip.times, DAYWIN), okId = x => /^[A-Za-z0-9_.:-]{1,80}$/.test(String(x.id)) && Object.keys(KINDS).includes(x.kind) && isFinite(x.lat) && isFinite(x.lon);
   if (!trip.days || !trip.days.length || trip.days.length > 31 || trip.days.some(d => d.length > 20 || !d.filter(TL.reviewable).every(okId))) { toast('Claude can’t refine this itinerary. Try Re-plan instead.'); return; }
-  const days = trip.days.map((d, di) => ({city:plan[di] || trip.stops[0].id, locked:lockedD[di], items:lockedD[di] ? [] : d.filter(TL.reviewable).map(x => ({id:String(x.id), name:x.name, kind:x.kind, lat:x.lat, lon:x.lon}))}));
+  const days = trip.days.map((d, di) => ({city:plan[di] || trip.stops[0].id, locked:lockedD[di], items:lockedD[di] ? [] : d.filter(x => TL.reviewable(x) && !TL.isPinned(trip.times, x.id)).map(x => ({id:String(x.id), name:x.name, kind:x.kind, lat:x.lat, lon:x.lon}))}));
   b.disabled = true; b.setAttribute('aria-busy', 'true'); note.hidden = false; note.textContent = 'Claude is refining your days…';
   try { const j = await claudePlus('refine', {days, mode:$('#itMode').value, tastes:tasteList(trip), group:groupOf(trip)});
     if (j && j.capped) { note.textContent = TL.CLAUDE_CAP_MSG; return; }
     if (!j || !Array.isArray(j.order)) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; return; }
-    setDays(TL.arrangeDays(trip.days, TL.refineOrder(trip.days, j.order, lockedD)));
+    setDays(TL.arrangeDays(trip.days, TL.refineOrder(trip.days, j.order, lockedD, new Set(trip.days.flat().filter(x => TL.isPinned(trip.times, x.id)).map(x => x.id)))));
     const tips = (j.notes || []).map((n, i) => n ? `Day ${i + 1}: ${n}` : '').filter(Boolean);
     note.textContent = 'Refined by Claude. Undo puts it back.' + (tips.length ? ' ' + tips.join(' ') : ''); toast('Refined by Claude');
   } catch (x) { note.textContent = 'Claude couldn’t refine this one. Try again in a minute.'; }
@@ -1585,6 +1585,13 @@ const toHHMM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m %
 const fromHHMM = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 const durTxt = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m >= 120 ? 's' : ''}${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
 let tmNow = null;
+const flagsOf = (tt, id) => { const e = (tt.i && tt.i[id]) || {}; return {...(e.lock ? {lock:true} : {}), ...(e.opt ? {opt:true} : {})}; };
+// Per-activity toggles, icon only: lock keeps it on its day and place when re-planning; optional marks it skippable.
+const itemFlags = (t, x) => ['lock', 'opt'].map(f => { const on = f === 'lock' ? TL.isPinned(t.times, x.id) : TL.isOptional(t.times, x.id);
+  return `<button type="button" class="xp fl${on ? ' on' : ''}" data-flag="${f}" data-fid="${E(x.id)}" aria-pressed="${on}" aria-label="${E(T(f === 'lock' ? 'item.lockAria' : 'item.optAria', {name:x.name}))}">${ico(f)}</button>`; }).join('');
+document.addEventListener('click', e => { const b = e.target.closest('[data-flag]'); if (!b || !trip || !canTime(trip)) return; const t = trip, id = b.dataset.fid, f = b.dataset.flag, x = t.days.flat().find(y => String(y.id) === id); if (!x) return;
+  t.times = TL.cleanTimes(TL.toggleItem(t.times, id, f), t.days.length); const on = f === 'lock' ? TL.isPinned(t.times, id) : TL.isOptional(t.times, id); renderDays(); if (LIVE && t.dbId) queueSave(t);
+  toast(T(`item.${f}${on ? 'On' : 'Off'}`, {name:x.name})); const nb = $(`[data-flag="${f}"][data-fid="${CSS.escape(id)}"]`); nb && nb.focus(); });
 // Lock a day: Re-plan, Rebuild and Refine with Claude leave it exactly as it is. Owner only (same as day hours); saved with the trip's times.
 document.addEventListener('click', e => { const b = e.target.closest('[data-lock]'); if (!b || !trip || !canLock(trip)) return; const t = trip, di = +b.dataset.lock;
   t.times = TL.cleanTimes(TL.toggleLock(t.times, di), t.days.length); const on = !!(t.times.k && t.times.k.includes(di)); renderDays(); if (LIVE && t.dbId) queueSave(t);
@@ -1611,9 +1618,9 @@ $('#tmForm').addEventListener('submit', e => { e.preventDefault(); const msg = $
   if (!$('#tmEndBox').hidden) { const end = fromHHMM($('#tmEnd').value.trim()), len = TL.endToDur(at, end);
     if (at == null) { msg.textContent = 'Add a start time.'; $('#tmAt').focus(); return; }
     if (len == null) { msg.textContent = 'The end time needs to be after the start time.'; $('#tmEnd').focus(); return; }
-    tmDone(tt => { tt.i[tmNow.id] = {at, dur:len}; }); toast('Timing saved'); return; }
-  tmDone(tt => { tt.i[tmNow.id] = {...(at != null ? {at} : {}), dur:+$('#tmDur').value}; }); toast('Timing saved'); });
-$('#tmAuto').onclick = () => tmDone(tt => { if (tmNow.id) delete tt.i[tmNow.id]; else delete tt.d[tmNow.di]; });
+    tmDone(tt => { tt.i[tmNow.id] = {...flagsOf(tt, tmNow.id), at, dur:len}; }); toast('Timing saved'); return; }
+  tmDone(tt => { tt.i[tmNow.id] = {...flagsOf(tt, tmNow.id), ...(at != null ? {at} : {}), dur:+$('#tmDur').value}; }); toast('Timing saved'); });
+$('#tmAuto').onclick = () => tmDone(tt => { if (tmNow.id) { const f = flagsOf(tt, tmNow.id); if (Object.keys(f).length) tt.i[tmNow.id] = f; else delete tt.i[tmNow.id]; } else delete tt.d[tmNow.di]; });
 $('#tmClose').onclick = () => { $('#tmDlg').close(); const b = $(tmNow.b); b && b.focus(); };
 // Spend per stop: what you spent (once the day has come) or plan to spend, per person. It replaces our estimate in the day's total,
 // and what people actually spent becomes the place's typical price for other travellers.

@@ -420,6 +420,16 @@
     if (k.size) out.k = [...k].sort((a, z) => a - z); else delete out.k;
     return out;
   }
+  // Per-activity flags live in times.i[id]: lock (a re-plan keeps it on its day and place) and opt (optional, can be skipped).
+  const isPinned = (times, id) => !!(times && times.i && times.i[id] && times.i[id].lock);
+  const isOptional = (times, id) => !!(times && times.i && times.i[id] && times.i[id].opt);
+  function toggleItem(times, id, flag) {
+    if (flag !== 'lock' && flag !== 'opt') throw new Error('Unknown flag');
+    const out = { ...(times || {}), d: { ...((times && times.d) || {}) }, i: { ...((times && times.i) || {}) } }, e = { ...(out.i[id] || {}) };
+    if (e[flag]) delete e[flag]; else e[flag] = true;
+    if (Object.keys(e).length) out.i[id] = e; else delete out.i[id];
+    return out;
+  }
   // Ids of the stops on locked days, so a re-plan does not place them a second time.
   const keptOnLocked = (days, locked) => new Set((days || []).flatMap((d, di) => locked && locked[di] ? d.map(x => x.id) : []));
   // A rest stop remembers the stop it came after (null if it was first). Re-planning puts it straight after that stop wherever
@@ -441,32 +451,35 @@
   // Splits days for a re-plan: the stops that may move (pool), the rest stops to put back (rest), which days are locked, and
   // each day's share of the usual planning weight (caps: 0 when locked, less when it has rest stops).
   function replanSplit(days, times, defWin, caps) {
-    const locked = lockedDays(days, times, defWin), pool = [], all = restEntries(days);
+    const locked = lockedDays(days, times, defWin), pool = [], all = restEntries(days), pins = [], pinned = new Set();
     const outCaps = (days || []).map((d, di) => {
-      if (!locked[di]) (d || []).forEach(x => { if (!isRest(x)) pool.push(x); });
+      if (!locked[di]) (d || []).forEach((x, idx) => { if (isRest(x)) return; if (isPinned(times, x.id)) { pins.push({ di, idx, item: x }); pinned.add(x.id); } else pool.push(x); });
       const base = Array.isArray(caps) && Number.isFinite(caps[di]) ? caps[di] : 1;
       return locked[di] ? 0 : Math.round(base * (1 - restShare(d, dayWin(times, di, defWin), times && times.i)) * 100) / 100;
     });
-    return { locked, pool, rest: all.map((e, di) => locked[di] ? [] : e), caps: outCaps };
+    return { locked, pool, pins, pinned, rest: all.map((e, di) => locked[di] ? [] : e), caps: outCaps };
   }
   // Puts rest stops back after the stops they followed, and locked days back exactly as they were.
   function joinRest(planned, split, original) {
     const placed = placeRest((original || []).map((_, di) => (planned || [])[di] || []), split.rest.flat());
-    return (original || []).map((d, di) => split.locked[di] ? d.slice() : placed[di]);
+    return (original || []).map((d, di) => split.locked[di] ? d.slice() : putPins(placed[di], (split.pins || []).filter(p => p.di === di)));
   }
+  // Puts locked activities back at their old position on their day (or the end if the day is now shorter).
+  const putPins = (list, pins) => { const out = list.slice(); pins.slice().sort((a, z) => a.idx - z.idx).forEach(p => out.splice(Math.min(p.idx, out.length), 0, p.item)); return out; };
   // Orders a day's stops by distance from the stay; each rest stop stays right after the stop it followed.
   function routeKeepRest(base, items) {
     const ent = restEntries([items])[0].map(e => ({ ...e, day: 0 }));
     return placeRest([routeFrom(base, items.filter(x => !isRest(x)))], ent)[0];
   }
   // Turns Claude's reordering (which never saw rest stops or locked days) into a full order for arrangeDays. Throws if it broke the rules.
-  function refineOrder(days, order, locked) {
+  function refineOrder(days, order, locked, pinned) {
+    const pin = pinned instanceof Set ? pinned : new Set();
     if (!Array.isArray(order) || order.length !== (days || []).length || !order.every(Array.isArray)) throw new Error('The itinerary has changed. Reload to see the latest.');
-    const mine = (days || []).flatMap((d, di) => locked && locked[di] ? [] : d.filter(x => !isRest(x)).map(x => x.id)), want = order.flat();
+    const mine = (days || []).flatMap((d, di) => locked && locked[di] ? [] : d.filter(x => !isRest(x) && !pin.has(x.id)).map(x => x.id)), want = order.flat();
     if (order.some((d, di) => locked && locked[di] && d.length)) throw new Error('Claude can’t plan on a locked day.');
     if (want.length !== mine.length || new Set(want).size !== want.length || !want.every(id => mine.includes(id))) throw new Error('Stops can only be moved.');
     const entries = restEntries(days.map((d, di) => locked && locked[di] ? [] : d)).flat(), placed = placeRest(order.map(d => d.map(id => ({ id }))), entries).map(d => d.map(x => x.id));
-    return days.map((d, di) => locked && locked[di] ? d.map(x => x.id) : placed[di]);
+    return days.map((d, di) => locked && locked[di] ? d.map(x => x.id) : putPins(placed[di], d.flatMap((x, idx) => pin.has(x.id) && !isRest(x) ? [{ idx, item: x.id }] : [])));
   }
   // Overloaded days. dayEnd estimates when a day finishes (straight-line travel from the stay, 90 min a stop, 2 hrs a rest stop, a set
   // start time kept). shedOverrun moves stops off any day that runs 45+ minutes past its limit onto other days of the same city.
@@ -1475,7 +1488,7 @@
   }
   // A start time set for one day means nothing on another, so it goes when a stop changes day; the length of stay stays.
   function timesAfterMove(times, id, fromDay, toDay) {
-    const t = { d: { ...((times && times.d) || {}) }, i: { ...((times && times.i) || {}) } };
+    const t = { ...(times || {}), d: { ...((times && times.d) || {}) }, i: { ...((times && times.i) || {}) } };
     if (fromDay !== toDay && t.i[id]) { const { at, ...rest } = t.i[id]; if (Object.keys(rest).length) t.i[id] = rest; else delete t.i[id]; }
     return t;
   }
@@ -1485,6 +1498,7 @@
     Object.entries(t.d || {}).forEach(([k, v]) => { const n = Number(k); if (Number.isInteger(n) && n >= 0 && n < nDays && Array.isArray(v) && isMin(v[0]) && isMin(v[1]) && v[0] < v[1]) out.d[n] = [v[0], v[1]]; });
     Object.entries(t.i || {}).slice(0, 300).forEach(([k, v]) => { if (!/^[\w-]{1,80}$/.test(k) || !v || typeof v !== 'object') return; const o = {};
       if (isMin(v.at)) o.at = v.at; if (Number.isFinite(v.dur)) o.dur = Math.min(720, Math.max(15, Math.round(v.dur / 15) * 15));
+      if (v.lock === true) o.lock = true; if (v.opt === true) o.opt = true;
       if (Object.keys(o).length) out.i[k] = o; });
     const k = [...new Set(Array.isArray(t.k) ? t.k : [])].filter(n => Number.isInteger(n) && n >= 0 && n < nDays).sort((a, z) => a - z); if (k.length) out.k = k;
     return out;
@@ -1675,6 +1689,6 @@
   }
   const awardFor = o => o && o.kind === 'food' ? awardView(o.award) : null;
 
-  const api = { dayEnd, shedOverrun, OVERRUN_MINS, ratingView, placeRest, restEntries, refineOrder, restShare, lockedDays, addedOnly, editNote, toggleLock, keptOnLocked, replanSplit, joinRest, routeKeepRest, endToDur, REST_NAMES, isRest, reviewable, restStop, cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, awardMap, cleanAward, awardView, awardFor, AWARD_HOSTS, flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, locationKnown, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, realCoords, dayTimes, mealOf, ensureMeals, MEAL_FROM, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
+  const api = { dayEnd, shedOverrun, OVERRUN_MINS, ratingView, placeRest, restEntries, refineOrder, restShare, lockedDays, addedOnly, editNote, toggleLock, toggleItem, isPinned, isOptional, keptOnLocked, replanSplit, joinRest, routeKeepRest, endToDur, REST_NAMES, isRest, reviewable, restStop, cleanWorkshops, withWorkshops, wsKey, workshopVoteId, chosenWorkshops, awardMap, cleanAward, awardView, awardFor, AWARD_HOSTS, flightProgress, utcOffsetGuess, cleanTripFlight, sortTripFlights, flightLine, flightsByPerson, needsClaude, listNeedsClaude, dayHours, hoursShort, bookingAsks, shortPicks, placeCards, sheetSwipe, hoursView, dbVibes, fromDbVibes, checkinOpen, CHECKIN_GRACE_DAYS, groupBody, tasteText, isBookingUrl, findBookingLink, linkList, navTab, listPrice, COUNTRY_CUR, carousel, carouselPageOf, carouselPer, priceSource, cleanIdeas, pickPrice, googlePrice, cleanFound, locationKnown, placeFacts, nightsBetween, endDate, suggestCompanions, CLAUDE_CAP_MSG, priceText, planView, liveRefresh, levelGain, cleanSpend, placeRows, signedRows, fitView, toPx, fitNights, resizeDays, daySpend, tripOn, realCoords, dayTimes, mealOf, ensureMeals, MEAL_FROM, parseHours, openDays, timesAfterMove, cleanTimes, cleanPlace, dueCheckin, cleanCheckin, confirmedStats, setRates, movedOnly, arrangeDays, groupStays, TASTES, styleGroup, searchStyles, shownStyles, styleView, styleIcon, modeIcon, saveNoticeDue, whyText, cardBadge, tasteKeys, scorePlace, rankPlaces, voteSig, photoLevel, photoFolder, movePath, placeGroups, cleanPlaceInfo, backups, nearestDay, majority, choosePicks, addMissing, cleanRemoved, CURRENCIES, cleanCur, money, toGBP, priceGBP, itemCost, mealsPerDay, cleanBudget, spendCheck, dailyBudgetLevel, parseFlights, pickFlights, cleanFlights, airportOf, dayCaps, arrivalStart, departureEnd, costOf, kindFromSchema, cleanCard, cleanFares, realLegs, viaText, project, shortName, keyTags, priceTier, legCost, costText, leg, routeFrom, bestBase, cleanStays, cleanLegModes, mapsUrl, linkCheck, coordsFromUrl, parseCsv, parseRows, parseFile, docxText, xlsxRows, unzip, countries, parseEntries, placeKey, communityPicks, linkOk, planStops, stopOf, buildStops, lengthText, ZOOM, zoomBy, wheelFactor, packDays, tripPhase, happeningNow, colorFor, extOf, profilePhotos, prune, tripsLeft, KEEP, points, levelInfo, tierFor, TITLES, canViewProfile, travelStats, rewards, validImage, esc, km, travelMins, parseList, guessKind, tally, buildItinerary, legs, moveItem, shareText, validUsername, SPEED, optionView, TOP_RECS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TL = api;
 })(this);
