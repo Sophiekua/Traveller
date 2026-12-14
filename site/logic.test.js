@@ -2235,3 +2235,33 @@ test('editNote: short readable summary of a change, trimmed and safe', () => {
   assert.equal(L.editNote('added', 'x'.repeat(500), 1).length <= 200, true);
   assert.equal(L.editNote('added', '<b>Hi</b>', 1).includes('<'), false);
 });
+test('toggleItem sets and clears a lock or optional flag, keeping timings; input untouched', () => {
+  const t = { d: {}, i: { a: { at: 600, dur: 60 } } };
+  const l = L.toggleItem(t, 'a', 'lock'), o = L.toggleItem(l, 'a', 'opt');
+  assert.deepEqual(l.i.a, { at: 600, dur: 60, lock: true });
+  assert.deepEqual(o.i.a, { at: 600, dur: 60, lock: true, opt: true });
+  assert.deepEqual(L.toggleItem(L.toggleItem(o, 'a', 'lock'), 'a', 'opt').i.a, { at: 600, dur: 60 });
+  assert.deepEqual(L.toggleItem(L.toggleItem({ d: {}, i: {} }, 'b', 'opt'), 'b', 'opt').i, {});
+  assert.equal(t.i.a.lock, undefined);
+  assert.throws(() => L.toggleItem(t, 'a', 'x'));
+});
+test('cleanTimes keeps lock and opt flags only when true', () => {
+  const c = L.cleanTimes({ d: {}, i: { a: { lock: true, opt: 'yes' }, b: { opt: true, dur: 30 }, c: { lock: false } } }, 1);
+  assert.deepEqual(c.i, { a: { lock: true }, b: { opt: true, dur: 30 } });
+});
+test('timesAfterMove keeps flags and day locks', () => {
+  const t = L.timesAfterMove({ d: {}, i: { a: { at: 600, lock: true } }, k: [1] }, 'a', 0, 1);
+  assert.deepEqual(t.i.a, { lock: true }); assert.deepEqual(t.k, [1]);
+});
+test('a locked activity stays on its day and place through a re-plan; others still move', () => {
+  const a = A('a'), b = A('b'), c = A('c'), days = [[a, b], [c]], times = { d: {}, i: { b: { lock: true } } };
+  const s = L.replanSplit(days, times, WIN);
+  assert.deepEqual(s.pool.map(x => x.id), ['a', 'c']);
+  assert.deepEqual([...s.pinned], ['b']);
+  const out = L.joinRest([[c], [a]], s, days);
+  assert.deepEqual(out.map(d => d.map(x => x.id)), [['c', 'b'], ['a']]);
+});
+test('refineOrder leaves locked activities where they were', () => {
+  const a = A('a'), b = A('b'), c = A('c'), days = [[a, b], [c]];
+  assert.deepEqual(L.refineOrder(days, [['c'], ['a']], [false, false], new Set(['b'])), [['c', 'b'], ['a']]);
+});
