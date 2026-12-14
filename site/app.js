@@ -694,7 +694,7 @@ function wsPicker(o) { const list = Array.isArray(o.workshops) ? o.workshops : [
 // Workshops the group chose become their own cards (the organiser's device saves the plan).
 function syncWorkshops(t) { if (!t.days || !t.days.length || isMember(t) || (LIVE && !t.isOwner)) return false;
   const d = TL.withWorkshops(t.days, t.options, wsChosen(t), t.removed), ids = x => x.flat().map(i => i.id).join('|'); if (ids(d) === ids(t.days)) return false;
-  t.hist = t.hist || []; t.hist.push(t.days); t.days = routeDays(t, d); if (LIVE) queueSave(t); return true; }
+  t.hist = t.hist || []; t.hist.push(t.days); t.days = TL.restoreLocked(t.days, routeDays(t, d), lockedOf(t)); if (ids(t.days) === ids(t.hist[t.hist.length - 1])) { t.hist.pop(); return false; } if (LIVE) queueSave(t); return true; }
 function pickWorkshop(vid) { toggleVote(vid); const c = document.querySelector(`input[data-ws="${CSS.escape(vid)}"]`); c && c.focus(); }
 document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('input[data-ws]'); if (c) pickWorkshop(c.dataset.ws); });
 // Cards keep to the essentials: photo, category, top pick, name, one line about it, price and votes. Everything else is in the details pop-up.
@@ -1052,7 +1052,9 @@ const stayName = st => st.text && !/^https?:/i.test(st.text) ? st.text : 'where 
 const baseFor = (t, id) => { const st = (t.stays || {})[id]; return st && st.lat !== undefined ? {id:'base', lat:st.lat, lon:st.lon, name:stayName(st)} : null; };
 // In group trips each person's days start from where they are staying (if they've said); the shared order still uses the trip's base.
 const myBase = (t, id) => { if (groupStayMode(t)) { const r = ((t.mstays || {})[id] || {})[SELF]; if (r && typeof r.lat === 'number') return {id:'base', lat:r.lat, lon:r.lon, name:/^https?:/i.test(r.text) ? 'Where you’re staying' : TL.shortName(r.text)}; } return baseFor(t, id); };
-const routeDays = (t, days) => { const plan = TL.planStops(t.stops); return days.map((d, di) => TL.routeKeepRest(baseFor(t, plan[di] || t.stops[0].id), d)); };
+const lockedOf = (t, days) => TL.lockedDays(days || t.days, t.times, DAYWIN);
+// Routing never touches a locked day.
+const routeDays = (t, days) => { const plan = TL.planStops(t.stops); return TL.restoreLocked(days, days.map((d, di) => TL.routeKeepRest(baseFor(t, plan[di] || t.stops[0].id), d)), lockedOf(t, days)); };
 function renderStays() { const t = trip; t.stays = t.stays || {};
   $('#stayList').innerHTML = t.stops.map(s => { const c = C(s.id), id = s.id, st = t.stays[id] || {kind:'none', text:''}, k = st.kind;
     return `<fieldset class="stay"><legend class="lbl">${t.stops.length > 1 ? E(c.name) : 'In ' + E(c.name)}</legend><div class="seg">` +
@@ -1200,7 +1202,7 @@ async function regenerate(t) { if (window.DB && DB.offline) return false; if (!t
 function syncMajority(t, quiet) { const a = syncMajority0(t, quiet), b = syncWorkshops(t); return a || b; }
 function syncMajority0(t, quiet) { if (window.DB && DB.offline) return false; if (!t.days || !t.days.length || isMember(t)) return false; const size = members().length; if (size < 2) return false;
   const must = TL.tally(t.options.filter(o => !o.extra).map(o => o.id), t.votes).filter(r => TL.majority(r.count, size)).map(r => t.options.find(o => o.id === r.id)).filter(Boolean);
-  const r = TL.addMissing(t.days, must, t.removed); if (!r.added.length) return false;
+  const r = TL.addMissing(t.days, must, t.removed, lockedOf(t)); if (!r.added.length) return false;
   t.hist = t.hist || []; t.hist.push(t.days); t.days = r.days; if (LIVE) queueSave(t);
   if (!quiet) toast(`Added ${r.added.map(o => o.name).join(', ')} to the itinerary. Half the group voted for ${r.added.length > 1 ? 'them' : 'it'}.`); return true; }
 // Members can move stops (saved through member_move_days, which only accepts moves); adding or removing needs the organiser.
@@ -1259,7 +1261,7 @@ function detailsFor(o, cid) { if (!apiSite() || !realSpot(o)) return null; const
 // Hours that arrive after the plan was made: a stop that's closed on its day moves to the nearest day it's open,
 // unless you've already rearranged the days yourself (then the clash note offers the move instead).
 function hoursArrived() { const t = trip; if (!t || !t.days || isMember(t) || (t.hist && t.hist.length) || t.phase === 'past') return;
-  const d2 = openOnly(t, t.days); if (d2 === t.days) return; t.days = routeDays(t, d2); if (LIVE && t.dbId) queueSave(t); toast('Moved a place to a day it’s open'); }
+  const lk = lockedOf(t), d2 = openOnly(t, t.days, new Set(lk.flatMap((l, i) => l ? [i] : []))); if (d2 === t.days) return; t.days = routeDays(t, d2); if (LIVE && t.dbId) queueSave(t); toast('Moved a place to a day it’s open'); }
   return DETAILS[k]; }
 // A place's week of opening hours (from its details), or null while unknown.
 const weekOf = (o, cid) => { const d = detailsFor(o, cid || cityOfItem(o).id); return d && d.hours ? TL.parseHours(d.hours) : null; };

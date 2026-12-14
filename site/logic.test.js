@@ -2265,3 +2265,13 @@ test('refineOrder leaves locked activities where they were', () => {
   const a = A('a'), b = A('b'), c = A('c'), days = [[a, b], [c]];
   assert.deepEqual(L.refineOrder(days, [['c'], ['a']], [false, false], new Set(['b'])), [['c', 'b'], ['a']]);
 });
+
+test('locked days survive re-routing, workshops and new group picks untouched', () => {
+  const days = [[{ id: 'a' }, { id: 'b' }], [{ id: 'c' }]], locked = [true, false];
+  const after = L.restoreLocked(days, [[{ id: 'b' }, { id: 'a' }, { id: 'w' }], [{ id: 'c' }]], locked);
+  assert.deepEqual(after.map(d => d.map(x => x.id)), [['a', 'b'], ['c']]);
+  const out = L.addMissing(days, [{ id: 'x' }, { id: 'y' }], [], locked);
+  assert.deepEqual(out.days[0].map(x => x.id), ['a', 'b'], 'nothing added to a locked day');
+  assert.deepEqual(out.days[1].map(x => x.id), ['c', 'x', 'y']);
+  assert.equal(L.addMissing(days, [{ id: 'x' }], [], [true, true]).added.length, 0, 'every day locked, nothing added');
+});
