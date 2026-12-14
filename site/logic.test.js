@@ -2191,3 +2191,47 @@ test('locationKnown and realCoords: places from our database or other travellers
   assert.equal(L.realCoords({ src: 'list', where: 'Shibuya', lat: 1, lon: 2 }), false, 'a typed area is not a map spot');
   assert.equal(L.realCoords({ exact: true, lat: 1, lon: 2 }), true);
 });
+
+test('cleanTimes keeps valid locked days only (sorted, unique, in range)', () => {
+  assert.deepEqual(L.cleanTimes({ k: [2, 0, 2, 9, -1, 'x', 1.5] }, 3).k, [0, 2]);
+  assert.equal('k' in L.cleanTimes({ d: {}, i: {} }, 3), false);
+  assert.equal('k' in L.cleanTimes({ k: [7] }, 3), false);
+});
+test('toggleLock adds and removes a day lock', () => {
+  const t = { d: {}, i: {} };
+  assert.deepEqual(L.toggleLock(t, 1).k, [1]);
+  assert.deepEqual(L.toggleLock(L.toggleLock(t, 1), 0).k, [0, 1]);
+  assert.equal('k' in L.toggleLock(L.toggleLock(t, 1), 1), false);
+  assert.equal('k' in t, false); // input untouched
+});
+test('lockedDays: a day the user locked is locked even with real stops; replanSplit then leaves it as it was', () => {
+  const a = A('a'), b = A('b'), c = A('c'), days = [[a, b], [c], []];
+  const times = { d: {}, i: {}, k: [0] };
+  assert.deepEqual(L.lockedDays(days, times, WIN), [true, false, false]);
+  const p = L.replanSplit(days, times, WIN, [1, 1, 1]);
+  assert.deepEqual(p.pool.map(x => x.id), ['c']);
+  assert.equal(p.caps[0], 0);
+  assert.deepEqual(L.joinRest([[], [c], []], p, days)[0].map(x => x.id), ['a', 'b']);
+});
+test('keptOnLocked: ids on locked days, so picks already there are not planned again', () => {
+  const days = [[A('a'), A('b')], [A('c')]];
+  assert.deepEqual([...L.keptOnLocked(days, [true, false])], ['a', 'b']);
+  assert.deepEqual([...L.keptOnLocked(days, [false, false])], []);
+});
+
+test('addedOnly: members may add stops but never remove any', () => {
+  const a = A('a'), b = A('b'), c = A('c');
+  assert.deepEqual(L.addedOnly([[a], [b]], [[a], [b, c]]).map(x => [x.id, x.day]), [['c', 1]]);
+  assert.deepEqual(L.addedOnly([[a], [b]], [[b], [a]]), []); // only moved
+  assert.equal(L.addedOnly([[a], [b]], [[a], []]), null); // removed b
+  assert.equal(L.addedOnly([[a], [b]], [[a, c]]), null); // day count changed
+  assert.equal(L.addedOnly([[a]], [[a, a]]), null); // duplicate id
+});
+test('editNote: short readable summary of a change, trimmed and safe', () => {
+  assert.equal(L.editNote('added', 'Senso-ji', 2), 'added Senso-ji to day 2');
+  assert.equal(L.editNote('timed', 'Senso-ji'), 'changed the time of Senso-ji');
+  assert.equal(L.editNote('hours', null, 3), 'changed the hours of day 3');
+  assert.equal(L.editNote('moved'), 'moved stops between days');
+  assert.equal(L.editNote('added', 'x'.repeat(500), 1).length <= 200, true);
+  assert.equal(L.editNote('added', '<b>Hi</b>', 1).includes('<'), false);
+});

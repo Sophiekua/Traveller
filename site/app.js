@@ -41,7 +41,7 @@ const ICON_PATHS = {
   list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   people:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/>',
-  chev:'<path d="M6 9l6 6 6-6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', chev:'<path d="M6 9l6 6 6-6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   route:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>', check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   slides:'<rect x="3" y="5" width="5" height="14" rx="1.5"/><rect x="9.5" y="5" width="5" height="14" rx="1.5"/><rect x="16" y="5" width="5" height="14" rx="1.5"/>',
   oneday:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16M9 13h6"/>', alldays:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>',
@@ -1167,10 +1167,10 @@ $('#stayBox').addEventListener('click', async e => { const b = e.target.closest(
 
 /* ---------- itinerary ---------- */
 function build(keepRemoved) { const t = trip, ids = t.options.filter(o => !o.extra).map(o => o.id), removed = keepRemoved ? (t.removed || []) : [];
-  const top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id));
-  // Rebuilding keeps rest days locked and puts rest stops back after the stop they followed; only the picks fill the rest.
+  // Rebuilding keeps locked and rest days as they are and puts rest stops back after the stop they followed; only the picks fill the rest.
   const old = t.days && t.days.length === TL.planStops(t.stops).length ? t.days : null, p = old ? TL.replanSplit(old, t.times, DAYWIN, dayCaps(t)) : null, lock = new Set(p ? p.locked.flatMap((l, i) => l ? [i] : []) : []);
-  const planned = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()), t.stops, p ? p.caps : dayCaps(t)), lock), t.options, wsChosen(t), removed));
+  const kept = p ? TL.keptOnLocked(old, p.locked) : new Set(), top = TL.choosePicks(TL.tally(ids, t.votes), quota(), members().length).map(id => t.options.find(o => o.id === id)).filter(o => o && !removed.includes(o.id) && !kept.has(o.id));
+  const planned = routeDays(t, TL.withWorkshops(openOnly(t, TL.buildStops(top.length ? top : t.options.slice(0, quota()).filter(o => !kept.has(o.id)), t.stops, p ? p.caps : dayCaps(t)), lock), t.options, wsChosen(t), removed));
   t.hist = []; t.removed = removed; t.sig = TL.voteSig(t.options, t.votes); const shed = shedDays(t, p ? TL.joinRest(planned, p, old) : planned, p ? p.locked : []); t.days = withMeals(t, shed.days, p ? p.locked : undefined); }
 // Lunch and dinner are placed among the places already in the day (a chosen food stop becomes lunch or dinner). Nothing the group didn't pick is ever added.
 function withMeals(t, days, skip) { const wds = weekdaysOf({ days, start: t.start }), plan = TL.planStops(t.stops);
@@ -1206,9 +1206,11 @@ function syncMajority0(t, quiet) { if (window.DB && DB.offline) return false; if
 // Members can move stops (saved through member_move_days, which only accepts moves); adding or removing needs the organiser.
 let moveTimer = null;
 function memberMove(t) { clearTimeout(moveTimer); moveTimer = setTimeout(async () => { const order = t.days.map(d => d.map(x => x.id));
-  try { await DB.moveDays(t.dbId, order); } catch (x) { toast(/changed/.test(x.message || '') ? 'The itinerary changed. Reload to see the latest.' : 'That move didn’t save. Try again.'); } }, 700); }
-function setDays(d) { if (isMember(trip)) { if (!TL.movedOnly(trip.days, d)) { toast('Ask the organiser to add or remove stops'); return; }
-    trip.hist.push(trip.days); trip.days = d; renderDays(); memberMove(trip); return; }
+  try { await DB.moveDays(t.dbId, order); told(t, TL.editNote('moved')); } catch (x) { toast(/changed/.test(x.message || '') ? 'The itinerary changed. Reload to see the latest.' : 'That move didn’t save. Try again.'); } }, 700); }
+function setDays(d) { if (isMember(trip)) { const add = TL.addedOnly(trip.days, d); if (!add) { toast('Ask the organiser to remove stops'); return; }
+    const t = trip; t.hist.push(t.days); t.days = d; renderDays();
+    if (!add.length) { memberMove(t); return; }
+    DB.editDays(t.dbId, TL.packDays(d)).then(() => told(t, add.map(x => TL.editNote('added', x.name, x.day + 1)).join('; '))).catch(x => toast(/changed/.test(x.message || '') ? 'The itinerary changed. Reload to see the latest.' : 'That didn’t save. Try again.')); return; }
   if (LIVE && !trip.isOwner) { toast('Only the person who created the trip can change the itinerary'); return; } trip.hist.push(trip.days); trip.days = d; renderDays(); if (LIVE) queueSave(trip); }
 /* ---------- best source for each job: APIs first, Claude last ---------- */
 // Travel times: /api/route (Mapbox for walk, cycle, car; Google Routes, then Geoapify, for public transport, with the lines to take). Estimates only while loading or if both fail.
@@ -1311,7 +1313,7 @@ function renderDays() { renderFlightBox(); steps(); itBanner(); paintDueCheckins
     const leaveBy = outA && fl.dep.time ? TL.departureEnd(fl.dep.time) + 45 - (tl ? tl.mins : 0) : null;
     const wds = weekdaysOf(t), weeks = d.map(x => TL.isRest(x) ? null : weekOf(x, cid)), meals = TL.mealOf(d, (x, i) => weeks[i] ? weeks[i][wds[di]] : undefined), tms = TL.dayTimes(lg.map(l => l ? l.mins : 0), d.map((x, i) => ({...(TL.isRest(x) ? {dur:120} : {}), ...((t.times && t.times.i[x.id]) || {}), ...(weeks[i] ? {open: weeks[i][wds[di]]} : {}), ...(meals[i] ? {meal: meals[i]} : {})})), mins, win[1], tl ? tl.mins : 0, landed != null), canT = canTime(t);
     return `<section class="day" data-day="${di}" aria-labelledby="dh${di}"><h3 class="dh" id="dh${di}"><span class="dn">${T('day.n', {n:di+1})}</span> <span class="dd">${dayStr(addDays(start,di))}${multi && plan[di] ? ` · ${E(C(plan[di]).name)}` : ''}</span></h3>` +
-     `<div class="dtools">${canT ? `<button class="chipb dr" type="button" data-dr="${di}" aria-label="${E(T('day.hoursAria', {n:di+1, from:hm(win[0]), to:hm(win[1])}))}">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? T('day.editCheckin') : T('day.checkin')}<span class="sr"> ${T('day.forDay', {n:di+1})}</span></button>` : ''}` +
+     `<div class="dtools">${canLock(t) ? `<button class="chipb lk" type="button" data-lock="${di}" aria-pressed="${!!(t.times && t.times.k && t.times.k.includes(di))}" aria-label="${E(T('day.lockAria', {n:di+1}))}">${ico('lock')}${T(t.times && t.times.k && t.times.k.includes(di) ? 'day.locked' : 'day.lock')}</button>` : ''}${canT ? `<button class="chipb dr" type="button" data-dr="${di}" aria-label="${E(T('day.hoursAria', {n:di+1, from:hm(win[0]), to:hm(win[1])}))}">${ico('clock')}${hm(win[0])}–${hm(win[1])}</button>` : ''}${canCheckin(t, di) ? `<button class="chipb ci" type="button" data-ci="${di}">${ico('check')}${checksOf(t).some(c => c.day === di) ? T('day.editCheckin') : T('day.checkin')}<span class="sr"> ${T('day.forDay', {n:di+1})}</span></button>` : ''}` +
      ((sp => { spendAll += sp; return `<p class="dsum">${d.length > 1 || base ? `<span>${ico('route')}${T('time.min', {n:tMins})}<span class="sr"> ${T('day.travelling')}</span></span>` : ''}<span>${ico('coin')}~${M(sp)}<span class="sr"> ${T('price.plain')}</span></span></p></div>`; })(TL.daySpend(d.map(withPaid), TL.priceTier(C(cid).country)) + tCost)) +
      (tms.over && d.length ? `<p class="meta tight" style="margin:-4px 0 8px">${T('day.runs', {end:hm(tms.end % 1440), limit:hm(win[1])})}</p>` : '') + '<ol>' +
      (inA ? `<li class="base air"><span aria-hidden="true">✈</span><span class="bn">${E(T(fl.arr.time ? 'day.landAt' : 'day.land', {name:arrA.name, code:arrA.code, time:fl.arr.time || ''}))}${fl.arr.flight ? ' · ' + E(fl.arr.flight) : ''}</span></li>`
@@ -1410,6 +1412,13 @@ function renderBudBar(spend) { const t = trip, box = $('#budBar'), c = TL.spendC
 document.addEventListener('toggle', e => { const m = e.target; if (!(m instanceof HTMLDetailsElement) || !m.classList.contains('menu') || !m.open) return; $$('details.menu[open]').forEach(x => { if (x !== m) x.open = false; }); }, true);
 document.addEventListener('click', e => { if (!e.target.closest('details.menu')) $$('details.menu[open]').forEach(x => { x.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const m = document.activeElement && document.activeElement.closest && document.activeElement.closest('details.menu[open]'); if (m) { m.open = false; m.querySelector('summary').focus(); } });
+// Places the group has looked at that are not in the itinerary yet, offered on the day's "+" so anyone in the group can add one.
+function fillSpots(d) { const t = trip, box = $('#addSpots'), cid = TL.planStops(t.stops)[d] || t.stops[0].id, inPlan = new Set(t.days.flat().map(x => x.id)), gone = new Set(t.removed || []);
+  const list = t.options.filter(o => !inPlan.has(o.id) && !gone.has(o.id) && Object.keys(KINDS).includes(o.kind) && isFinite(o.lat) && isFinite(o.lon) && cityOf(o).id === cid)
+    .sort((a, b) => ((t.votes[b.id] || []).length - (t.votes[a.id] || []).length)).slice(0, 6);
+  box.hidden = !list.length; box.innerHTML = list.length ? `<h3 class="meta">${T('rest.spots')}</h3>` + list.map(o => `<button class="btn" type="button" data-spot="${E(o.id)},${d}">${E(o.name)}</button>`).join('') : ''; }
+$('#addSpots').addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (!b || !trip) return; const [id, di] = b.dataset.spot.split(','), d = +di, o = trip.options.find(x => x.id === id); $('#addDlg').close(); if (!o || !trip.days[d]) return;
+  setDays(trip.days.map((x, j) => j === d ? [...x, {...o}] : x)); toast(T('rest.added', {name:o.name, n:d + 1})); });
 // The "+" dialog lives outside #days (it is a modal), so it handles its own clicks.
 $('#addDlg').addEventListener('click', e => { const b = e.target.closest('[data-rest]'); if (!b || !trip) return;
   const [kind, di] = b.dataset.rest.split(','), d = +di; $('#addDlg').close();
@@ -1420,7 +1429,7 @@ $('#addDlg').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#days').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = b.closest('.item');
   if (b.dataset.addday) { const d = +b.dataset.addday; $('#addTitle').textContent = T('rest.add', {n:d + 1});
     $$('#addDlg [data-rest]').forEach(x => { const k = x.dataset.rest.split(',')[0]; x.dataset.rest = k + ',' + d; x.textContent = T('rest.' + k); });
-    $('#addClose').textContent = T('rest.close'); $('#addDlg').showModal(); return; }
+    $('#addClose').textContent = T('rest.close'); fillSpots(d); $('#addDlg').showModal(); return; }
   if (b.dataset.xp) { const on = b.getAttribute('aria-expanded') !== 'true', panel = document.getElementById(b.getAttribute('aria-controls')); on ? OPEN.add(b.dataset.xp) : OPEN.delete(b.dataset.xp);
     b.setAttribute('aria-expanded', on); if (panel) panel.hidden = !on; return; }
   if (b.dataset.go) { setGoing(b.dataset.go, b.dataset.v === '1'); return; }
@@ -1457,7 +1466,7 @@ $('#pplAdd').onclick = async () => { const t = trip, hs = $$('#pplList input:che
     await liveSaveTrip(t); } catch (x) { $('#pplMsg').textContent = 'Couldn’t add them just now. Try again.'; return; }
   const n = hs.length + (guest ? 1 : 0); $('#pplDlg').close(); renderDays(); toast(`Added ${n} ${n > 1 ? 'people' : 'person'}${hs.length ? '. Friends get a request to join and vote' : ''}`); };
 // Moving a stop to another day drops the start time set for its old day, so it doesn't clash with its new neighbours.
-function moveStop(id, from, to, idx) { const before = trip.days, times = trip.times; if (canTime(trip)) trip.times = TL.timesAfterMove(times, id, from, to);
+function moveStop(id, from, to, idx) { const before = trip.days, times = trip.times; if (canLock(trip)) trip.times = TL.timesAfterMove(times, id, from, to);
   setDays(TL.moveItem(trip.days, id, to, idx)); if (trip.days === before) { trip.times = times; return; } toast(`Moved to day ${to+1}`); }
 let dragId = null;
 $('#days').addEventListener('dragstart', e => { const it = e.target.closest('.item'); if (!it) return; dragId = it.dataset.id; it.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
@@ -1472,7 +1481,7 @@ $('#undo').onclick = () => { if (!trip.hist.length) return; trip.days = trip.his
 $('#rebuild').onclick = () => { const t = trip, p = TL.replanSplit(t.days, t.times, DAYWIN, t.days.map(() => 1)), lock = new Set(p.locked.flatMap((l, i) => l ? [i] : []));
   const planned = routeDays(t, openOnly(t, TL.buildStops(p.pool, t.stops, p.caps), lock));
   const shed = shedDays(t, TL.joinRest(planned, p, t.days), p.locked); setDays(withMeals(t, shed.days, p.locked));
-  toast((lock.size ? `Re-planned by distance. ${lock.size} rest day${lock.size > 1 ? 's were' : ' was'} left as they are.` : 'Re-planned by distance.') + movedNote(shed.moved)); };
+  toast((lock.size ? `Re-planned by distance. ${lock.size} locked or rest day${lock.size > 1 ? "s were" : " was"} left as they are.` : 'Re-planned by distance.') + movedNote(shed.moved)); };
 // Claude's ideas (Traveller Plus): up to 6 extra places that fit the finished plan, shown under the days.
 // Asked for only when the traveller presses the button (one Claude request), then kept on this device for the trip.
 let ideasFresh = false;
@@ -1569,11 +1578,17 @@ $('#growForm').addEventListener('submit', async e => { e.preventDefault(); const
   finally { btn.disabled = false; } });
 // Timings: each day has hours (9:30 to 21:00 unless changed) and each stop can have a start time and a length of stay.
 const DAYWIN = [570, 1260], DURS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
-const canTime = t => !LIVE || !t.dbId || t.isOwner;
+const canTime = t => !LIVE || !t.dbId || t.isOwner || isMember(t), canLock = t => !LIVE || !t.dbId || t.isOwner;
+// Tell the rest of the group what changed (alerts merge server-side while unread).
+const told = (t, text) => { if (LIVE && t.dbId && members().length > 1) DB.notify(t.dbId, otherMemberIds(t), 'edited', text).catch(() => {}); };
 const toHHMM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fromHHMM = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 const durTxt = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m >= 120 ? 's' : ''}${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
 let tmNow = null;
+// Lock a day: Re-plan, Rebuild and Refine with Claude leave it exactly as it is. Owner only (same as day hours); saved with the trip's times.
+document.addEventListener('click', e => { const b = e.target.closest('[data-lock]'); if (!b || !trip || !canLock(trip)) return; const t = trip, di = +b.dataset.lock;
+  t.times = TL.cleanTimes(TL.toggleLock(t.times, di), t.days.length); const on = !!(t.times.k && t.times.k.includes(di)); renderDays(); if (LIVE && t.dbId) queueSave(t);
+  toast(T(on ? 'day.lockOn' : 'day.lockOff', {n:di + 1})); const nb = $(`[data-lock="${di}"]`); nb && nb.focus(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-tm],[data-dr]'); if (!b || !trip) return; const t = trip; t.times = t.times || {d:{}, i:{}};
   if (b.dataset.dr) { const di = +b.dataset.dr, w = t.times.d[di] || DAYWIN; tmNow = {di, b:`[data-dr="${di}"]`};
     $('#tmTitle').textContent = `Day ${di + 1} hours`; $('#tmText').textContent = 'When you want to head out and be back. Stops are timed to fit.'; $('#tmFrom').value = toHHMM(w[0]); $('#tmTo').value = toHHMM(w[1]); }
@@ -1584,7 +1599,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-tm],
     if (rest) { const st = Number.isInteger(cur.at) ? cur.at : shown; $('#tmAt').value = st != null ? toHHMM(st) : ''; $('#tmEnd').value = Number.isInteger(st) && cur.dur ? toHHMM(Math.min(1439, st + cur.dur)) : shownEnd != null ? toHHMM(shownEnd) : ''; }
     const dur = cur.dur || 90; $('#tmDur').innerHTML = [...new Set([...DURS, dur])].sort((a, z) => a - z).map(m => `<option value="${m}" ${m === dur ? 'selected' : ''}>${durTxt(m)}</option>`).join(''); }
   $('#tmDay').hidden = !!tmNow.id; $('#tmItem').hidden = !tmNow.id; $('#tmMsg').textContent = ''; $('#tmDlg').showModal(); (tmNow.id ? $('#tmAt') : $('#tmFrom')).focus(); });
-function tmDone(change) { const t = trip; change(t.times); t.times = TL.cleanTimes(t.times, t.days.length); $('#tmDlg').close(); renderDays(); if (LIVE && t.dbId) queueSave(t);
+function tmDone(change) { const t = trip; change(t.times); t.times = TL.cleanTimes(t.times, t.days.length); $('#tmDlg').close(); renderDays();
+  const x = tmNow.id && t.days.flat().find(y => y.id === tmNow.id), note = TL.editNote(tmNow.id ? 'timed' : 'hours', x && x.name, tmNow.di + 1);
+  if (isMember(t)) DB.setTimes(t.dbId, t.times).then(() => told(t, note)).catch(() => toast('That timing didn’t save. Try again.'));
+  else if (LIVE && t.dbId) { queueSave(t); told(t, note); }
   const b = $(tmNow.b); b && b.focus(); }
 $('#tmForm').addEventListener('submit', e => { e.preventDefault(); const msg = $('#tmMsg');
   if (!tmNow.id) { const a = fromHHMM($('#tmFrom').value), z = fromHHMM($('#tmTo').value); if (a == null || z == null || a >= z) { msg.textContent = 'The day needs to end after it starts.'; $('#tmTo').focus(); return; }
@@ -1603,7 +1621,7 @@ const dayCome = (t, di) => addDays(parseDate(t.start), di) <= today;
 function priceBit(t, x, di, i, started) { const tier = TL.priceTier(cityOfItem(x).country), own = typeof x.spend === 'number', c = TL.itemCost(withPaid(x), tier);
   const txt = c === 0 ? 'Free' : (own ? '' : '~') + M(c), said = own ? `${dayCome(t, di) ? 'You spent' : 'You plan to spend'} ${c === 0 ? 'nothing' : M(c) + ' each'}` : c === 0 ? 'Probably free' : `About ${M(c)} each`;
   const pill = `<span class="pr${own ? ' own' : ''}" title="${said}">${ico('coin')}<span aria-hidden="true">${txt}</span><span class="sr">${said}</span></span>`;
-  if (!canTime(t)) return pill;
+  if (!canLock(t)) return pill;
   if (started && dayCome(t, di) && !own) return pill + `<button type="button" class="logsp" data-sp="${di},${i}">Log spend<span class="sr"> at ${E(x.name)}</span></button>`;
   return pill + `<button type="button" class="adj" data-sp="${di},${i}" aria-label="Adjust price for ${E(x.name)}" title="Adjust price">${ico('edit')}</button>`; }
 // In a stop's details: where its price comes from.
@@ -2168,8 +2186,8 @@ const fullTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLo
 const sentAt = iso => `<time class="meta" datetime="${E(iso)}" title="${E(fullTime(iso))}" data-ago>${E(TN.agoText(iso))}</time><span class="vh"> (${E(fullTime(iso))})</span>`;
 function paintNotices() { const box = $('#notices'); if (!box) return;
   const rows = NOTICES.map(n => { const t = TRIPS.find(x => x.dbId === n.trip_id), h = keyOf(n.actor), u = user(h) || {n:'Someone', c:'#e3e8f2'}; if (!t) return '';
-    const what = n.kind === 'built' ? `made the ${E(t.city.name)} itinerary` : n.kind === 'updated' ? `rebuilt the ${E(t.city.name)} itinerary with new picks` : n.kind === 'left' ? `left your ${E(t.city.name)} trip` : n.kind === 'remove' ? `asked to remove a stop from the ${E(t.city.name)} itinerary` : `finished choosing for ${E(t.city.name)}`;
-    return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}<br>${sentAt(n.created_at)}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' || n.kind === 'updated' ? 'See it' : n.kind === 'remove' ? 'Review' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss: ${E(u.n)} ${what}">✕</button></span></div>`; }).filter(Boolean);
+    const what = n.kind === 'built' ? `made the ${E(t.city.name)} itinerary` : n.kind === 'updated' ? `rebuilt the ${E(t.city.name)} itinerary with new picks` : n.kind === 'left' ? `left your ${E(t.city.name)} trip` : n.kind === 'edited' ? `${E(n.detail || 'changed the plan')} in the ${E(t.city.name)} itinerary` : n.kind === 'remove' ? `asked to remove a stop from the ${E(t.city.name)} itinerary` : `finished choosing for ${E(t.city.name)}`;
+    return `<div class="note">${av(u.n, u.c)}<p><b>${E(u.n)}</b> ${what}<br>${sentAt(n.created_at)}</p><span><button class="btn sm go" type="button" data-notice="${n.id}">${n.kind === 'built' || n.kind === 'updated' || n.kind === 'edited' ? 'See it' : n.kind === 'remove' ? 'Review' : 'Open'}</button> <button class="btn sm" type="button" data-notice-x="${n.id}" aria-label="Dismiss: ${E(u.n)} ${what}">✕</button></span></div>`; }).filter(Boolean);
   box.innerHTML = rows.length > 1 ? `<p class="noticesTop"><button class="link" type="button" data-notices-clear>Clear all ${rows.length} alerts</button></p>${rows.join('')}` : rows.join('');
   $('#waitEmpty').hidden = !LIVE || !!($('#waitCi').children.length + $('#waitTrips').children.length + FR.incoming.length + box.children.length); }
 // Keep "5 min ago" honest while the page stays open.
